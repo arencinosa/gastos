@@ -1,0 +1,51 @@
+{
+  "expo": {
+    "name": "Gastos",
+    "slug": "gastos",
+    "scheme": "gastos",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.arencinosa.gastos",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Gastos usa tu ubicación para anotar el país y la ciudad de cada gasto."
+      }
+    },
+    "android": {
+      "package": "com.arencinosa.gastos",
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION"],
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "output": "single",
+      "name": "Gastos",
+      "shortName": "Gastos",
+      "lang": "es",
+      "themeColor": "#1F6FEB",
+      "backgroundColor": "#F5F6F8"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-sharing",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Gastos usa tu ubicación para anotar el país y la ciudad de cada gasto."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}

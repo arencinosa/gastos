@@ -1,0 +1,146 @@
+import { localDay, localMonth, formatDay, formatMonth } from './dates';
+import { round2 } from './money';
+import type { Category, Expense, Merchant, TripEvent } from './types';
+
+export type Dimension =
+  | 'day'
+  | 'month'
+  | 'event'
+  | 'category'
+  | 'country'
+  | 'city'
+  | 'merchant'
+  | 'event_phase';
+
+export const DIMENSION_LABELS: Record<Dimension, string> = {
+  day: 'Día',
+  month: 'Mes',
+  event: 'Evento',
+  category: 'Categoría',
+  country: 'País',
+  city: 'Ciudad',
+  merchant: 'Comercio',
+  event_phase: 'Antes/durante/después',
+};
+
+export interface BalanceFilter {
+  from?: string; // YYYY-MM-DD inclusive
+  to?: string; // YYYY-MM-DD inclusive
+  eventId?: string | null; // 'none' = sin evento
+  categoryId?: string | null;
+}
+
+export interface BalanceRow {
+  key: string;
+  label: string;
+  icon?: string | null;
+  color?: string | null;
+  total: number;
+  count: number;
+}
+
+export interface BalanceResult {
+  total: number;
+  count: number;
+  /** Gastos excluidos por no tener aún tipo de cambio. */
+  unconverted: number;
+  rows: BalanceRow[];
+}
+
+export interface Lookups {
+  categories: Map<string, Category>;
+  merchants: Map<string, Merchant>;
+  events: Map<string, TripEvent>;
+}
+
+export function filterExpenses(expenses: Expense[], f: BalanceFilter): Expense[] {
+  return expenses.filter((e) => {
+    if (e.deleted_at) return false;
+    const day = localDay(e.spent_at);
+    if (f.from && day < f.from) return false;
+    if (f.to && day > f.to) return false;
+    if (f.eventId === 'none' && e.event_id) return false;
+    if (f.eventId && f.eventId !== 'none' && e.event_id !== f.eventId) return false;
+    if (f.categoryId && e.category_id !== f.categoryId) return false;
+    return true;
+  });
+}
+
+function keyFor(e: Expense, dim: Dimension, l: Lookups): { key: string; label: string; icon?: string | null; color?: string | null } {
+  switch (dim) {
+    case 'day': {
+      const d = localDay(e.spent_at);
+      return { key: d, label: formatDay(d) };
+    }
+    case 'month': {
+      const m = localMonth(e.spent_at);
+      return { key: m, label: formatMonth(m) };
+    }
+    case 'event': {
+      const ev = e.event_id ? l.events.get(e.event_id) : undefined;
+      return ev && !ev.deleted_at ? { key: ev.id, label: ev.name } : { key: '', label: 'Sin evento' };
+    }
+    case 'category': {
+      const c = e.category_id ? l.categories.get(e.category_id) : undefined;
+      return c && !c.deleted_at
+        ? { key: c.id, label: c.name, icon: c.icon, color: c.color }
+        : { key: '', label: 'Sin categoría' };
+    }
+    case 'country':
+      return e.country
+        ? { key: e.country_code ?? e.country, label: e.country }
+        : { key: '', label: 'Sin país' };
+    case 'city':
+      return e.city
+        ? { key: `${e.city}|${e.country_code ?? ''}`, label: e.country ? `${e.city}, ${e.country}` : e.city }
+        : { key: '', label: 'Sin ciudad' };
+    case 'merchant': {
+      const m = e.merchant_id ? l.merchants.get(e.merchant_id) : undefined;
+      // se agrupa por nombre normalizado para unir variantes del mismo comercio
+      return m ? { key: m.normalized_name, label: m.name } : { key: '', label: 'Sin comercio' };
+    }
+    case 'event_phase': {
+      const ev = e.event_id ? l.events.get(e.event_id) : undefined;
+      if (!ev) return { key: '9', label: 'Sin evento' };
+      const d = localDay(e.spent_at);
+      if (d < ev.start_date) return { key: '0', label: 'Antes (reservas)' };
+      if (d > ev.end_date) return { key: '2', label: 'Después (pagos posteriores)' };
+      return { key: '1', label: 'Durante' };
+    }
+  }
+}
+
+export function computeBalance(expenses: Expense[], dim: Dimension, l: Lookups, f: BalanceFilter = {}): BalanceResult {
+  const rows = new Map<string, BalanceRow>();
+  let total = 0;
+  let count = 0;
+  let unconverted = 0;
+  for (const e of filterExpenses(expenses, f)) {
+    if (e.amount_base == null) {
+      unconverted++;
+      continue;
+    }
+    const k = keyFor(e, dim, l);
+    const row = rows.get(k.key) ?? { ...k, total: 0, count: 0 };
+    row.total += e.amount_base;
+    row.count++;
+    rows.set(k.key, row);
+    total += e.amount_base;
+    count++;
+  }
+  const out = [...rows.values()].map((r) => ({ ...r, total: round2(r.total) }));
+  if (dim === 'day' || dim === 'month') out.sort((a, b) => b.key.localeCompare(a.key));
+  else if (dim === 'event_phase') out.sort((a, b) => a.key.localeCompare(b.key));
+  else out.sort((a, b) => b.total - a.total);
+  return { total: round2(total), count, unconverted, rows: out };
+}
+
+/** Total por moneda original (útil cuando faltan tipos de cambio). */
+export function totalsByCurrency(expenses: Expense[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const e of expenses) {
+    if (e.deleted_at) continue;
+    out[e.currency] = round2((out[e.currency] ?? 0) + e.amount);
+  }
+  return out;
+}

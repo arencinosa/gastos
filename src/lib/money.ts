@@ -1,0 +1,45 @@
+export const COMMON_CURRENCIES = ['CAD', 'USD', 'EUR', 'MXN', 'GBP'];
+
+const SYMBOLS: Record<string, string> = { CAD: '$', USD: 'US$', EUR: '€', GBP: '£', MXN: 'MX$' };
+
+/** Redondeo a céntimos sin errores de coma flotante habituales. */
+export function round2(n: number): number {
+  return Math.round((n + Number.EPSILON) * 100) / 100;
+}
+
+export function formatMoney(amount: number, currency: string): string {
+  const sign = amount < 0 ? '-' : '';
+  const abs = Math.abs(amount);
+  const [int, dec] = abs.toFixed(2).split('.');
+  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  const sym = SYMBOLS[currency];
+  return sym ? `${sign}${grouped},${dec} ${sym}` : `${sign}${grouped},${dec} ${currency}`;
+}
+
+/** Acepta "12,50", "12.50", "1.234,56", "1,234.56". */
+export function parseAmount(input: string): number | null {
+  let s = input.trim().replace(/\s| /g, '');
+  if (!s) return null;
+  const lastComma = s.lastIndexOf(',');
+  const lastDot = s.lastIndexOf('.');
+  if (lastComma > -1 && lastDot > -1) {
+    if (lastComma > lastDot) s = s.replace(/\./g, '').replace(',', '.');
+    else s = s.replace(/,/g, '');
+  } else if (lastComma > -1) {
+    s = s.replace(',', '.');
+  }
+  if (!/^-?\d+(\.\d{0,2})?$/.test(s)) return null;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Importe en moneda principal; null si falta el tipo de cambio. */
+export function toBase(amount: number, currency: string, base: string, rate: number | null): number | null {
+  if (currency === base) return round2(amount);
+  if (rate == null) return null;
+  return round2(amount * rate);
+}
+
+export function plural(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
