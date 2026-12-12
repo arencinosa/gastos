@@ -26,7 +26,7 @@ la fase 2 (gastos compartidos) se añada sin migrar datos.
 
 ```bash
 npm install
-cp .env.example .env   # opcional: sin Supabase, la app funciona en modo local
+cp .env.example .env   # opcional: otro proyecto de Supabase o modo local
 npm run web            # o: npx expo start  (y abrir en Expo Go / emulador)
 ```
 
@@ -35,7 +35,8 @@ npm run web            # o: npx expo start  (y abrir en Expo Go / emulador)
 1. Crea un proyecto en [supabase.com](https://supabase.com/dashboard).
 2. En **SQL Editor**, pega y ejecuta `supabase/migrations/20261212000000_init.sql`
    (o, con la CLI de Supabase: `supabase link` y `supabase db push`).
-3. En **Project Settings → API**, copia la *Project URL* y la clave *anon / publishable* en `.env`.
+3. La URL y la clave *publishable* del proyecto ya están en `src/lib/supabase.ts`. Para otro proyecto, ponlas
+   en `.env` (ver `.env.example`).
 4. En **Authentication → URL Configuration**, añade la URL donde publiques la web.
 5. Opcional: en **Authentication → Providers → Email** puedes desactivar la confirmación por correo si solo la
    usarás tú.
