@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LocalStore } from '../store';
-import { pull, push } from '../sync';
+import { randomBytes } from '@noble/hashes/utils.js';
+import { pull, push, type KeyFor } from '../sync';
 import { cat, exp, MemoryKV } from './helpers';
 
 /** Imitación mínima del cliente de Supabase: upsert y select paginado por synced_at. */
@@ -37,6 +38,9 @@ function fakeSupabase() {
   return { client: client as never, db };
 }
 
+const KEY = randomBytes(32);
+const keyFor: KeyFor = (r) => (r.group_id ? null : KEY);
+
 async function newStore() {
   const s = new LocalStore(new MemoryKV());
   await s.load();
@@ -54,16 +58,22 @@ describe('sync entre dos dispositivos', () => {
     phone.insert('categories', { ...cat('c1', 'Comida'), owner_id: undefined } as never);
     phone.insert('expenses', { ...exp('x1', { category_id: 'c1' }), owner_id: undefined } as never);
     expect(phone.pendingCount()).toBe(2);
-    expect(await push(client, phone)).toBe(2);
+    expect(await push(client, phone, keyFor)).toBe(2);
     expect(phone.pendingCount()).toBe(0);
     expect(db.expenses.get('x1')?.owner_id).toBe('u1');
+    // el servidor solo guarda metadatos y contenido cifrado
+    const stored = db.expenses.get('x1')!;
+    expect(Object.keys(stored).sort()).toEqual(
+      ['created_at', 'deleted_at', 'group_id', 'id', 'owner_id', 'payload', 'synced_at', 'updated_at'].sort(),
+    );
+    expect(JSON.stringify([...db.expenses.values(), ...db.categories.values()])).not.toMatch(/Montreal|Comida|Canad/);
 
-    await pull(client, web);
+    await pull(client, web, keyFor);
     expect(web.get('expenses', 'x1')?.amount).toBe(10);
 
     web.remove('expenses', 'x1');
-    await push(client, web);
-    await pull(client, phone);
+    await push(client, web, keyFor);
+    await pull(client, phone, keyFor);
     expect(phone.all('expenses')).toHaveLength(0);
     expect(phone.get('expenses', 'x1')?.deleted_at).toBeTruthy();
   });
@@ -75,16 +85,16 @@ describe('sync entre dos dispositivos', () => {
     a.setSettings({ userId: 'u1' });
     b.setSettings({ userId: 'u1' });
     a.insert('expenses', exp('x1') as never);
-    await push(client, a);
-    await pull(client, b);
+    await push(client, a, keyFor);
+    await pull(client, b, keyFor);
     // a edita sin conexión más tarde que la versión del servidor
     await new Promise((r) => setTimeout(r, 5));
     a.update('expenses', 'x1', { amount: 99 });
-    await pull(client, a);
+    await pull(client, a, keyFor);
     expect(a.get('expenses', 'x1')?.amount).toBe(99);
     expect(a.pendingCount()).toBe(1);
-    await push(client, a);
-    await pull(client, b);
+    await push(client, a, keyFor);
+    await pull(client, b, keyFor);
     expect(b.get('expenses', 'x1')?.amount).toBe(99);
   });
 
@@ -95,9 +105,29 @@ describe('sync entre dos dispositivos', () => {
     a.setSettings({ userId: 'u1' });
     b.setSettings({ userId: 'u1' });
     for (let i = 0; i < 1203; i++) a.insert('expenses', exp(`x${i}`) as never);
-    await push(client, a);
-    expect(await pull(client, b)).toBe(1203);
+    await push(client, a, keyFor);
+    expect(await pull(client, b, keyFor)).toBe(1203);
     expect(b.all('expenses')).toHaveLength(1203);
+  });
+});
+
+describe('cifrado en la sincronización', () => {
+  it('con otra clave no se puede leer nada y una fila manipulada se descarta', async () => {
+    const { client, db } = fakeSupabase();
+    const a = await newStore();
+    a.setSettings({ userId: 'u1' });
+    a.insert('expenses', exp('x1') as never);
+    a.insert('expenses', exp('x2') as never);
+    await push(client, a, keyFor);
+    // payload de x1 copiado a x2: los datos asociados (tabla e id) lo invalidan
+    db.expenses.get('x2')!.payload = db.expenses.get('x1')!.payload;
+    const b = await newStore();
+    b.setSettings({ userId: 'u1' });
+    await pull(client, b, keyFor);
+    expect(b.all('expenses').map((e) => e.id)).toEqual(['x1']);
+    const intruder = await newStore();
+    const other = randomBytes(32);
+    expect(await pull(client, intruder, () => other)).toBe(0);
   });
 });
 

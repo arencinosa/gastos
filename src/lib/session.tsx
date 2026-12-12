@@ -1,22 +1,46 @@
 import NetInfo from '@react-native-community/netinfo';
 import type { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
+import {
+  authPasswordFrom,
+  createUserKeys,
+  dataKeyFrom,
+  deriveMaster,
+  kekFrom,
+  rewrapForKek,
+  unwrapWithKek,
+  unwrapWithRecovery,
+  type UserKeysRecord,
+} from './crypto';
 import { newId, store } from './db';
 import { DEFAULT_CATEGORIES } from './defaults';
+import { deleteAccountKey, loadAccountKey, saveAccountKey } from './keystore';
 import { supabase } from './supabase';
-import { fillMissingRates, syncAll } from './sync';
+import { fillMissingRates, syncAll, type KeyFor } from './sync';
 
 export type SyncState = 'idle' | 'syncing' | 'error' | 'offline' | 'local';
+/** Estado de la clave de cifrado de la cuenta en este dispositivo. */
+export type KeyState = 'none' | 'loading' | 'locked' | 'ready';
 
 interface SessionCtx {
   ready: boolean;
   session: Session | null;
   /** true si la app funciona sin backend (no hay Supabase configurado). */
   localOnly: boolean;
+  keyState: KeyState;
+  /** Código de recuperación recién creado, para mostrarlo una sola vez. */
+  recoveryCode: string | null;
+  dismissRecoveryCode: () => void;
+  /** El usuario llegó desde el enlace de "olvidé mi contraseña". */
+  passwordRecovery: boolean;
   syncState: SyncState;
   lastSyncAt: Date | null;
   syncError: string | null;
+  signIn: (email: string, password: string, mode: 'signin' | 'signup') => Promise<{ error?: string; info?: string }>;
+  unlock: (password: string) => Promise<string | null>;
+  requestPasswordReset: (email: string) => Promise<string | null>;
+  completeRecovery: (code: string, newPassword: string) => Promise<string | null>;
   syncNow: () => Promise<void>;
   signOut: () => Promise<void>;
   setBaseCurrency: (c: string) => Promise<void>;
@@ -38,16 +62,41 @@ function seedCategoriesIfEmpty() {
 const SYNC_INTERVAL_MS = 5 * 60 * 1000;
 const SYNC_DEBOUNCE_MS = 3000;
 
+function translateAuthError(m: string): string {
+  if (/invalid login/i.test(m)) return 'Correo o contraseña incorrectos.';
+  if (/already registered/i.test(m)) return 'Ese correo ya tiene cuenta.';
+  if (/email not confirmed/i.test(m)) return 'Confirma tu correo antes de entrar.';
+  if (/rate limit/i.test(m)) return 'Demasiados intentos. Espera unos minutos.';
+  return m;
+}
+
+async function fetchKeys(userId: string): Promise<UserKeysRecord | null> {
+  const { data, error } = await supabase!.from('user_keys').select('*').eq('user_id', userId).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data as UserKeysRecord | null;
+}
+
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
+  // Estado de la clave, ligado al usuario al que pertenece.
+  const [keyInfo, setKeyInfo] = useState<{ userId: string; state: KeyState; key: Uint8Array | null } | null>(null);
+  const [recoveryCode, setRecoveryCode] = useState<string | null>(null);
+  const [passwordRecovery, setPasswordRecovery] = useState(false);
   const [syncState, setSyncState] = useState<SyncState>(supabase ? 'idle' : 'local');
   const [lastSyncAt, setLastSyncAt] = useState<Date | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
   const syncing = useRef(false);
   const again = useRef(false);
   const online = useRef(true);
+  const keyFor = useRef<KeyFor>(() => null);
+  /** KEK derivada durante el inicio de sesión, a la espera de la sesión. */
+  const pendingKek = useRef<Uint8Array | null>(null);
+  const newAccount = useRef(false);
   const userId = session?.user.id ?? null;
+  const current = keyInfo && keyInfo.userId === userId ? keyInfo : null;
+  const accountKey = current?.key ?? null;
+  const keyState: KeyState = !userId ? 'none' : (current?.state ?? 'loading');
 
   const syncNow = useCallback(async () => {
     if (!supabase) {
@@ -69,7 +118,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     try {
       do {
         again.current = false;
-        await syncAll(supabase, store);
+        await syncAll(supabase, store, keyFor.current);
       } while (again.current);
       setSyncState('idle');
       setSyncError(null);
@@ -98,29 +147,94 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setSession(data.session);
       setReady(true);
     })();
-    const sub = supabase?.auth.onAuthStateChange((_e, s) => setSession(s));
+    const sub = supabase?.auth.onAuthStateChange((event, s) => {
+      setSession(s);
+      if (event === 'PASSWORD_RECOVERY') setPasswordRecovery(true);
+    });
     return () => {
       cancelled = true;
       sub?.data.subscription.unsubscribe();
     };
   }, [syncNow]);
 
-  // Cambio de usuario: los datos locales pasan a la cuenta y se sincroniza.
+  const activateKey = useCallback(async (uid: string, mk: Uint8Array) => {
+    await saveAccountKey(uid, mk);
+    setKeyInfo({ userId: uid, state: 'ready', key: mk });
+  }, []);
+
+  /** Descifra la clave de la cuenta con la KEK, o la crea si la cuenta es nueva. */
+  const loadOrCreateKeys = useCallback(
+    async (uid: string, kek: Uint8Array) => {
+      const rec = await fetchKeys(uid);
+      if (!rec) {
+        const created = createUserKeys(uid, kek);
+        const { error } = await supabase!.from('user_keys').insert(created.record);
+        if (error) throw new Error(error.message);
+        newAccount.current = true;
+        setRecoveryCode(created.recoveryCode);
+        await activateKey(uid, created.mk);
+        return;
+      }
+      let mk: Uint8Array;
+      try {
+        mk = unwrapWithKek(rec, kek);
+      } catch {
+        throw new Error('La contraseña no descifra tus datos. Si la cambiaste, usa tu código de recuperación.');
+      }
+      await activateKey(uid, mk);
+    },
+    [activateKey],
+  );
+
+  // Al tener sesión: buscar la clave de la cuenta en el dispositivo o derivarla.
   useEffect(() => {
     if (!ready || !supabase || !userId) return;
+    let cancelled = false;
+    (async () => {
+      const stored = await loadAccountKey(userId);
+      if (cancelled) return;
+      if (stored) setKeyInfo({ userId, state: 'ready', key: stored });
+      else if (pendingKek.current) {
+        const kek = pendingKek.current;
+        pendingKek.current = null;
+        await loadOrCreateKeys(userId, kek);
+      } else setKeyInfo({ userId, state: 'locked', key: null });
+    })().catch((e) => {
+      if (cancelled) return;
+      setSyncError(e instanceof Error ? e.message : String(e));
+      setKeyInfo({ userId, state: 'locked', key: null });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, userId, loadOrCreateKeys]);
+
+  // Con la clave lista: los datos locales pasan a la cuenta y se sincroniza.
+  useEffect(() => {
+    if (!supabase || !userId || !accountKey) return;
+    const dataKey = dataKeyFrom(accountKey);
+    // Fase 1: solo filas personales. En la fase 2 se añaden las claves de grupo.
+    keyFor.current = (row) => (row.group_id ? null : dataKey);
     (async () => {
       if (store.settings.userId && store.settings.userId !== userId) await store.reset();
       if (store.settings.userId !== userId || store.all('categories', true).some((c) => !c.owner_id))
         store.adoptLocalData(userId);
+      if (newAccount.current) {
+        newAccount.current = false;
+        seedCategoriesIfEmpty();
+      }
       const { data } = await supabase.from('profiles').select('base_currency').eq('id', userId).maybeSingle();
       if (data?.base_currency) store.setSettings({ baseCurrency: data.base_currency });
       await syncNow();
     })().catch((e) => setSyncError(String(e)));
-  }, [ready, userId, syncNow]);
+    return () => {
+      keyFor.current = () => null;
+    };
+  }, [userId, accountKey, syncNow]);
 
   // Disparadores de sincronización.
   useEffect(() => {
-    if (supabase && !userId) return;
+    if (supabase && (!userId || !accountKey)) return;
     const netSub = NetInfo.addEventListener((s) => {
       const was = online.current;
       online.current = s.isConnected !== false && s.isInternetReachable !== false;
@@ -145,19 +259,91 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (timer) clearTimeout(timer);
       clearInterval(interval);
     };
-  }, [userId, syncNow]);
+  }, [userId, accountKey, syncNow]);
+
+  const signIn = useCallback(async (email: string, password: string, mode: 'signin' | 'signup') => {
+    if (!supabase) return {};
+    const master = await deriveMaster(email, password);
+    pendingKek.current = kekFrom(master);
+    const creds = { email: email.trim(), password: authPasswordFrom(master) };
+    const { data, error } =
+      mode === 'signin' ? await supabase.auth.signInWithPassword(creds) : await supabase.auth.signUp(creds);
+    if (error) {
+      pendingKek.current = null;
+      return { error: translateAuthError(error.message) };
+    }
+    if (mode === 'signup' && !data.session)
+      return { info: 'Te enviamos un correo para confirmar la cuenta. Después, inicia sesión.' };
+    return {};
+  }, []);
+
+  const unlock = useCallback(
+    async (password: string) => {
+      if (!supabase || !session?.user.email) return 'No hay sesión.';
+      try {
+        const master = await deriveMaster(session.user.email, password);
+        await loadOrCreateKeys(session.user.id, kekFrom(master));
+        return null;
+      } catch (e) {
+        return e instanceof Error ? e.message : String(e);
+      }
+    },
+    [session, loadOrCreateKeys],
+  );
+
+  const requestPasswordReset = useCallback(async (email: string) => {
+    if (!supabase) return null;
+    const redirectTo = Platform.OS === 'web' ? window.location.origin : undefined;
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo });
+    return error ? translateAuthError(error.message) : null;
+  }, []);
+
+  /** Nueva contraseña con el código de recuperación (tras el enlace del correo). */
+  const completeRecovery = useCallback(
+    async (code: string, newPassword: string) => {
+      if (!supabase || !session?.user.email) return 'Abre de nuevo el enlace del correo.';
+      try {
+        const uid = session.user.id;
+        const rec = await fetchKeys(uid);
+        if (!rec) return 'Esta cuenta aún no tiene datos cifrados; inicia sesión normalmente.';
+        let mk: Uint8Array;
+        try {
+          mk = unwrapWithRecovery(rec, code);
+        } catch {
+          return 'El código de recuperación no es correcto.';
+        }
+        const master = await deriveMaster(session.user.email, newPassword);
+        const { error: kErr } = await supabase
+          .from('user_keys')
+          .update({ wrapped_master_key: rewrapForKek(uid, mk, kekFrom(master)), updated_at: new Date().toISOString() })
+          .eq('user_id', uid);
+        if (kErr) return kErr.message;
+        const { error } = await supabase.auth.updateUser({ password: authPasswordFrom(master) });
+        if (error) return translateAuthError(error.message);
+        await activateKey(uid, mk);
+        setPasswordRecovery(false);
+        return null;
+      } catch (e) {
+        return e instanceof Error ? e.message : String(e);
+      }
+    },
+    [session, activateKey],
+  );
 
   const signOut = useCallback(async () => {
     if (!supabase) return;
     await syncNow().catch(() => undefined);
+    if (userId) await deleteAccountKey(userId);
     await supabase.auth.signOut();
+    setKeyInfo(null);
     await store.reset();
-  }, [syncNow]);
+  }, [syncNow, userId]);
 
   const setBaseCurrency = useCallback(
     async (c: string) => {
       store.setSettings({ baseCurrency: c });
-      if (supabase && userId) await supabase.from('profiles').update({ base_currency: c, updated_at: new Date().toISOString() }).eq('id', userId);
+      if (supabase && userId)
+        await supabase.from('profiles').update({ base_currency: c, updated_at: new Date().toISOString() }).eq('id', userId);
     },
     [userId],
   );
@@ -168,9 +354,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         ready,
         session,
         localOnly: !supabase,
+        keyState,
+        recoveryCode,
+        dismissRecoveryCode: () => setRecoveryCode(null),
+        passwordRecovery,
         syncState,
         lastSyncAt,
         syncError,
+        signIn,
+        unlock,
+        requestPasswordReset,
+        completeRecovery,
         syncNow,
         signOut,
         setBaseCurrency,

@@ -19,6 +19,25 @@ App para registrar los gastos del día a día y de los viajes, en Android, iOS y
 - **Sin conexión**: todo se guarda primero en el dispositivo y se sincroniza con Supabase al haber conexión.
 - **Exportar a CSV** (todo o un evento), compatible con Excel.
 
+## Privacidad: cifrado de extremo a extremo
+
+Con cuenta, todo el contenido (importes, monedas, comercios, categorías, lugares, notas, viajes) se cifra en el
+dispositivo con XChaCha20-Poly1305 antes de subirse. El servidor solo ve metadatos: id, propietario, grupo y
+marcas de tiempo. Ni quien administra Supabase puede leer los gastos.
+
+- La contraseña se procesa con scrypt en el dispositivo. A Supabase Auth solo llega una contraseña de acceso
+  derivada, de la que no se puede obtener la clave de cifrado.
+- La clave de la cuenta es aleatoria y se guarda en Supabase cifrada dos veces: con la contraseña y con un
+  **código de recuperación** que se muestra una sola vez al crear la cuenta.
+- Si se olvida la contraseña, el enlace de restablecimiento pide el código de recuperación. Sin contraseña ni
+  código, los datos no se pueden recuperar.
+- En cada dispositivo la clave se guarda en el Keychain/Keystore (móvil) o en el almacenamiento del navegador
+  (web). Los datos locales del dispositivo no están cifrados aparte del cifrado del propio sistema.
+- Cada usuario tiene también un par de claves X25519 para recibir las claves de los grupos compartidos (fase 2).
+- Limitaciones conocidas: cambiar el correo de la cuenta exige volver a cifrar la clave (aún no está soportado).
+  Los balances se calculan en el dispositivo, así que los avisos de límites y anomalías (fases 3 y 6) también se
+  calcularán en el dispositivo.
+
 El modelo de datos ya incluye usuarios, grupos y miembros, `paid_by` y `group_id` en gastos y eventos, para que
 la fase 2 (gastos compartidos) se añada sin migrar datos.
 
@@ -33,8 +52,9 @@ npm run web            # o: npx expo start  (y abrir en Expo Go / emulador)
 ### Configurar Supabase
 
 1. Crea un proyecto en [supabase.com](https://supabase.com/dashboard).
-2. En **SQL Editor**, pega y ejecuta `supabase/migrations/20261212000000_init.sql`
-   (o, con la CLI de Supabase: `supabase link` y `supabase db push`).
+2. En **SQL Editor**, ejecuta en orden los archivos de `supabase/migrations/`:
+   `20261212000000_init.sql` y `20261212010000_e2ee.sql` (o, con la CLI de Supabase: `supabase link` y
+   `supabase db push`). El segundo borra los datos sin cifrar que hubiera en las tablas de gastos.
 3. La URL y la clave *publishable* del proyecto ya están en `src/lib/supabase.ts`. Para otro proyecto, ponlas
    en `.env` (ver `.env.example`).
 4. En **Authentication → URL Configuration**, añade la URL donde publiques la web.
@@ -56,7 +76,7 @@ Nunca pongas la clave `service_role` en la app.
 ```bash
 npm run typecheck
 npm run lint
-npm test          # pruebas de balances, CSV, fechas, monedas y sincronización
+npm test          # pruebas de balances, CSV, fechas, monedas, cifrado y sincronización
 ```
 
 ### Estructura
@@ -66,5 +86,6 @@ npm test          # pruebas de balances, CSV, fechas, monedas y sincronización
 - `src/lib/sync.ts`: subida de cambios pendientes y descarga incremental por `synced_at`; gana la edición más
   reciente (`updated_at`). Los borrados son lógicos (`deleted_at`) para que también se sincronicen.
 - `src/lib/balances.ts`, `csv.ts`, `events.ts`, `money.ts`: lógica pura, con pruebas en `src/lib/__tests__/`.
+- `src/lib/crypto.ts`: derivación de claves, cifrado y código de recuperación.
 - `supabase/migrations/`: esquema, triggers y políticas de seguridad por fila (cada usuario ve lo suyo y lo de
   sus grupos).
