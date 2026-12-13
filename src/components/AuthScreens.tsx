@@ -196,10 +196,11 @@ export function ResetPasswordScreen() {
   return (
     <Shell title={t('Contraseña nueva')} subtitle={t('Con tu código de recuperación, tus datos cifrados pasan a abrirse con la nueva contraseña.')}>
       <Field label={t('Código de recuperación')} value={code} onChangeText={setCode} autoCapitalize="characters" placeholder={t('XXXX-XXXX-…')} />
+      <Muted style={{ marginTop: -6, marginBottom: 12 }}>{t('Si nunca llegaste a entrar en la cuenta, déjalo vacío.')}</Muted>
       <Field label={t('Contraseña nueva')} value={password} onChangeText={setPassword} secureTextEntry />
       <Field label={t('Repite la contraseña')} value={password2} onChangeText={setPassword2} secureTextEntry />
       <Message msg={error ? { text: error, error: true } : null} />
-      <Button title={busy ? t('Guardando…') : t('Guardar')} onPress={go} disabled={busy || !code || password.length < 10} />
+      <Button title={busy ? t('Guardando…') : t('Guardar')} onPress={go} disabled={busy || password.length < 10} />
     </Shell>
   );
 }

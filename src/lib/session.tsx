@@ -342,14 +342,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       try {
         const uid = session.user.id;
         const rec = await fetchKeys(uid);
-        if (!rec) return t('Esta cuenta aún no tiene datos cifrados; inicia sesión normalmente.');
+        const master = await deriveMaster(session.user.email, newPassword);
+        if (!rec) {
+          // la cuenta nunca llegó a entrar: no hay datos que conservar, basta la contraseña nueva
+          const { error } = await supabase.auth.updateUser({ password: authPasswordFrom(master) });
+          if (error) return translateAuthError(error.message);
+          await loadOrCreateKeys(uid, kekFrom(master));
+          setPasswordRecovery(false);
+          return null;
+        }
+        if (!code.trim()) return t('Escribe tu código de recuperación.');
         let mk: Uint8Array;
         try {
           mk = unwrapWithRecovery(rec, code);
         } catch {
           return t('El código de recuperación no es correcto.');
         }
-        const master = await deriveMaster(session.user.email, newPassword);
         const { error: kErr } = await supabase
           .from('user_keys')
           .update({ wrapped_master_key: rewrapForKek(uid, mk, kekFrom(master)), updated_at: new Date().toISOString() })
@@ -364,7 +372,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         return e instanceof Error ? e.message : String(e);
       }
     },
-    [session, activateKey],
+    [session, activateKey, loadOrCreateKeys],
   );
 
   const signOut = useCallback(async () => {
