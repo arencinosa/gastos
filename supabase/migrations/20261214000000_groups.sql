@@ -115,3 +115,8 @@ create policy photos_group_update on storage.objects for update to authenticated
 create policy photos_group_delete on storage.objects for delete to authenticated
   using (bucket_id = 'photos' and (storage.foldername(name))[1] = 'g'
          and public.is_group_member_text((storage.foldername(name))[2]));
+
+-- ---------------------------------------------------------------------------
+-- Avisos en tiempo real de cambios en los grupos (altas, bajas, nombre)
+-- ---------------------------------------------------------------------------
+alter publication supabase_realtime add table public.groups, public.group_members;

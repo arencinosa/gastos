@@ -278,6 +278,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
               supabase.channel(`gastos-${userId}`),
             )
             .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${userId}` }, poke)
+            // Fase 2: cambios de otros miembros en eventos y gastos compartidos, y en los grupos.
+            // Sin filtro: RLS decide qué avisos llegan (solo los de tus grupos).
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'events' }, poke)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'expenses' }, poke)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'groups' }, poke)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'group_members' }, poke)
             .subscribe()
         : null;
     return () => {
