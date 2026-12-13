@@ -103,7 +103,7 @@ export function DateField({
                 value={iosValue}
                 mode={mode}
                 display={mode === 'date' ? 'inline' : 'spinner'}
-                locale={lang() === 'en' ? 'en-US' : 'es-ES'}
+                locale={lang() === 'en' ? 'en-US' : lang() === 'fr' ? 'fr-CA' : 'es-ES'}
                 minimumDate={min ? toDate(min, 'date') : undefined}
                 maximumDate={max ? toDate(max, 'date') : undefined}
                 onChange={(_e, d) => d && setIosValue(d)}

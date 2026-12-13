@@ -5,6 +5,7 @@ import { formatDay, formatRange } from '../dates';
 import { durationSummary } from '../events';
 import { applyLanguage, categoryName, setDeviceLanguage, t } from '../i18n';
 import { EN } from '../i18n.en';
+import { FR } from '../i18n.fr';
 import { formatMoney, plural } from '../money';
 
 afterEach(() => {
@@ -46,6 +47,22 @@ describe('traducción', () => {
     expect(formatMoney(1234.5, 'EUR')).toBe('€1,234.50');
     expect(formatMoney(-3, 'JPY')).toBe('-3.00 JPY');
     expect(durationSummary('2026-12-01', '2026-12-16')).toBe('16 days (15 nights) · 2 weeks and 2 days');
+  });
+
+  it('francés: textos, fechas e importes', () => {
+    applyLanguage('fr');
+    expect(t('Guardar')).toBe('Enregistrer');
+    expect(plural(1, 'gasto', 'gastos')).toBe('1 dépense');
+    expect(categoryName({ name: 'Mercado' })).toBe('Épicerie');
+    expect(formatDay('2026-12-13')).toBe('dim. 13 déc. 2026');
+    expect(formatRange('2026-12-01', '2026-12-16')).toBe('1–16 déc. 2026');
+    expect(durationSummary('2026-12-01', '2026-12-16')).toBe('16 jours (15 nuits) · 2 semaines et 2 jours');
+    setDeviceLanguage('fr-CA');
+    expect(applyLanguage('auto')).toBe('fr');
+  });
+
+  it('inglés y francés traducen los mismos textos', () => {
+    expect(Object.keys(FR).sort()).toEqual(Object.keys(EN).sort());
   });
 
   it('cada texto marcado tiene traducción al inglés', () => {
