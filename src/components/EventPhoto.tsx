@@ -4,15 +4,25 @@ import { loadPhoto } from '../lib/photos';
 import { colors } from './ui';
 
 /** Foto de un evento: se descarga y descifra en el dispositivo. */
-export function EventPhoto({ photoId, ownerId, height = 180 }: { photoId: string; ownerId: string; height?: number }) {
+export function EventPhoto({
+  photoId,
+  ownerId,
+  groupId,
+  height = 180,
+}: {
+  photoId: string;
+  ownerId: string;
+  groupId?: string | null;
+  height?: number;
+}) {
   const [uri, setUri] = useState<{ id: string; uri: string | null } | null>(null);
   useEffect(() => {
     let cancelled = false;
-    loadPhoto(photoId, ownerId).then((u) => !cancelled && setUri({ id: photoId, uri: u }));
+    loadPhoto(photoId, ownerId, groupId).then((u) => !cancelled && setUri({ id: photoId, uri: u }));
     return () => {
       cancelled = true;
     };
-  }, [photoId, ownerId]);
+  }, [photoId, ownerId, groupId]);
   const current = uri?.id === photoId ? uri : null;
   if (!current)
     return (

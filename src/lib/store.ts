@@ -1,6 +1,6 @@
 import type { ListField } from './listFields';
 import { mergeRow } from './merge';
-import { TABLES, type SyncRow, type TableName, type Tables } from './types';
+import { TABLES, type GroupInfo, type SyncRow, type TableName, type Tables } from './types';
 
 /** Almacenamiento clave-valor (AsyncStorage en la app, memoria en tests). */
 export interface KV {
@@ -26,6 +26,12 @@ export interface Settings {
   /** Última modificación de las preferencias sincronizadas, y si falta subirla. */
   prefsUpdatedAt?: string;
   prefsDirty?: boolean;
+  /** Grupos del usuario, descifrados (fase 2). */
+  groups?: GroupInfo[];
+  /** Grupos cuya clave ya tenía el dispositivo en la última sincronización. */
+  groupKeyIds?: string[];
+  /** Nombre con el que te ven los demás miembros de tus grupos. */
+  displayName?: string | null;
 }
 
 const DEFAULT_SETTINGS: Settings = {
@@ -248,6 +254,32 @@ export class LocalStore {
       this.schedulePersist(t);
     }
     this.setSettings({ userId });
+  }
+
+  /**
+   * Quita del dispositivo, sin sincronizar, las filas de grupos a los que el
+   * usuario ya no pertenece.
+   */
+  purgeGroups(keep: Set<string>): number {
+    let n = 0;
+    for (const t of TABLES) {
+      let changed = false;
+      for (const r of [...this.tables[t].values()]) {
+        if (r.group_id && !keep.has(r.group_id)) {
+          this.tables[t].delete(r.id);
+          this.dirty[t].delete(r.id);
+          changed = true;
+          n++;
+        }
+      }
+      if (changed) this.schedulePersist(t);
+    }
+    if (n) this.emit();
+    return n;
+  }
+
+  group(id: string | null | undefined): GroupInfo | undefined {
+    return id ? this.settings.groups?.find((g) => g.id === id) : undefined;
   }
 
   /** Borra todos los datos locales (al cerrar sesión). */

@@ -28,6 +28,8 @@ function Gate() {
       <Stack.Screen name="event/[id]" options={{ title: 'Evento' }} />
       <Stack.Screen name="categories" options={{ title: 'Categorías' }} />
       <Stack.Screen name="breakdown" options={{ title: 'Desglose' }} />
+      <Stack.Screen name="group/[id]" options={{ title: 'Grupo' }} />
+      <Stack.Screen name="join" options={{ title: 'Unirme a un grupo' }} />
     </Stack>
   );
 }

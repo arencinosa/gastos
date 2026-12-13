@@ -41,6 +41,7 @@ export function expandSpread(expenses: Expense[]): ExpensePart[] {
     const amount = splitAmount(e.amount, n);
     const base = e.amount_base == null ? null : splitAmount(e.amount_base, n);
     const ev = e.amount_event == null ? null : splitAmount(e.amount_event, n);
+    const grp = e.amount_group == null ? null : splitAmount(e.amount_group, n);
     for (let i = 0; i < n; i++) {
       out.push({
         ...e,
@@ -48,6 +49,7 @@ export function expandSpread(expenses: Expense[]): ExpensePart[] {
         amount: amount[i],
         amount_base: base ? base[i] : null,
         amount_event: ev ? ev[i] : e.amount_event,
+        amount_group: grp ? grp[i] : e.amount_group,
         part: { index: i, of: n },
       });
     }
@@ -67,6 +69,7 @@ export function mergeParts(parts: ExpensePart[]): ExpensePart[] {
     prev.amount = round2(prev.amount + p.amount);
     if (prev.amount_base != null && p.amount_base != null) prev.amount_base = round2(prev.amount_base + p.amount_base);
     if (prev.amount_event != null && p.amount_event != null) prev.amount_event = round2(prev.amount_event + p.amount_event);
+    if (prev.amount_group != null && p.amount_group != null) prev.amount_group = round2(prev.amount_group + p.amount_group);
     if (prev.part && p.part) prev.part = { index: Math.min(prev.part.index, p.part.index), of: prev.part.of };
   }
   return [...byId.values()];

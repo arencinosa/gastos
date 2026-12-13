@@ -1,0 +1,150 @@
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { CurrencyPicker } from '../../components/CurrencyPicker';
+import { Button, Card, colors, Field, Label, Muted, Screen, SectionTitle } from '../../components/ui';
+import { store, useStoreVersion } from '../../lib/db';
+import { acceptInvite, createGroup } from '../../lib/groups';
+import { activeKey } from '../../lib/keyring';
+import { formatMoney, plural } from '../../lib/money';
+import { useSession } from '../../lib/session';
+import { groupBalance } from '../../lib/splits';
+import { supabase } from '../../lib/supabase';
+
+export default function GroupsScreen() {
+  useStoreVersion();
+  const { localOnly, syncNow } = useSession();
+  const groups = store.settings.groups ?? [];
+  const me = store.settings.userId;
+  const [creating, setCreating] = useState(false);
+  const [name, setName] = useState('');
+  const [currency, setCurrency] = useState<string | null>(store.settings.baseCurrency);
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState<'create' | 'join' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  if (localOnly || !supabase)
+    return (
+      <Screen>
+        <Card>
+          <Muted>Los grupos necesitan una cuenta: configura Supabase para compartir gastos.</Muted>
+        </Card>
+      </Screen>
+    );
+
+  const identity = () => {
+    const k = activeKey();
+    if (!k) throw new Error('Tu cuenta está bloqueada.');
+    return { userId: k.userId, dataKey: k.key };
+  };
+
+  const create = async () => {
+    if (!name.trim()) return setError('Ponle un nombre al grupo.');
+    setBusy('create');
+    setError(null);
+    try {
+      const id = await createGroup(supabase!, identity(), name, currency ?? store.settings.baseCurrency);
+      await syncNow();
+      setName('');
+      setCreating(false);
+      router.push(`/group/${id}`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const join = async () => {
+    setBusy('join');
+    setError(null);
+    try {
+      const id = await acceptInvite(supabase!, identity(), code);
+      await syncNow();
+      setCode('');
+      router.push(`/group/${id}`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const expenses = store.all('expenses');
+
+  return (
+    <Screen>
+      {!groups.length ? (
+        <Muted style={{ textAlign: 'center', marginVertical: 20 }}>
+          Crea un grupo para compartir gastos con tu familia o con amigos de viaje: quién pagó, cómo se reparte y quién
+          debe a quién.
+        </Muted>
+      ) : (
+        <SectionTitle>Tus grupos</SectionTitle>
+      )}
+      {groups.map((g) => {
+        const b = groupBalance(expenses, g);
+        const mine = (me && b.net.get(me)) || 0;
+        return (
+          <Pressable key={g.id} onPress={() => router.push(`/group/${g.id}`)}>
+            <Card>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text, flex: 1 }}>👥 {g.name}</Text>
+                <Text style={{ fontWeight: '700', color: mine > 0 ? colors.ok : mine < 0 ? colors.danger : colors.muted }}>
+                  {mine > 0
+                    ? `Te deben ${formatMoney(mine, g.base_currency)}`
+                    : mine < 0
+                      ? `Debes ${formatMoney(-mine, g.base_currency)}`
+                      : 'Al día'}
+                </Text>
+              </View>
+              <Muted>
+                {g.members.map((m) => (m.user_id === me ? 'Tú' : m.display_name)).join(', ')} ·{' '}
+                {plural(b.count, 'gasto', 'gastos')} · {formatMoney(b.total, g.base_currency)}
+              </Muted>
+            </Card>
+          </Pressable>
+        );
+      })}
+
+      <Card>
+        {creating ? (
+          <>
+            <Field label="Nombre del grupo" value={name} onChangeText={setName} placeholder="Ej. Familia, Viaje a Japón" autoFocus />
+            <Label>Moneda del grupo</Label>
+            <CurrencyPicker value={currency} onChange={setCurrency} suggested={[store.settings.baseCurrency, 'CAD', 'USD', 'EUR']} />
+            <Muted style={{ marginVertical: 8 }}>Las deudas entre miembros se calculan en esta moneda.</Muted>
+            <Button title={busy === 'create' ? 'Creando…' : 'Crear grupo'} onPress={() => void create()} disabled={!!busy} />
+            <View style={{ height: 8 }} />
+            <Button kind="secondary" title="Cancelar" onPress={() => setCreating(false)} />
+          </>
+        ) : (
+          <Button title="+ Crear un grupo" onPress={() => setCreating(true)} />
+        )}
+      </Card>
+
+      <Card>
+        <Label>Unirme a un grupo</Label>
+        <Field
+          value={code}
+          onChangeText={setCode}
+          placeholder="Pega el código o el enlace de invitación"
+          autoCapitalize="characters"
+          autoCorrect={false}
+        />
+        <Button
+          kind="secondary"
+          title={busy === 'join' ? 'Uniéndome…' : 'Unirme'}
+          onPress={() => void join()}
+          disabled={!!busy || !code.trim()}
+        />
+      </Card>
+
+      {error ? <Text style={{ color: colors.danger, marginBottom: 12 }}>{error}</Text> : null}
+      <Muted>
+        Todo lo del grupo (nombre, gastos, eventos) se cifra con una clave que solo tienen sus miembros. El servidor no
+        puede leerlo.
+      </Muted>
+    </Screen>
+  );
+}

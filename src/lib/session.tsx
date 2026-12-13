@@ -15,7 +15,8 @@ import {
 } from './crypto';
 import { newId, store } from './db';
 import { seedCategoriesIfEmpty as seed, upgradeCategories } from './categories';
-import { setActiveKey } from './keyring';
+import { refreshGroups } from './groups';
+import { activeKey, groupKey, setActiveKey } from './keyring';
 import { deleteAccountKey, loadAccountKey, saveAccountKey } from './keystore';
 import { supabase } from './supabase';
 import { syncPrefs } from './prefs';
@@ -117,6 +118,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     try {
       do {
         again.current = false;
+        const me = activeKey();
+        if (me) await refreshGroups(supabase, store, { userId: me.userId, dataKey: me.key });
         await syncAll(supabase, store, keyFor.current);
         const k = keyFor.current({ group_id: null });
         if (k) await syncPrefs(supabase, store, store.settings.userId, k);
@@ -215,8 +218,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!supabase || !userId || !accountKey) return;
     const dataKey = dataKeyFrom(accountKey);
-    // Fase 1: solo filas personales. En la fase 2 se añaden las claves de grupo.
-    keyFor.current = (row) => (row.group_id ? null : dataKey);
+    // Filas personales con la clave de la cuenta; las compartidas, con la del grupo.
+    keyFor.current = (row) => (row.group_id ? groupKey(row.group_id) : dataKey);
     setActiveKey(userId, dataKey);
     (async () => {
       if (store.settings.userId && store.settings.userId !== userId) await store.reset();
@@ -226,8 +229,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         newAccount.current = false;
         seedCategoriesIfEmpty();
       }
-      const { data } = await supabase.from('profiles').select('base_currency').eq('id', userId).maybeSingle();
+      const { data } = await supabase.from('profiles').select('base_currency, display_name').eq('id', userId).maybeSingle();
       if (data?.base_currency) store.setSettings({ baseCurrency: data.base_currency });
+      if (data) store.setSettings({ displayName: data.display_name ?? null });
       await syncNow();
       // tras descargar las categorías de la cuenta, se actualiza el juego por defecto
       if (store.settings.userId === userId && store.all('categories').length && upgradeCategories(store, newId))
@@ -274,6 +278,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
               supabase.channel(`gastos-${userId}`),
             )
             .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${userId}` }, poke)
+            // Fase 2: cambios de otros miembros en eventos y gastos compartidos, y en los grupos.
+            // Sin filtro: RLS decide qué avisos llegan (solo los de tus grupos).
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'events' }, poke)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'expenses' }, poke)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'groups' }, poke)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'group_members' }, poke)
             .subscribe()
         : null;
     return () => {
