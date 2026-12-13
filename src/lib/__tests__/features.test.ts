@@ -190,3 +190,16 @@ describe('países sin código', () => {
     expect(r.rows).toEqual([expect.objectContaining({ key: 'ES', total: 12, count: 2 })]);
   });
 });
+
+describe('campos de la lista', () => {
+  it('ordena, oculta y muestra', async () => {
+    const { listFieldOrder, moveField, toggleField, DEFAULT_LIST_FIELDS } = await import('../listFields');
+    expect(DEFAULT_LIST_FIELDS.includes('time')).toBe(false);
+    let f = moveField(['note', 'place', 'category'], 'category', -1);
+    expect(f).toEqual(['note', 'category', 'place']);
+    f = toggleField(f, 'time');
+    expect(f).toEqual(['note', 'category', 'place', 'time']);
+    expect(toggleField(f, 'note')).toEqual(['category', 'place', 'time']);
+    expect(listFieldOrder(['place']).map((x) => `${x.field}:${x.on}`).slice(0, 3)).toEqual(['place:true', 'note:false', 'category:false']);
+  });
+});

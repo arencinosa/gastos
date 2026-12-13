@@ -6,6 +6,7 @@ import { expensesToCsv } from '../../lib/csv';
 import { localDay } from '../../lib/dates';
 import { store, useStoreVersion } from '../../lib/db';
 import { shareTextFile } from '../../lib/exportFile';
+import { DEFAULT_LIST_FIELDS, LIST_FIELD_LABELS, listFieldOrder, moveField, toggleField, type ListField } from '../../lib/listFields';
 import { useSession } from '../../lib/session';
 
 export default function SettingsScreen() {
@@ -13,6 +14,8 @@ export default function SettingsScreen() {
   const { session, localOnly, syncState, lastSyncAt, syncError, syncNow, signOut, setBaseCurrency } = useSession();
   const base = store.settings.baseCurrency;
   const pending = store.pendingCount();
+  const fields = store.settings.listFields ?? DEFAULT_LIST_FIELDS;
+  const setFields = (listFields: ListField[]) => store.setSettings({ listFields });
 
   const exportAll = () => {
     const lookups = { categories: store.map('categories'), merchants: store.map('merchants'), events: store.map('events') };
@@ -71,6 +74,29 @@ export default function SettingsScreen() {
             onValueChange={(autoLocation) => store.setSettings({ autoLocation })}
           />
         </Row>
+      </Card>
+
+      <Card>
+        <Label>Lista de gastos</Label>
+        <Muted style={{ marginBottom: 8 }}>Qué se muestra bajo el nombre de cada gasto, y en qué orden.</Muted>
+        {listFieldOrder(fields).map(({ field, on }, i) => (
+          <Row key={field} style={{ paddingVertical: 4 }}>
+            <Switch value={on} onValueChange={() => setFields(toggleField(fields, field))} />
+            <Text style={{ flex: 1, color: on ? colors.text : colors.muted }}>{LIST_FIELD_LABELS[field]}</Text>
+            {on ? (
+              <>
+                <Button small kind="secondary" title="↑" disabled={i === 0} onPress={() => setFields(moveField(fields, field, -1))} />
+                <Button
+                  small
+                  kind="secondary"
+                  title="↓"
+                  disabled={i === fields.length - 1}
+                  onPress={() => setFields(moveField(fields, field, 1))}
+                />
+              </>
+            ) : null}
+          </Row>
+        ))}
       </Card>
 
       <Card>

@@ -1,3 +1,4 @@
+import type { ListField } from './listFields';
 import { mergeRow } from './merge';
 import { TABLES, type SyncRow, type TableName, type Tables } from './types';
 
@@ -20,6 +21,8 @@ export interface Settings {
   fxCache: Record<string, number>;
   /** Versión del juego de categorías por defecto aplicada. */
   categoriesVersion?: number;
+  /** Datos visibles en la lista de gastos, en orden. */
+  listFields?: ListField[];
 }
 
 const DEFAULT_SETTINGS: Settings = {
