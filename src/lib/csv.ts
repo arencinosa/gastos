@@ -5,8 +5,8 @@ import type { Expense, GroupInfo } from './types';
 
 export const CSV_HEADERS = [
   'fecha', 'hora', 'nombre', 'importe', 'moneda', 'tipo_cambio', 'importe_base', 'moneda_base',
-  'categoria', 'comercio', 'evento', 'pais', 'ciudad', 'latitud', 'longitud', 'nota', 'origen', 'grupo',
-  'pagado_por', 'mi_parte_base', 'id',
+  'categoria', 'comercio', 'evento', 'pais', 'ciudad', 'latitud', 'longitud', 'nota', 'repartir_dias', 'fuera_del_promedio', 'origen',
+  'grupo', 'pagado_por', 'mi_parte_base', 'id',
 ];
 
 export function csvCell(v: unknown): string {
@@ -44,6 +44,8 @@ export function expensesToCsv(
         e.latitude,
         e.longitude,
         e.note,
+        e.spread_days && e.spread_days > 1 ? e.spread_days : '',
+        e.exclude_from_average ? 'sí' : '',
         e.source,
         group?.name ?? '',
         group ? memberName(group, e.paid_by) : '',

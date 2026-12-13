@@ -6,6 +6,7 @@ import { flagFor } from '../lib/places';
 import { store } from '../lib/db';
 import { formatMoney } from '../lib/money';
 import { memberName, myShareIn } from '../lib/splits';
+import { spreadDays } from '../lib/spread';
 import type { Expense } from '../lib/types';
 import { colors } from './ui';
 
@@ -36,7 +37,11 @@ export function ExpenseRow({ e, showEvent = true }: { e: Expense; showEvent?: bo
     time: localTime(e.spent_at),
     currency: null,
   };
-  const details = [shared, ...fields.map((f) => parts[f])].filter(Boolean).join(' · ');
+  const n = spreadDays(e);
+  const flags = [n > 1 ? `↔ ${n} días` : null, e.exclude_from_average ? 'fuera del promedio' : null];
+  const details = [shared, ...flags, ...fields.map((f) => parts[f])]
+    .filter(Boolean)
+    .join(' · ');
   const showConverted = fields.includes('currency') && e.currency !== e.base_currency;
   return (
     <Pressable

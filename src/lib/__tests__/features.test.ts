@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { computeBalance } from '../balances';
+import { computeBalance, dailyAverage } from '../balances';
+import { daysBetween, expandSpread, mergeParts, splitAmount } from '../spread';
+import type { Expense } from '../types';
 import { seedCategoriesIfEmpty, upgradeCategories } from '../categories';
 import { currencyForCountry } from '../currencies';
 import { DEFAULT_CATEGORIES } from '../defaults';
@@ -233,5 +235,63 @@ describe('preferencias sincronizadas', () => {
     setSyncedPrefs(web, { listFields: ['time'] }, new Date('2026-12-13T09:00:00Z'));
     await syncPrefs(sb, web, 'u1', key);
     expect(web.settings.listFields).toEqual(['place', 'note']);
+  });
+});
+
+describe('gastos repartidos y promedio diario', () => {
+  const at = (day: string) => new Date(`${day}T12:00:00`).toISOString();
+  const lookups = { categories: new Map(), merchants: new Map(), events: new Map() };
+  const mk = (over: Partial<Expense>): Expense =>
+    ({
+      id: 'x', owner_id: 'u', group_id: null, created_at: '', updated_at: '', deleted_at: null,
+      name: null, paid_by: null, event_id: null, category_id: null, merchant_id: null,
+      amount: 100, currency: 'CAD', base_currency: 'CAD', fx_rate: 1, amount_base: 100,
+      spent_at: at('2026-12-01'), country_code: null, country: null, region: null, city: null,
+      latitude: null, longitude: null, note: null, source: 'manual', ...over,
+    }) as Expense;
+
+  it('reparte en céntimos exactos', () => {
+    expect(splitAmount(100, 3)).toEqual([33.34, 33.33, 33.33]);
+    expect(splitAmount(-10, 4)).toEqual([-2.5, -2.5, -2.5, -2.5]);
+  });
+
+  it('cuenta una parte en cada día y el gasto una sola vez', () => {
+    const e = mk({ spread_days: 4 });
+    const byDay = computeBalance([e], 'day', lookups);
+    expect(byDay.rows.map((r) => [r.key, r.total, r.count])).toEqual([
+      ['2026-12-04', 25, 1],
+      ['2026-12-03', 25, 1],
+      ['2026-12-02', 25, 1],
+      ['2026-12-01', 25, 1],
+    ]);
+    expect(byDay.count).toBe(1);
+    expect(byDay.total).toBe(100);
+    // al filtrar por fechas solo entra la parte del periodo
+    expect(computeBalance([e], 'category', lookups, { from: '2026-12-03', to: '2026-12-31' }).total).toBe(50);
+    expect(computeBalance([e], 'category', lookups).rows[0].count).toBe(1);
+  });
+
+  it('el promedio diario deja fuera los gastos excluidos', () => {
+    const r = computeBalance(
+      [mk({ id: 'a', amount: 60, amount_base: 60 }), mk({ id: 'b', amount: 500, amount_base: 500, exclude_from_average: true })],
+      'day',
+      lookups,
+    );
+    expect(r.total).toBe(560);
+    expect(r.excluded).toBe(500);
+    expect(dailyAverage(r, 3)).toBe(20);
+  });
+
+  it('une las partes para listarlas', () => {
+    const parts = expandSpread([mk({ spread_days: 5 })]).filter((p) => p.spent_at >= at('2026-12-02'));
+    const [m] = mergeParts(parts);
+    expect(m.amount).toBe(80);
+    expect(m.amount_base).toBe(80);
+    expect(daysBetween('2026-12-01', '2026-12-31')).toBe(31);
+  });
+
+  it('agrupa por semanas de lunes a domingo', () => {
+    const r = computeBalance([mk({ id: 'a', spent_at: at('2026-12-13') }), mk({ id: 'b', spent_at: at('2026-12-14') })], 'week', lookups);
+    expect(r.rows.map((x) => x.key)).toEqual(['2026-12-14', '2026-12-07']);
   });
 });

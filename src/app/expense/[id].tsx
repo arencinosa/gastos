@@ -6,7 +6,7 @@ import { DateField } from '../../components/DateField';
 import { PlacePicker, placeFromGeo } from '../../components/PlacePicker';
 import { draftFromSplit, splitFromDraft, SplitEditor, type SplitDraft } from '../../components/SplitEditor';
 import { Button, Card, Chip, ChipRow, colors, Field, Label, Muted, Row, Screen, styles } from '../../components/ui';
-import { addDays, combineLocal, formatRange, isValidDay, isValidTime, localDay, localTime } from '../../lib/dates';
+import { addDays, combineLocal, formatDay, formatRange, isValidDay, isValidTime, localDay, localTime } from '../../lib/dates';
 import { newId, store, useStoreVersion } from '../../lib/db';
 import { suggestEvent } from '../../lib/events';
 import { fetchRate, fxKey } from '../../lib/fx';
@@ -55,6 +55,9 @@ export default function ExpenseForm() {
   const [chosenEventId, setEventId] = useState<string | null>(existing ? existing.event_id : (params.event ?? null));
   const [eventTouched, setEventTouched] = useState(!isNew || !!params.event);
   const [note, setNote] = useState(existing?.note ?? '');
+  const [spread, setSpread] = useState((existing?.spread_days ?? 1) > 1);
+  const [spreadText, setSpreadText] = useState(String(Math.max(existing?.spread_days ?? 2, 2)));
+  const [noAverage, setNoAverage] = useState(!!existing?.exclude_from_average);
   const [place, setPlace] = useState<ExpensePlace>({
     city: existing?.city ?? null,
     region: existing?.region ?? null,
@@ -195,11 +198,14 @@ export default function ExpenseForm() {
   const signed = parsedAmount != null ? (isRefund ? -Math.abs(parsedAmount) : Math.abs(parsedAmount)) : null;
   const baseAmount = signed != null ? toBase(signed, currency, base, rate && rate > 0 ? rate : null) : null;
 
+  const spreadN = Math.min(Math.max(Math.floor(Number(spreadText)) || 1, 1), 366);
+  const spreadEnd = isValidDay(day) ? addDays(day, spreadN - 1) : null;
   const save = () => {
     if (signed == null || signed === 0) return setError('Escribe un importe válido.');
     if (!/^[A-Z]{3}$/.test(currency)) return setError('Elige una moneda.');
     if (!isValidDay(day)) return setError('Elige una fecha.');
     if (!isValidTime(time)) return setError('Elige una hora.');
+    if (spread && spreadN < 2) return setError('Para repartir el gasto, indica al menos 2 días.');
     if (existing?.group_id && !group && existing.owner_id && existing.owner_id !== me)
       return setError('Solo quien creó el gasto puede sacarlo del grupo.');
     if (groupId && !group) return setError('Ese grupo aún no está disponible en este dispositivo. Sincroniza e inténtalo de nuevo.');
@@ -279,6 +285,8 @@ export default function ExpenseForm() {
       country_code: resolveCountryCode(place.country_code, place.country),
       note: note.trim() || null,
       source: existing?.source ?? 'manual',
+      spread_days: spread && spreadN > 1 ? spreadN : null,
+      exclude_from_average: noAverage || null,
       ...sharedFields,
     };
     if (existing) store.update('expenses', existing.id, { ...data, group_id: group ? group.id : null });
@@ -448,6 +456,50 @@ export default function ExpenseForm() {
             onPress={() => changeDay(addDays(localDay(new Date()), -1))}
           />
         </ChipRow>
+        <Row style={{ marginTop: 12 }}>
+          <Switch value={spread} onValueChange={setSpread} />
+          <Text style={{ color: colors.text, flex: 1 }} onPress={() => setSpread(!spread)}>
+            Repartir a lo largo de varios días
+          </Text>
+        </Row>
+        {spread ? (
+          <View style={{ marginTop: 8 }}>
+            <Row>
+              <TextInput
+                value={spreadText}
+                onChangeText={(t) => setSpreadText(t.replace(/[^0-9]/g, ''))}
+                keyboardType="number-pad"
+                accessibilityLabel="Número de días"
+                style={[styles.input, { width: 70, textAlign: 'center' }]}
+              />
+              <Text style={{ color: colors.text, flex: 1 }}>
+                días{spreadEnd && spreadN > 1 ? `, hasta el ${formatDay(spreadEnd)}` : ''}
+              </Text>
+            </Row>
+            {event && isValidDay(day) && day >= event.start_date && day <= event.end_date ? (
+              <ChipRow>
+                <Chip
+                  label="Hasta el fin del evento"
+                  selected={spreadEnd === event.end_date}
+                  onPress={() =>
+                    setSpreadText(String(Math.round((Date.parse(event.end_date) - Date.parse(day)) / 86400000) + 1))
+                  }
+                />
+              </ChipRow>
+            ) : null}
+            <Muted>
+              {spreadN > 1 && parsedAmount
+                ? `Cuenta ${formatMoney(parsedAmount / spreadN, currency)} en cada día de los resúmenes.`
+                : 'Indica al menos 2 días.'}
+            </Muted>
+          </View>
+        ) : null}
+        <Row style={{ marginTop: 12 }}>
+          <Switch value={noAverage} onValueChange={setNoAverage} />
+          <Text style={{ color: colors.text, flex: 1 }} onPress={() => setNoAverage(!noAverage)}>
+            No incluir en el promedio diario
+          </Text>
+        </Row>
       </Card>
 
       <Card>

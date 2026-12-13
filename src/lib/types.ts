@@ -113,6 +113,10 @@ export interface Expense extends SyncRow {
   /** Copia de la categoría y del comercio: los demás miembros no ven tus categorías. */
   category_snapshot?: { name: string; icon: string | null; color: string | null } | null;
   merchant_name?: string | null;
+  /** Repartir el importe a partes iguales en N días seguidos desde spent_at (p. ej. alojamiento). */
+  spread_days?: number | null;
+  /** No contar en el promedio diario (p. ej. vuelos o reservas grandes). */
+  exclude_from_average?: boolean | null;
 }
 
 export interface Tables {

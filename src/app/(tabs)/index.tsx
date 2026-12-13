@@ -10,6 +10,7 @@ import { store, useStoreVersion } from '../../lib/db';
 import { useSession } from '../../lib/session';
 import { formatMoney, round2 } from '../../lib/money';
 import { myShareIn } from '../../lib/splits';
+import { expandSpread } from '../../lib/spread';
 import type { Expense } from '../../lib/types';
 
 export default function ExpensesScreen() {
@@ -51,10 +52,10 @@ export default function ExpensesScreen() {
     let monthTotal = 0;
     let todayTotal = 0;
     const isIncome = (e: Expense) => store.get('categories', e.category_id)?.kind === 'income';
-    // tus gastos personales y tu parte de los compartidos
+    // tus gastos personales y tu parte de los compartidos; los repartidos cuentan una parte en cada día
     const me = store.settings.userId;
     const mine = (e: Expense) => (isIncome(e) ? 0 : (myShareIn(e, me, base) ?? 0));
-    for (const e of all) {
+    for (const e of expandSpread(all)) {
       if (localMonth(e.spent_at) === month) monthTotal += mine(e);
       if (localDay(e.spent_at) === today) todayTotal += mine(e);
     }
