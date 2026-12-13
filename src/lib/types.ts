@@ -78,6 +78,10 @@ export interface Expense extends SyncRow {
   longitude: number | null;
   note: string | null;
   source: ExpenseSource;
+  /** Repartir el importe a partes iguales en N días seguidos desde spent_at (p. ej. alojamiento). */
+  spread_days?: number | null;
+  /** No contar en el promedio diario (p. ej. vuelos o reservas grandes). */
+  exclude_from_average?: boolean | null;
 }
 
 export interface Tables {

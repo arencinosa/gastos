@@ -9,6 +9,7 @@ import { formatDay, localDay, localMonth } from '../../lib/dates';
 import { store, useStoreVersion } from '../../lib/db';
 import { useSession } from '../../lib/session';
 import { formatMoney, round2 } from '../../lib/money';
+import { expandSpread } from '../../lib/spread';
 import type { Expense } from '../../lib/types';
 
 export default function ExpensesScreen() {
@@ -47,7 +48,8 @@ export default function ExpensesScreen() {
     let monthTotal = 0;
     let todayTotal = 0;
     const isIncome = (e: Expense) => store.get('categories', e.category_id)?.kind === 'income';
-    for (const e of all) {
+    // los gastos repartidos cuentan una parte en cada día
+    for (const e of expandSpread(all)) {
       if (e.amount_base == null || isIncome(e)) continue;
       if (localMonth(e.spent_at) === month) monthTotal += e.amount_base;
       if (localDay(e.spent_at) === today) todayTotal += e.amount_base;

@@ -4,6 +4,7 @@ import { ExpenseRow } from '../components/ExpenseRow';
 import { Card, colors, Muted, Screen } from '../components/ui';
 import { dimensionKey, filterExpenses, isIncome, type Dimension } from '../lib/balances';
 import { formatDay } from '../lib/dates';
+import { expandSpread, mergeParts } from '../lib/spread';
 import { store, useStoreVersion } from '../lib/db';
 import { eventAmount, eventCurrency } from '../lib/events';
 import { formatMoney, plural, round2 } from '../lib/money';
@@ -28,14 +29,15 @@ export default function BreakdownScreen() {
   const cur = ev ? eventCurrency(ev, store.settings.baseCurrency) : store.settings.baseCurrency;
   const value = (e: Parameters<typeof eventAmount>[0]) => (ev ? eventAmount(e, ev) : e.amount_base);
 
-  const list = filterExpenses(store.all('expenses'), {
+  // los repartidos aportan solo las partes que caen en esta fila
+  const list = mergeParts(filterExpenses(expandSpread(store.all('expenses')), {
     eventId: p.event || null,
     from: p.from || undefined,
     to: p.to || undefined,
     categoryId: p.category || null,
   })
     .filter((e) => (p.category ? true : !isIncome(e, lookups)))
-    .filter((e) => dimensionKey(e, p.dim, lookups).key === (p.key ?? ''))
+    .filter((e) => dimensionKey(e, p.dim, lookups).key === (p.key ?? '')))
     .sort((a, b) => b.spent_at.localeCompare(a.spent_at));
   const total = round2(list.reduce((s, e) => s + (value(e) ?? 0), 0));
   const context = [

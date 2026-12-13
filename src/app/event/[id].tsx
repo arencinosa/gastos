@@ -7,17 +7,19 @@ import { EventPhoto } from '../../components/EventPhoto';
 import { ExpenseRow } from '../../components/ExpenseRow';
 import { PlacePicker } from '../../components/PlacePicker';
 import { BarRow, Button, Card, Chip, ChipRow, colors, Field, Label, Muted, Row, Screen, SectionTitle, styles } from '../../components/ui';
-import { computeBalance } from '../../lib/balances';
+import { computeBalance, dailyAverage } from '../../lib/balances';
+import { daysBetween } from '../../lib/spread';
+import { Analysis, StatTile } from '../../components/Analysis';
 import { currencyForCountry, currencyLabel } from '../../lib/currencies';
 import { expensesToCsv } from '../../lib/csv';
-import { addDays, formatRange, isValidDay, localDay } from '../../lib/dates';
+import { addDays, formatDay, formatRange, isValidDay, localDay } from '../../lib/dates';
 import { newId, store, useStoreVersion } from '../../lib/db';
 import { EMOJI_SUGGESTIONS } from '../../lib/defaults';
-import { durationSummary, eventAmount, eventCurrency, placeKey, placeLabel, placesFromExpenses } from '../../lib/events';
+import { durationSummary, eventAmount, eventStatus, eventCurrency, placeKey, placeLabel, placesFromExpenses } from '../../lib/events';
 import { shareTextFile } from '../../lib/exportFile';
-import { formatMoney, plural } from '../../lib/money';
+import { formatMoney, plural, round2 } from '../../lib/money';
 import { deletePhoto, pickPhoto, savePhoto } from '../../lib/photos';
-import { flagFor, flagOf } from '../../lib/places';
+import { flagFor } from '../../lib/places';
 import { fillMissingRates } from '../../lib/sync';
 import type { Place, TripEvent } from '../../lib/types';
 
@@ -275,12 +277,21 @@ export default function EventScreen() {
   const value = (e: Parameters<typeof eventAmount>[0]) => eventAmount(e, ev);
   const expenses = store.all('expenses').filter((e) => e.event_id === ev.id);
   const lookups = { categories: store.map('categories'), merchants: store.map('merchants'), events: store.map('events') };
-  const phases = computeBalance(expenses, 'event_phase', lookups, {}, value);
-  const byCat = computeBalance(expenses, 'category', lookups, {}, value);
-  const byCountry = computeBalance(expenses, 'country', lookups, {}, value);
-  const byCity = computeBalance(expenses, 'city', lookups, {}, value);
-  const days = Math.round((Date.parse(ev.end_date) - Date.parse(ev.start_date)) / 86400000) + 1;
-  const during = phases.rows.find((r) => r.key === '1')?.total ?? 0;
+  const all = computeBalance(expenses, 'event_phase', lookups, {}, value);
+  const today = localDay(new Date());
+  const status = eventStatus(ev, today);
+  // promedio: solo los días del viaje (hasta hoy si sigue en curso)
+  const avgTo = status === 'active' ? today : ev.end_date;
+  const totalDays = daysBetween(ev.start_date, ev.end_date);
+  const avgDays = status === 'upcoming' ? 0 : daysBetween(ev.start_date, avgTo);
+  const during = computeBalance(expenses, 'day', lookups, { from: ev.start_date, to: avgTo }, value);
+  const average = dailyAverage(during, avgDays);
+  const perDay = computeBalance(expenses, 'day', lookups, { from: ev.start_date, to: ev.end_date }, value);
+  const dayRows = [...perDay.rows].sort((a, b) => a.key.localeCompare(b.key));
+  const maxDay = Math.max(0, ...dayRows.map((r) => r.total));
+  const outside = round2(all.total - perDay.total);
+  const todayRow = perDay.rows.find((r) => r.key === today);
+  const topDay = dayRows.reduce<(typeof dayRows)[number] | null>((m, r) => (!m || r.total > m.total ? r : m), null);
   const suggestions = placesFromExpenses(ev, expenses);
   const open = (dim: string, key: string, label: string) =>
     router.push({ pathname: '/breakdown', params: { dim, key, label, event: ev.id } });
@@ -294,17 +305,12 @@ export default function EventScreen() {
         </View>
       ) : null}
       <Card>
-        <Text style={{ fontSize: 26, fontWeight: '800', color: colors.text }}>{formatMoney(phases.total, cur)}</Text>
         <Muted>
-          {formatRange(ev.start_date, ev.end_date)} · {durationSummary(ev.start_date, ev.end_date)}
+          {formatRange(ev.start_date, ev.end_date)} · {durationSummary(ev.start_date, ev.end_date)} · {currencyLabel(cur)}
         </Muted>
-        <Muted>
-          {plural(phases.count, 'gasto', 'gastos')} · media durante el viaje {formatMoney(during / days, cur)}/día ·{' '}
-          {currencyLabel(cur)}
-        </Muted>
-        {phases.unconverted ? (
+        {all.unconverted ? (
           <Text style={{ color: colors.warn, marginTop: 4 }}>
-            {plural(phases.unconverted, 'gasto', 'gastos')} aún sin convertir a {cur}.
+            {plural(all.unconverted, 'gasto', 'gastos')} aún sin convertir a {cur}.
           </Text>
         ) : null}
         {ev.note ? <Text style={{ marginTop: 6, color: colors.text }}>{ev.note}</Text> : null}
@@ -324,6 +330,29 @@ export default function EventScreen() {
           />
         </Row>
       </Card>
+
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 12, width: '100%', maxWidth: 720 }}>
+        <StatTile label="Total" value={formatMoney(all.total, cur)} sub={plural(all.count, 'gasto', 'gastos')} />
+        <StatTile
+          label="Promedio por día"
+          value={status === 'upcoming' ? '—' : formatMoney(average, cur)}
+          sub={
+            status === 'upcoming'
+              ? `Empieza en ${daysBetween(today, ev.start_date) - 1} días`
+              : [
+                  status === 'active' ? `${avgDays} de ${totalDays} días` : `${totalDays} días`,
+                  during.excluded ? `sin ${formatMoney(during.excluded, cur)} excluidos` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
+          }
+        />
+        {status === 'active' ? (
+          <StatTile label="Hoy" value={formatMoney(todayRow?.total ?? 0, cur)} sub={plural(todayRow?.count ?? 0, 'gasto', 'gastos')} />
+        ) : topDay ? (
+          <StatTile label="Día de más gasto" value={formatMoney(topDay.total, cur)} sub={formatDay(topDay.key)} />
+        ) : null}
+      </View>
 
       {(ev.places ?? []).length || suggestions.length ? (
         <Card>
@@ -346,65 +375,43 @@ export default function EventScreen() {
         </Card>
       ) : null}
 
-      {phases.rows.length ? (
+      {dayRows.length ? (
         <Card>
-          <SectionTitle>Antes, durante y después</SectionTitle>
-          {phases.rows.map((r) => (
+          <SectionTitle>Por día</SectionTitle>
+          {dayRows.map((r) => (
             <BarRow
               key={r.key}
-              label={r.label}
+              label={`${formatDay(r.key)}${r.key === today ? ' · hoy' : ''}`}
               value={formatMoney(r.total, cur)}
-              fraction={phases.total ? r.total / Math.max(...phases.rows.map((x) => x.total)) : 0}
-              sub={plural(r.count, 'gasto', 'gastos')}
-              onPress={() => open('event_phase', r.key, r.label)}
+              fraction={maxDay ? r.total / maxDay : 0}
+              onPress={() => open('day', r.key, formatDay(r.key))}
             />
           ))}
+          {outside ? (
+            <Muted>
+              Además, {formatMoney(outside, cur)} antes o después del viaje (reservas y pagos posteriores).
+            </Muted>
+          ) : null}
         </Card>
       ) : null}
 
-      {byCat.rows.length ? (
+      {all.rows.length ? (
         <Card>
-          <SectionTitle>Por categoría</SectionTitle>
-          {byCat.rows.map((r) => (
-            <BarRow
-              key={r.key}
-              label={`${r.icon ?? ''} ${r.label}`.trim()}
-              value={formatMoney(r.total, cur)}
-              color={r.color}
-              fraction={r.total / (byCat.rows[0]?.total || 1)}
-              onPress={() => open('category', r.key, r.label)}
-            />
-          ))}
-        </Card>
-      ) : null}
-
-      {byCountry.rows.length > 1 ? (
-        <Card>
-          <SectionTitle>Por país</SectionTitle>
-          {byCountry.rows.map((r) => (
-            <BarRow
-              key={r.key}
-              label={`${flagOf(r.key.length === 2 ? r.key : null)} ${r.label}`}
-              value={formatMoney(r.total, cur)}
-              fraction={r.total / (byCountry.rows[0]?.total || 1)}
-              onPress={() => open('country', r.key, r.label)}
-            />
-          ))}
-        </Card>
-      ) : null}
-
-      {byCity.rows.length > 1 ? (
-        <Card>
-          <SectionTitle>Por ciudad</SectionTitle>
-          {byCity.rows.map((r) => (
-            <BarRow
-              key={r.key}
-              label={r.label}
-              value={formatMoney(r.total, cur)}
-              fraction={r.total / (byCity.rows[0]?.total || 1)}
-              onPress={() => open('city', r.key, r.label)}
-            />
-          ))}
+          <Analysis
+            expenses={expenses}
+            lookups={lookups}
+            currency={cur}
+            valueOf={value}
+            options={[
+              { dim: 'category', label: 'Categoría' },
+              { dim: 'country', label: 'País' },
+              { dim: 'city', label: 'Ciudad' },
+              { dim: 'event_phase', label: 'Antes/durante/después' },
+              { dim: 'week', label: 'Semana' },
+              { dim: 'merchant', label: 'Comercio' },
+            ]}
+            onOpen={(dim, key, label) => open(dim, key, label)}
+          />
         </Card>
       ) : null}
 

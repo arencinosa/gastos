@@ -5,6 +5,7 @@ import { DEFAULT_LIST_FIELDS, type ListField } from '../lib/listFields';
 import { flagFor } from '../lib/places';
 import { store } from '../lib/db';
 import { formatMoney } from '../lib/money';
+import { spreadDays } from '../lib/spread';
 import type { Expense } from '../lib/types';
 import { colors } from './ui';
 
@@ -25,8 +26,9 @@ export function ExpenseRow({ e, showEvent = true }: { e: Expense; showEvent?: bo
     time: localTime(e.spent_at),
     currency: null,
   };
-  const details = fields
-    .map((f) => parts[f])
+  const n = spreadDays(e);
+  const flags = [n > 1 ? `↔ ${n} días` : null, e.exclude_from_average ? 'fuera del promedio' : null];
+  const details = [...flags, ...fields.map((f) => parts[f])]
     .filter(Boolean)
     .join(' · ');
   const showConverted = fields.includes('currency') && e.currency !== e.base_currency;
