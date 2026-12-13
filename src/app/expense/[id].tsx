@@ -12,12 +12,13 @@ import { suggestEvent } from '../../lib/events';
 import { fetchRate, fxKey } from '../../lib/fx';
 import { currentPlace } from '../../lib/location';
 import { normalizeMerchant } from '../../lib/merchants';
-import { formatMoney, parseAmount, toBase } from '../../lib/money';
+import { amountInput, formatMoney, parseAmount, toBase } from '../../lib/money';
 import { flagFor } from '../../lib/places';
 import { resolveCountryCode } from '../../lib/countries';
 import { validateSplit } from '../../lib/splits';
 import { fillMissingRates } from '../../lib/sync';
 import type { Category, Expense, Place } from '../../lib/types';
+import { categoryName, t } from '../../lib/i18n';
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
@@ -44,7 +45,7 @@ export default function ExpenseForm() {
   const now = new Date();
   const [name, setName] = useState(existing?.name ?? '');
   const [nameFocused, setNameFocused] = useState(false);
-  const [amount, setAmount] = useState(existing ? String(Math.abs(existing.amount)).replace('.', ',') : '');
+  const [amount, setAmount] = useState(existing ? amountInput(Math.abs(existing.amount)) : '');
   const [isRefund, setIsRefund] = useState(existing ? existing.amount < 0 : false);
   const [chosenCurrency, setChosenCurrency] = useState<string | null>(existing?.currency ?? null);
   const [categoryId, setCategoryId] = useState<string | null>(existing?.category_id ?? null);
@@ -201,19 +202,19 @@ export default function ExpenseForm() {
   const spreadN = Math.min(Math.max(Math.floor(Number(spreadText)) || 1, 1), 366);
   const spreadEnd = isValidDay(day) ? addDays(day, spreadN - 1) : null;
   const save = () => {
-    if (signed == null || signed === 0) return setError('Escribe un importe válido.');
-    if (!/^[A-Z]{3}$/.test(currency)) return setError('Elige una moneda.');
-    if (!isValidDay(day)) return setError('Elige una fecha.');
-    if (!isValidTime(time)) return setError('Elige una hora.');
-    if (spread && spreadN < 2) return setError('Para repartir el gasto, indica al menos 2 días.');
+    if (signed == null || signed === 0) return setError(t('Escribe un importe válido.'));
+    if (!/^[A-Z]{3}$/.test(currency)) return setError(t('Elige una moneda.'));
+    if (!isValidDay(day)) return setError(t('Elige una fecha.'));
+    if (!isValidTime(time)) return setError(t('Elige una hora.'));
+    if (spread && spreadN < 2) return setError(t('Para repartir el gasto, indica al menos 2 días.'));
     if (existing?.group_id && !group && existing.owner_id && existing.owner_id !== me)
-      return setError('Solo quien creó el gasto puede sacarlo del grupo.');
-    if (groupId && !group) return setError('Ese grupo aún no está disponible en este dispositivo. Sincroniza e inténtalo de nuevo.');
+      return setError(t('Solo quien creó el gasto puede sacarlo del grupo.'));
+    if (groupId && !group) return setError(t('Ese grupo aún no está disponible en este dispositivo. Sincroniza e inténtalo de nuevo.'));
     const split = group && draft ? splitFromDraft(draft, group) : null;
     if (split) {
       const splitError = validateSplit(split, signed);
       if (splitError) return setError(splitError);
-      if (!paidBy) return setError('Indica quién pagó.');
+      if (!paidBy) return setError(t('Indica quién pagó.'));
     }
 
     let merchantId: string | null = null;
@@ -305,14 +306,14 @@ export default function ExpenseForm() {
   if (!isNew && !existing)
     return (
       <Screen>
-        <Muted>Este gasto ya no existe.</Muted>
+        <Muted>{t('Este gasto ya no existe.')}</Muted>
       </Screen>
     );
 
   const catChip = (c: Category) => (
     <Chip
       key={c.id}
-      label={`${c.icon ?? ''} ${c.name}`.trim()}
+      label={`${c.icon ?? ''} ${categoryName(c)}`.trim()}
       color={c.color}
       selected={categoryId === c.id}
       onPress={() => setCategoryId(categoryId === c.id ? null : c.id)}
@@ -324,15 +325,15 @@ export default function ExpenseForm() {
 
   return (
     <Screen>
-      <Stack.Screen options={{ title: isNew ? 'Nuevo gasto' : 'Editar gasto' }} />
+      <Stack.Screen options={{ title: isNew ? t('Nuevo gasto') : t('Editar gasto') }} />
       <Card>
         <Field
-          label="Nombre"
+          label={t('Nombre')}
           value={name}
           onChangeText={setName}
           onFocus={() => setNameFocused(true)}
           onBlur={() => setTimeout(() => setNameFocused(false), 200)}
-          placeholder="Ej. Cena en Trastevere, Metro, Hotel en Roma"
+          placeholder={t('Ej. Cena en Trastevere, Metro, Hotel en Roma')}
           autoFocus={isNew}
           style={{ fontSize: 18 }}
         />
@@ -345,7 +346,7 @@ export default function ExpenseForm() {
             ))}
           </View>
         ) : null}
-        <Label>Importe</Label>
+        <Label>{t('Importe')}</Label>
         <Row style={{ alignItems: 'stretch' }}>
           <TextInput
             value={amount}
@@ -370,7 +371,7 @@ export default function ExpenseForm() {
         </Row>
         <Row style={{ marginTop: 10 }}>
           <Switch value={isRefund} onValueChange={setIsRefund} />
-          <Text style={{ color: colors.text }}>Es un reembolso o devolución</Text>
+          <Text style={{ color: colors.text }}>{t('Es un reembolso o devolución')}</Text>
         </Row>
         {currency !== base ? (
           <View style={{ marginTop: 12 }}>
@@ -379,7 +380,7 @@ export default function ExpenseForm() {
               <TextInput
                 value={rateText}
                 onChangeText={setManualRate}
-                placeholder={rateLoading ? 'buscando…' : 'tipo de cambio'}
+                placeholder={rateLoading ? t('buscando…') : t('tipo de cambio')}
                 placeholderTextColor={colors.muted}
                 keyboardType="decimal-pad"
                 inputMode="decimal"
@@ -389,23 +390,23 @@ export default function ExpenseForm() {
             </Row>
             <Muted style={{ marginTop: 4 }}>
               {baseAmount != null
-                ? `≈ ${formatMoney(baseAmount, base)} (tipo de cambio del ${day})`
-                : 'Sin tipo de cambio: se calculará al recuperar la conexión, o escríbelo.'}
+                ? t('≈ {x} (tipo de cambio del {day})', { x: formatMoney(baseAmount, base), day: formatDay(day) })
+                : t('Sin tipo de cambio: se calculará al recuperar la conexión, o escríbelo.')}
             </Muted>
           </View>
         ) : null}
         {eventCur && eventCur !== currency && eventCur !== base && signed != null && eventRate != null ? (
-          <Muted style={{ marginTop: 4 }}>≈ {formatMoney(toBase(signed, currency, eventCur, eventRate)!, eventCur)} en la moneda del evento</Muted>
+          <Muted style={{ marginTop: 4 }}>{t('≈ {x} en la moneda del evento', { x: formatMoney(toBase(signed, currency, eventCur, eventRate)!, eventCur) })}</Muted>
         ) : null}
       </Card>
 
       <Card>
-        <Label>Categoría</Label>
+        <Label>{t('Categoría')}</Label>
         <ChipRow>
           {expenseCats.map(catChip)}
           {categoryId && !store.get('categories', categoryId) && existing?.category_snapshot ? (
             <Chip
-              label={`${existing.category_snapshot.icon ?? ''} ${existing.category_snapshot.name}`.trim()}
+              label={`${existing.category_snapshot.icon ?? ''} ${categoryName(existing.category_snapshot)}`.trim()}
               color={existing.category_snapshot.color}
               selected
               onPress={() => setCategoryId(null)}
@@ -414,17 +415,17 @@ export default function ExpenseForm() {
         </ChipRow>
         {incomeCats.length ? (
           <>
-            <Label>Ingresos</Label>
+            <Label>{t('Ingresos')}</Label>
             <ChipRow>{incomeCats.map(catChip)}</ChipRow>
           </>
         ) : null}
         <Field
-          label="Comercio"
+          label={t('Comercio')}
           value={merchant}
           onChangeText={setMerchant}
           onFocus={() => setMerchantFocused(true)}
           onBlur={() => setTimeout(() => setMerchantFocused(false), 200)}
-          placeholder="Ej. Metro, IGA, Uber"
+          placeholder={t('Ej. Metro, IGA, Uber')}
         />
         {merchantSuggestions.length ? (
           <View style={{ marginTop: -6, marginBottom: 12 }}>
@@ -435,11 +436,11 @@ export default function ExpenseForm() {
             ))}
           </View>
         ) : null}
-        <Field label="Nota" value={note} onChangeText={setNote} placeholder="Opcional" />
+        <Field label={t('Nota')} value={note} onChangeText={setNote} placeholder={t('Opcional')} />
       </Card>
 
       <Card>
-        <Label>Fecha y hora</Label>
+        <Label>{t('Fecha y hora')}</Label>
         <Row style={{ marginBottom: 10 }}>
           <View style={{ flex: 2 }}>
             <DateField value={day} onChange={changeDay} />
@@ -449,18 +450,16 @@ export default function ExpenseForm() {
           </View>
         </Row>
         <ChipRow>
-          <Chip label="Hoy" selected={day === localDay(new Date())} onPress={() => changeDay(localDay(new Date()))} />
+          <Chip label={t('Hoy')} selected={day === localDay(new Date())} onPress={() => changeDay(localDay(new Date()))} />
           <Chip
-            label="Ayer"
+            label={t('Ayer')}
             selected={day === addDays(localDay(new Date()), -1)}
             onPress={() => changeDay(addDays(localDay(new Date()), -1))}
           />
         </ChipRow>
         <Row style={{ marginTop: 12 }}>
           <Switch value={spread} onValueChange={setSpread} />
-          <Text style={{ color: colors.text, flex: 1 }} onPress={() => setSpread(!spread)}>
-            Repartir a lo largo de varios días
-          </Text>
+          <Text style={{ color: colors.text, flex: 1 }} onPress={() => setSpread(!spread)}>{t('Repartir a lo largo de varios días')}</Text>
         </Row>
         {spread ? (
           <View style={{ marginTop: 8 }}>
@@ -469,17 +468,16 @@ export default function ExpenseForm() {
                 value={spreadText}
                 onChangeText={(t) => setSpreadText(t.replace(/[^0-9]/g, ''))}
                 keyboardType="number-pad"
-                accessibilityLabel="Número de días"
+                accessibilityLabel={t('Número de días')}
                 style={[styles.input, { width: 70, textAlign: 'center' }]}
               />
-              <Text style={{ color: colors.text, flex: 1 }}>
-                días{spreadEnd && spreadN > 1 ? `, hasta el ${formatDay(spreadEnd)}` : ''}
+              <Text style={{ color: colors.text, flex: 1 }}>{spreadEnd && spreadN > 1 ? t('días, hasta el {day}', { day: formatDay(spreadEnd) }) : t('días')}
               </Text>
             </Row>
             {event && isValidDay(day) && day >= event.start_date && day <= event.end_date ? (
               <ChipRow>
                 <Chip
-                  label="Hasta el fin del evento"
+                  label={t('Hasta el fin del evento')}
                   selected={spreadEnd === event.end_date}
                   onPress={() =>
                     setSpreadText(String(Math.round((Date.parse(event.end_date) - Date.parse(day)) / 86400000) + 1))
@@ -489,21 +487,19 @@ export default function ExpenseForm() {
             ) : null}
             <Muted>
               {spreadN > 1 && parsedAmount
-                ? `Cuenta ${formatMoney(parsedAmount / spreadN, currency)} en cada día de los resúmenes.`
-                : 'Indica al menos 2 días.'}
+                ? t('Cuenta {x} en cada día de los resúmenes.', { x: formatMoney(parsedAmount / spreadN, currency) })
+                : t('Indica al menos 2 días.')}
             </Muted>
           </View>
         ) : null}
         <Row style={{ marginTop: 12 }}>
           <Switch value={noAverage} onValueChange={setNoAverage} />
-          <Text style={{ color: colors.text, flex: 1 }} onPress={() => setNoAverage(!noAverage)}>
-            No incluir en el promedio diario
-          </Text>
+          <Text style={{ color: colors.text, flex: 1 }} onPress={() => setNoAverage(!noAverage)}>{t('No incluir en el promedio diario')}</Text>
         </Row>
       </Card>
 
       <Card>
-        <Label>Evento</Label>
+        <Label>{t('Evento')}</Label>
         {suggested && eventId !== suggested.id ? (
           <Pressable
             onPress={() => {
@@ -511,14 +507,12 @@ export default function ExpenseForm() {
               setEventId(suggested.id);
             }}
           >
-            <Text style={{ color: colors.primary, marginBottom: 8 }}>
-              ¿Es del viaje «{suggested.name}»? Toca para asignarlo.
-            </Text>
+            <Text style={{ color: colors.primary, marginBottom: 8 }}>{t('¿Es del viaje «{name}»? Toca para asignarlo.', { name: suggested.name })}</Text>
           </Pressable>
         ) : null}
         <ChipRow>
           <Chip
-            label="Ninguno"
+            label={t('Ninguno')}
             selected={!eventId}
             onPress={() => {
               setEventTouched(true);
@@ -542,11 +536,11 @@ export default function ExpenseForm() {
             {(() => {
               const where =
                 day < event.start_date
-                  ? 'antes del viaje (reserva)'
+                  ? t('antes del viaje (reserva)')
                   : day > event.end_date
-                    ? 'después del viaje (pago posterior)'
-                    : 'durante el viaje';
-              return `${formatRange(event.start_date, event.end_date)} · este gasto cuenta como ${where}`;
+                    ? t('después del viaje (pago posterior)')
+                    : t('durante el viaje');
+              return `${formatRange(event.start_date, event.end_date)} · ${t('este gasto cuenta como {where}', { where })}`;
             })()}
           </Muted>
         ) : null}
@@ -554,9 +548,9 @@ export default function ExpenseForm() {
 
       {groups.length || group ? (
         <Card>
-          <Label>Compartido</Label>
+          <Label>{t('Compartido')}</Label>
           <ChipRow>
-            <Chip label="Solo mío" selected={!groupId} onPress={() => setGroupId(null)} />
+            <Chip label={t('Solo mío')} selected={!groupId} onPress={() => setGroupId(null)} />
             {groups.map((g) => (
               <Chip
                 key={g.id}
@@ -582,13 +576,13 @@ export default function ExpenseForm() {
               currency={currency}
             />
           ) : (
-            <Muted>Elige un grupo para indicar quién pagó y repartir el gasto.</Muted>
+            <Muted>{t('Elige un grupo para indicar quién pagó y repartir el gasto.')}</Muted>
           )}
         </Card>
       ) : null}
 
       <Card>
-        <Label>Lugar</Label>
+        <Label>{t('Lugar')}</Label>
         <Pressable
           onPress={() => setPlaceOpen(true)}
           accessibilityRole="button"
@@ -596,7 +590,7 @@ export default function ExpenseForm() {
         >
           <Text style={{ fontSize: 18 }}>{flagFor(place.country_code, place.country)}</Text>
           <Text style={{ flex: 1, fontSize: 16, color: placeText ? colors.text : colors.muted }}>
-            {placeText || (locStatus === 'loading' ? 'Obteniendo ubicación…' : 'Elegir lugar')}
+            {placeText || (locStatus === 'loading' ? t('Obteniendo ubicación…') : t('Elegir lugar'))}
           </Text>
           {placeText ? (
             <Pressable
@@ -610,16 +604,16 @@ export default function ExpenseForm() {
           ) : null}
         </Pressable>
         {locStatus === 'failed' && !placeText ? (
-          <Muted style={{ marginTop: 6 }}>No se pudo obtener la ubicación. Elige el lugar a mano.</Muted>
+          <Muted style={{ marginTop: 6 }}>{t('No se pudo obtener la ubicación. Elige el lugar a mano.')}</Muted>
         ) : null}
       </Card>
       <PlacePicker visible={placeOpen} onClose={() => setPlaceOpen(false)} onPick={(p) => setPlace(placeToExpense(p))} />
 
       {error ? <Text style={{ color: colors.danger, marginBottom: 12 }}>{error}</Text> : null}
-      <Button title="Guardar" onPress={save} disabled={signed == null} />
+      <Button title={t('Guardar')} onPress={save} disabled={signed == null} />
       {existing ? (
         <View style={{ marginTop: 12 }}>
-          <Button kind="danger" title="Eliminar gasto" onPress={remove} />
+          <Button kind="danger" title={t('Eliminar gasto')} onPress={remove} />
         </View>
       ) : null}
     </Screen>

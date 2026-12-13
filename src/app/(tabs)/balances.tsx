@@ -17,6 +17,7 @@ import { addDays, isValidDay, localDay } from '../../lib/dates';
 import { daysBetween } from '../../lib/spread';
 import { store, useStoreVersion } from '../../lib/db';
 import { formatMoney, plural } from '../../lib/money';
+import { categoryName, t } from '../../lib/i18n';
 
 type Period = 'month' | 'last_month' | 'last30' | 'year' | 'all' | 'custom';
 
@@ -95,26 +96,26 @@ export default function BalancesScreen() {
       <Card>
         {groups.length ? (
           <>
-            <Label>Gastos</Label>
+            <Label>{t('Gastos')}</Label>
             <ChipRow>
-              <Chip label="Míos" selected={!scopeGroup} onPress={() => setScopeKey('me')} />
+              <Chip label={t('Míos')} selected={!scopeGroup} onPress={() => setScopeKey('me')} />
               {groups.map((g) => (
                 <Chip key={g.id} label={`👥 ${g.name}`} selected={scopeGroup?.id === g.id} onPress={() => setScopeKey(g.id)} />
               ))}
             </ChipRow>
             <Muted style={{ marginTop: -6, marginBottom: 10 }}>
               {scopeGroup
-                ? `Todos los gastos del grupo, en ${scopeGroup.base_currency}.`
-                : 'Tus gastos personales y tu parte de los compartidos.'}
+                ? t('Todos los gastos del grupo, en {cur}.', { cur: scopeGroup.base_currency })
+                : t('Tus gastos personales y tu parte de los compartidos.')}
             </Muted>
           </>
         ) : null}
-        <Label>Periodo</Label>
+        <Label>{t('Periodo')}</Label>
         <ChipRow>
           {PERIODS.map((p) => (
             <Chip
               key={p.key}
-              label={p.label}
+              label={t(p.label)}
               selected={!eventId && period === p.key}
               onPress={() => {
                 setEventId(null);
@@ -125,28 +126,28 @@ export default function BalancesScreen() {
         </ChipRow>
         {period === 'custom' && !eventId ? (
           <Row style={{ marginBottom: 12, alignItems: 'flex-start' }}>
-            <DateField label="Desde" value={from} onChange={setFrom} max={to} />
-            <DateField label="Hasta" value={to} onChange={setTo} min={from} />
+            <DateField label={t('Desde')} value={from} onChange={setFrom} max={to} />
+            <DateField label={t('Hasta')} value={to} onChange={setTo} min={from} />
           </Row>
         ) : null}
         {events.length ? (
           <>
-            <Label>Evento</Label>
+            <Label>{t('Evento')}</Label>
             <ChipRow>
-              <Chip label="Todos" selected={!eventId} onPress={() => setEventId(null)} />
+              <Chip label={t('Todos')} selected={!eventId} onPress={() => setEventId(null)} />
               {events.slice(0, 10).map((e) => (
                 <Chip key={e.id} label={e.name} selected={eventId === e.id} onPress={() => setEventId(e.id)} />
               ))}
             </ChipRow>
           </>
         ) : null}
-        <Label>Categoría</Label>
+        <Label>{t('Categoría')}</Label>
         <ChipRow>
-          <Chip label="Todas" selected={!categoryId} onPress={() => setCategoryId(null)} />
+          <Chip label={t('Todas')} selected={!categoryId} onPress={() => setCategoryId(null)} />
           {categories.map((c) => (
             <Chip
               key={c.id}
-              label={`${c.icon ?? ''} ${c.name}`.trim()}
+              label={`${c.icon ?? ''} ${categoryName(c)}`.trim()}
               color={c.color}
               selected={categoryId === c.id}
               onPress={() => setCategoryId(categoryId === c.id ? null : c.id)}
@@ -159,26 +160,23 @@ export default function BalancesScreen() {
         <Text style={{ fontSize: 28, fontWeight: '800', color: colors.text }}>{formatMoney(result.total, base)}</Text>
         <Muted>
           {plural(result.count, 'gasto', 'gastos')}
-          {average != null ? ` · promedio ${formatMoney(average, base)} por día (${plural(periodDays, 'día', 'días')})` : ''}
-          {average != null && result.excluded ? `, sin ${formatMoney(result.excluded, base)} excluidos` : ''}
+          {average != null ? ` · ${t('promedio {x} por día ({n})', { x: formatMoney(average, base), n: plural(periodDays, 'día', 'días') })}` : ''}
+          {average != null && result.excluded ? `, ${t('sin {x} excluidos', { x: formatMoney(result.excluded, base) })}` : ''}
         </Muted>
         {result.income ? (
-          <Text style={{ color: colors.ok, marginTop: 4 }}>
-            Ingresos: +{formatMoney(result.income, base)} · balance {formatMoney(result.income - result.total, base)}
+          <Text style={{ color: colors.ok, marginTop: 4 }}>{t('Ingresos: +{x} · balance {y}', { x: formatMoney(result.income, base), y: formatMoney(result.income - result.total, base) })}
           </Text>
         ) : null}
         {result.unconverted ? (
           <Text style={{ color: colors.warn, marginTop: 4 }}>
-            {plural(result.unconverted, 'gasto', 'gastos')} en otra moneda aún sin tipo de cambio, fuera del total. Se convertirán al
-            sincronizar con conexión.
-          </Text>
+            {t('{n} en otra moneda aún sin tipo de cambio, fuera del total. Se convertirán al sincronizar con conexión.', { n: plural(result.unconverted, 'gasto', 'gastos') })}</Text>
         ) : null}
       </Card>
 
-      <Label>Agrupar por</Label>
+      <Label>{t('Agrupar por')}</Label>
       <ChipRow>
         {(eventId ? [...DIMENSIONS, 'event_phase' as Dimension] : DIMENSIONS).map((d) => (
-          <Chip key={d} label={DIMENSION_LABELS[d]} selected={dim === d} onPress={() => setDim(d)} />
+          <Chip key={d} label={t(DIMENSION_LABELS[d])} selected={dim === d} onPress={() => setDim(d)} />
         ))}
       </ChipRow>
 
@@ -209,7 +207,7 @@ export default function BalancesScreen() {
             sub={`${plural(r.count, 'gasto', 'gastos')} · ${result.total ? Math.round((r.total / result.total) * 100) : 0} %`}
           />
         ))}
-        {!result.rows.length ? <Muted>No hay gastos en este periodo.</Muted> : null}
+        {!result.rows.length ? <Muted>{t('No hay gastos en este periodo.')}</Muted> : null}
       </Card>
       <CurrencyNote />
     </Screen>
@@ -222,9 +220,7 @@ function CurrencyNote() {
   if (keys.length < 2) return null;
   return (
     <View style={{ marginTop: 4 }}>
-      <Muted>
-        Los importes se muestran en {store.settings.baseCurrency} con el tipo de cambio de la fecha de cada gasto.
-      </Muted>
+      <Muted>{t('Los importes se muestran en {cur} con el tipo de cambio de la fecha de cada gasto.', { cur: store.settings.baseCurrency })}</Muted>
     </View>
   );
 }

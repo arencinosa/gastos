@@ -10,6 +10,7 @@ import { formatMoney, plural } from '../../lib/money';
 import { useSession } from '../../lib/session';
 import { groupBalance } from '../../lib/splits';
 import { supabase } from '../../lib/supabase';
+import { t } from '../../lib/i18n';
 
 export default function GroupsScreen() {
   useStoreVersion();
@@ -27,7 +28,7 @@ export default function GroupsScreen() {
     return (
       <Screen>
         <Card>
-          <Muted>Los grupos necesitan una cuenta: configura Supabase para compartir gastos.</Muted>
+          <Muted>{t('Los grupos necesitan una cuenta: configura Supabase para compartir gastos.')}</Muted>
         </Card>
       </Screen>
     );
@@ -39,7 +40,7 @@ export default function GroupsScreen() {
   };
 
   const create = async () => {
-    if (!name.trim()) return setError('Ponle un nombre al grupo.');
+    if (!name.trim()) return setError(t('Ponle un nombre al grupo.'));
     setBusy('create');
     setError(null);
     try {
@@ -75,12 +76,9 @@ export default function GroupsScreen() {
   return (
     <Screen>
       {!groups.length ? (
-        <Muted style={{ textAlign: 'center', marginVertical: 20 }}>
-          Crea un grupo para compartir gastos con tu familia o con amigos de viaje: quién pagó, cómo se reparte y quién
-          debe a quién.
-        </Muted>
+        <Muted style={{ textAlign: 'center', marginVertical: 20 }}>{t('Crea un grupo para compartir gastos con tu familia o con amigos de viaje: quién pagó, cómo se reparte y quién debe a quién.')}</Muted>
       ) : (
-        <SectionTitle>Tus grupos</SectionTitle>
+        <SectionTitle>{t('Tus grupos')}</SectionTitle>
       )}
       {groups.map((g) => {
         const b = groupBalance(expenses, g);
@@ -92,10 +90,10 @@ export default function GroupsScreen() {
                 <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text, flex: 1 }}>👥 {g.name}</Text>
                 <Text style={{ fontWeight: '700', color: mine > 0 ? colors.ok : mine < 0 ? colors.danger : colors.muted }}>
                   {mine > 0
-                    ? `Te deben ${formatMoney(mine, g.base_currency)}`
+                    ? t('Te deben {x}', { x: formatMoney(mine, g.base_currency) })
                     : mine < 0
-                      ? `Debes ${formatMoney(-mine, g.base_currency)}`
-                      : 'Al día'}
+                      ? t('Debes {x}', { x: formatMoney(-mine, g.base_currency) })
+                      : t('Al día')}
                 </Text>
               </View>
               <Muted>
@@ -110,41 +108,38 @@ export default function GroupsScreen() {
       <Card>
         {creating ? (
           <>
-            <Field label="Nombre del grupo" value={name} onChangeText={setName} placeholder="Ej. Familia, Viaje a Japón" autoFocus />
-            <Label>Moneda del grupo</Label>
+            <Field label={t('Nombre del grupo')} value={name} onChangeText={setName} placeholder={t('Ej. Familia, Viaje a Japón')} autoFocus />
+            <Label>{t('Moneda del grupo')}</Label>
             <CurrencyPicker value={currency} onChange={setCurrency} suggested={[store.settings.baseCurrency, 'CAD', 'USD', 'EUR']} />
-            <Muted style={{ marginVertical: 8 }}>Las deudas entre miembros se calculan en esta moneda.</Muted>
-            <Button title={busy === 'create' ? 'Creando…' : 'Crear grupo'} onPress={() => void create()} disabled={!!busy} />
+            <Muted style={{ marginVertical: 8 }}>{t('Las deudas entre miembros se calculan en esta moneda.')}</Muted>
+            <Button title={busy === 'create' ? t('Creando…') : t('Crear grupo')} onPress={() => void create()} disabled={!!busy} />
             <View style={{ height: 8 }} />
-            <Button kind="secondary" title="Cancelar" onPress={() => setCreating(false)} />
+            <Button kind="secondary" title={t('Cancelar')} onPress={() => setCreating(false)} />
           </>
         ) : (
-          <Button title="+ Crear un grupo" onPress={() => setCreating(true)} />
+          <Button title={t('+ Crear un grupo')} onPress={() => setCreating(true)} />
         )}
       </Card>
 
       <Card>
-        <Label>Unirme a un grupo</Label>
+        <Label>{t('Unirme a un grupo')}</Label>
         <Field
           value={code}
           onChangeText={setCode}
-          placeholder="Pega el código o el enlace de invitación"
+          placeholder={t('Pega el código o el enlace de invitación')}
           autoCapitalize="characters"
           autoCorrect={false}
         />
         <Button
           kind="secondary"
-          title={busy === 'join' ? 'Uniéndome…' : 'Unirme'}
+          title={busy === 'join' ? t('Uniéndome…') : t('Unirme')}
           onPress={() => void join()}
           disabled={!!busy || !code.trim()}
         />
       </Card>
 
       {error ? <Text style={{ color: colors.danger, marginBottom: 12 }}>{error}</Text> : null}
-      <Muted>
-        Todo lo del grupo (nombre, gastos, eventos) se cifra con una clave que solo tienen sus miembros. El servidor no
-        puede leerlo.
-      </Muted>
+      <Muted>{t('Todo lo del grupo (nombre, gastos, eventos) se cifra con una clave que solo tienen sus miembros. El servidor no puede leerlo.')}</Muted>
     </Screen>
   );
 }

@@ -1,3 +1,4 @@
+import { lang } from './i18n';
 import { resolveCountryCode } from './countries';
 import type { Place } from './types';
 
@@ -107,7 +108,7 @@ const APP_HEADERS: Record<string, string> =
 
 async function searchNominatim(q: string, fetchFn: typeof fetch): Promise<Place[]> {
   const url =
-    'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=8&accept-language=es&q=' +
+    'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=8&accept-language=' + lang() + '&q=' +
     encodeURIComponent(q);
   const res = await fetchFn(url, { headers: APP_HEADERS });
   if (!res.ok) throw new Error(`Nominatim ${res.status}`);

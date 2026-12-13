@@ -1,3 +1,4 @@
+import { lang } from './i18n';
 import * as Location from 'expo-location';
 import { Platform } from 'react-native';
 
@@ -42,7 +43,7 @@ async function reverseGeocode(latitude: number, longitude: number): Promise<Part
   }
   // En web expo-location no geocodifica: servicio gratuito pensado para el navegador.
   const res = await fetch(
-    `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=es`,
+    `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=${lang()}`,
   );
   if (!res.ok) return {};
   const b = (await res.json()) as {

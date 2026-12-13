@@ -59,11 +59,11 @@ Cada funcionalidad tiene su propio documento:
 | [Sincronización y modo sin conexión](docs/features/sincronizacion.md) | Local primero, avisos en tiempo real, modo sin cuenta |
 | [Privacidad y cuenta](docs/features/privacidad-y-cuenta.md) | Cifrado de extremo a extremo, código de recuperación |
 | [Exportar a CSV](docs/features/exportar-csv.md) | Todos los gastos o los de un evento, compatible con Excel |
+| [Idiomas](docs/features/idiomas.md) | Español, inglés y francés: idioma del dispositivo o elegido, con fechas, importes y categorías traducidos |
 
 En desarrollo, en pull requests abiertos (se documentarán aquí al fusionarse):
-[límites por evento y avisos](https://github.com/arencinosa/gastos/pull/4),
-[lectura de recibos](https://github.com/arencinosa/gastos/pull/5) y
-[traducción al inglés](https://github.com/arencinosa/gastos/pull/6).
+[límites por evento y avisos](https://github.com/arencinosa/gastos/pull/4) y
+[lectura de recibos](https://github.com/arencinosa/gastos/pull/5).
 
 ## Desarrollo y pruebas
 

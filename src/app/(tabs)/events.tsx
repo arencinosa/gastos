@@ -7,6 +7,7 @@ import { store, useStoreVersion } from '../../lib/db';
 import { eventAmount, eventCurrency, eventStatus, type EventStatus } from '../../lib/events';
 import { flagFor } from '../../lib/places';
 import { formatMoney, plural, round2 } from '../../lib/money';
+import { t } from '../../lib/i18n';
 
 const STATUS_LABEL: Record<EventStatus, string> = { active: 'En curso', upcoming: 'Próximos', past: 'Pasados' };
 
@@ -30,16 +31,14 @@ export default function EventsScreen() {
     <View style={{ flex: 1 }}>
       <Screen>
         {!events.length ? (
-          <Muted style={{ textAlign: 'center', marginTop: 40 }}>
-            Crea un evento para cada viaje. Podrás asignarle gastos de antes (reservas) y de después (pagos pendientes).
-          </Muted>
+          <Muted style={{ textAlign: 'center', marginTop: 40 }}>{t('Crea un evento para cada viaje. Podrás asignarle gastos de antes (reservas) y de después (pagos pendientes).')}</Muted>
         ) : null}
         {groups.map((g) => {
           const list = events.filter((e) => eventStatus(e, today) === g);
           if (!list.length) return null;
           return (
             <View key={g}>
-              <SectionTitle>{STATUS_LABEL[g]}</SectionTitle>
+              <SectionTitle>{t(STATUS_LABEL[g])}</SectionTitle>
               {list.map((ev) => {
                 const t = totals.get(ev.id);
                 return (
@@ -69,7 +68,7 @@ export default function EventsScreen() {
           );
         })}
       </Screen>
-      <Fab a11y="Nuevo evento" onPress={() => router.push('/event/new')} />
+      <Fab a11y={t('Nuevo evento')} onPress={() => router.push('/event/new')} />
     </View>
   );
 }
