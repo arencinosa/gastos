@@ -84,12 +84,14 @@ export default function ExpensesScreen() {
                 <Text style={styles.muted}>Hoy</Text>
                 <Text style={{ fontSize: 20, fontWeight: '700', color: colors.text }}>{formatMoney(todayTotal, base)}</Text>
               </View>
+              <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 }}>
+                <SyncBadge />
+              </View>
               <View style={{ alignItems: 'flex-end' }}>
                 <Text style={styles.muted}>Este mes</Text>
                 <Text style={{ fontSize: 20, fontWeight: '700', color: colors.text }}>{formatMoney(monthTotal, base)}</Text>
               </View>
             </View>
-            <SyncBadge />
             <TextInput
               placeholder="Buscar nombre, comercio, categoría, evento, ciudad…"
               placeholderTextColor={colors.muted}
