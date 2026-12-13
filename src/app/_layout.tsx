@@ -3,6 +3,7 @@ import { Stack } from 'expo-router/stack';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { OcrHost } from '../components/OcrHost';
 import { colors } from '../components/ui';
 import { LoginScreen, RecoveryCodeScreen, ResetPasswordScreen, UnlockScreen } from '../components/AuthScreens';
 import { useBudgetWatch } from '../lib/budgetWatch';
@@ -40,6 +41,7 @@ function Gate() {
       <Stack.Screen name="group/[id]" options={{ title: 'Grupo' }} />
       <Stack.Screen name="join" options={{ title: 'Unirme a un grupo' }} />
     </Stack>
+    <OcrHost />
     </>
   );
 }

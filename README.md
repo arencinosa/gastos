@@ -66,16 +66,25 @@ App para registrar los gastos del día a día y de los viajes, en Android, iOS y
 
 ## Fase 4: captura de recibos
 
-- **Escanear un recibo** al crear un gasto (o con el botón 📷 de la lista): cámara, galería, o «PDF o correo».
-  Claude lee el importe, la moneda, la fecha y hora, el comercio, el lugar y sugiere nombre y categoría. Los datos
-  se rellenan en el formulario y tú los revisas antes de guardar.
-- **Clave propia de Claude**: en Ajustes › Lectura de recibos se pega una clave de API de Anthropic
-  ([console.anthropic.com](https://console.anthropic.com/settings/keys)) y se elige el modelo (Opus 5.5, más
-  preciso, o Haiku 5.5, más barato). La llamada va directa del dispositivo a Anthropic, así que el servidor de la
-  app nunca ve el recibo. La clave se sincroniza cifrada entre tus dispositivos. Sin clave, el recibo se adjunta
-  igual y los datos se escriben a mano.
+- **Escanear un recibo** al crear un gasto (o con el botón 📷 de la lista): cámara, galería, o «PDF o correo». La
+  app lee el importe, la moneda, la fecha y hora, el comercio, la ciudad y el país, y sugiere la categoría. Los
+  datos se rellenan en el formulario y tú los revisas antes de guardar.
+- **Lectura en el dispositivo (por defecto, gratis y privada)**: el texto de la foto se saca con OCR
+  ([Tesseract](https://github.com/naptha/tesseract.js), inglés, francés y español) y el de los PDF con
+  [pdf.js](https://mozilla.github.io/pdf.js/) (si el PDF es escaneado, también con OCR). Luego unas reglas buscan
+  el total (la línea «Total», «Montant», «Importe»…, sin subtotales ni impuestos), la fecha en varios formatos, la
+  hora, el comercio (primeras líneas que no son dirección ni teléfono; en correos, el remitente), la moneda y el
+  país (códigos postales, TPS/TVQ, símbolos), y adivinan la categoría por palabras clave. En el móvil corre en una
+  WebView oculta, así que funciona en Expo Go; en la web, en un iframe oculto. La primera vez descarga el lector
+  y los idiomas de jsDelivr (unos 6 MB) y después funciona sin conexión. El recibo no sale del dispositivo.
+- **Con Claude (opcional)**: en Ajustes › Lectura de recibos se puede cambiar a Claude, más preciso con fotos
+  difíciles y que sugiere también el nombre. Usa una clave de API propia de Anthropic
+  ([console.anthropic.com](https://console.anthropic.com/settings/keys)) y el modelo elegido (Opus 5.5 o Haiku
+  5.5). La llamada va directa del dispositivo a Anthropic; el servidor de la app nunca ve el recibo. La clave se
+  sincroniza cifrada entre tus dispositivos.
 - **Recibos por correo**: se guarda el correo como `.eml` (o el PDF del recibo) y se elige con «PDF o correo». La
-  app extrae el texto, el asunto y los PDF adjuntos y se los pasa a Claude. El asunto va a la nota.
+  app extrae el texto, el remitente, el asunto, la fecha y los PDF adjuntos, y los lee igual que un recibo. El
+  asunto va a la nota.
 - **El recibo se guarda con el gasto** (foto, PDF o texto del correo), cifrado con la misma clave que el gasto (la
   del grupo si es compartido) en el almacenamiento de fotos. Se ve con «Ver recibo»; en la lista, los gastos con
   recibo llevan 🧾. Sin conexión se guarda en el dispositivo y se sube al sincronizar.

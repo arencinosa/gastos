@@ -428,7 +428,7 @@ export default function ExpenseForm() {
   return (
     <Screen>
       <Stack.Screen options={{ title: isNew ? 'Nuevo gasto' : 'Editar gasto' }} />
-      {isNew && !pendingReceipt ? (
+      {isNew ? (
         <ReceiptCapture onRead={applyReceipt} autoCamera={params.scan === 'camera'} countryCode={place.country_code} />
       ) : null}
       {scanned ? (
