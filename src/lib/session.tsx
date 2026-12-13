@@ -21,6 +21,7 @@ import { deleteAccountKey, loadAccountKey, saveAccountKey } from './keystore';
 import { supabase } from './supabase';
 import { syncPrefs } from './prefs';
 import { fillMissingRates, syncAll, type KeyFor } from './sync';
+import { t } from './i18n';
 
 export type SyncState = 'idle' | 'syncing' | 'error' | 'offline' | 'local';
 /** Estado de la clave de cifrado de la cuenta en este dispositivo. */
@@ -63,10 +64,10 @@ const SYNC_INTERVAL_MS = 2 * 60 * 1000;
 const SYNC_DEBOUNCE_MS = 3000;
 
 function translateAuthError(m: string): string {
-  if (/invalid login/i.test(m)) return 'Correo o contraseña incorrectos.';
-  if (/already registered/i.test(m)) return 'Ese correo ya tiene cuenta.';
-  if (/email not confirmed/i.test(m)) return 'Confirma tu correo antes de entrar.';
-  if (/rate limit/i.test(m)) return 'Demasiados intentos. Espera unos minutos.';
+  if (/invalid login/i.test(m)) return t('Correo o contraseña incorrectos.');
+  if (/already registered/i.test(m)) return t('Ese correo ya tiene cuenta.');
+  if (/email not confirmed/i.test(m)) return t('Confirma tu correo antes de entrar.');
+  if (/rate limit/i.test(m)) return t('Demasiados intentos. Espera unos minutos.');
   return m;
 }
 
@@ -184,7 +185,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       try {
         mk = unwrapWithKek(rec, kek);
       } catch {
-        throw new Error('La contraseña no descifra tus datos. Si la cambiaste, usa tu código de recuperación.');
+        throw new Error(t('La contraseña no descifra tus datos. Si la cambiaste, usa tu código de recuperación.'));
       }
       await activateKey(uid, mk);
     },
@@ -309,13 +310,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       return { error: translateAuthError(error.message) };
     }
     if (mode === 'signup' && !data.session)
-      return { info: 'Te enviamos un correo para confirmar la cuenta. Después, inicia sesión.' };
+      return { info: t('Te enviamos un correo para confirmar la cuenta. Después, inicia sesión.') };
     return {};
   }, []);
 
   const unlock = useCallback(
     async (password: string) => {
-      if (!supabase || !session?.user.email) return 'No hay sesión.';
+      if (!supabase || !session?.user.email) return t('No hay sesión.');
       try {
         const master = await deriveMaster(session.user.email, password);
         await loadOrCreateKeys(session.user.id, kekFrom(master));
@@ -337,16 +338,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   /** Nueva contraseña con el código de recuperación (tras el enlace del correo). */
   const completeRecovery = useCallback(
     async (code: string, newPassword: string) => {
-      if (!supabase || !session?.user.email) return 'Abre de nuevo el enlace del correo.';
+      if (!supabase || !session?.user.email) return t('Abre de nuevo el enlace del correo.');
       try {
         const uid = session.user.id;
         const rec = await fetchKeys(uid);
-        if (!rec) return 'Esta cuenta aún no tiene datos cifrados; inicia sesión normalmente.';
+        if (!rec) return t('Esta cuenta aún no tiene datos cifrados; inicia sesión normalmente.');
         let mk: Uint8Array;
         try {
           mk = unwrapWithRecovery(rec, code);
         } catch {
-          return 'El código de recuperación no es correcto.';
+          return t('El código de recuperación no es correcto.');
         }
         const master = await deriveMaster(session.user.email, newPassword);
         const { error: kErr } = await supabase

@@ -13,6 +13,7 @@ import { groupBalance, memberName, settleUp, type Transfer } from '../../lib/spl
 import { supabase } from '../../lib/supabase';
 import { fillMissingRates } from '../../lib/sync';
 import type { GroupInfo } from '../../lib/types';
+import { t } from '../../lib/i18n';
 
 /**
  * Enlace de invitación a la versión web (el código va tras "#" y no llega al servidor).
@@ -40,7 +41,7 @@ export default function GroupScreen() {
   if (!group)
     return (
       <Screen>
-        <Muted>Este grupo no está disponible. Si te acaban de invitar, sincroniza desde Ajustes.</Muted>
+        <Muted>{t('Este grupo no está disponible. Si te acaban de invitar, sincroniza desde Ajustes.')}</Muted>
       </Screen>
     );
 
@@ -67,22 +68,22 @@ export default function GroupScreen() {
   const name = (uid: string | null | undefined) => memberName(group, uid, me);
   const memberIds = [...new Set([...group.members.map((m) => m.user_id), ...balance.net.keys()])];
 
-  const markPaid = (t: Transfer) => {
+  const markPaid = (tr: Transfer) => {
     const base = store.settings.baseCurrency;
     store.insert('expenses', {
       id: newId(),
       group_id: group.id,
-      name: 'Pago para saldar deudas',
-      paid_by: t.from,
-      transfer_to: t.to,
+      name: t('Pago para saldar deudas'),
+      paid_by: tr.from,
+      transfer_to: tr.to,
       event_id: null,
       category_id: null,
       merchant_id: null,
-      amount: t.amount,
+      amount: tr.amount,
       currency: cur,
       base_currency: base,
       fx_rate: cur === base ? 1 : null,
-      amount_base: cur === base ? t.amount : null,
+      amount_base: cur === base ? tr.amount : null,
       spent_at: new Date().toISOString(),
       country_code: null,
       country: null,
@@ -99,10 +100,12 @@ export default function GroupScreen() {
   const share = (code: string) => {
     const link = inviteLink(code);
     const message =
-      `Te invito al grupo «${group.name}» en Gastos.\n\n` +
-      `En la app, ve a Grupos › Unirme y pega este código:\n${code}\n\n` +
-      (link ? `O abre este enlace en el navegador: ${link}\n\n` : '') +
-      'La invitación caduca en 14 días.';
+      t('Te invito al grupo «{name}» en Gastos.', { name: group.name }) +
+      '\n\n' +
+      t('En la app, ve a Grupos › Unirme y pega este código:') +
+      `\n${code}\n\n` +
+      (link ? `${t('O abre este enlace en el navegador:')} ${link}\n\n` : '') +
+      t('La invitación caduca en 14 días.');
     if (Platform.OS === 'web') {
       const nav = typeof navigator !== 'undefined' ? (navigator as Navigator & { share?: (d: object) => Promise<void> }) : null;
       if (nav?.share) void nav.share({ text: message }).catch(() => undefined);
@@ -116,23 +119,22 @@ export default function GroupScreen() {
       <Card>
         <Text style={{ fontSize: 24, fontWeight: '800', color: colors.text }}>{formatMoney(balance.total, cur)}</Text>
         <Muted>
-          {plural(balance.count, 'gasto', 'gastos')} compartidos · {plural(group.members.length, 'miembro', 'miembros')} · {cur}
+          {t('{n} compartidos', { n: plural(balance.count, 'gasto', 'gastos') })} · {plural(group.members.length, 'miembro', 'miembros')} · {cur}
         </Muted>
         {balance.unconverted ? (
           <Text style={{ color: colors.warn, marginTop: 4 }}>
-            {plural(balance.unconverted, 'gasto', 'gastos')} aún sin convertir a {cur}: se calcularán al sincronizar.
-          </Text>
+            {t('{n} aún sin convertir a {cur}: se calcularán al sincronizar.', { n: plural(balance.unconverted, 'gasto', 'gastos'), cur })}</Text>
         ) : null}
         <Row style={{ marginTop: 12, flexWrap: 'wrap' }}>
-          <Button small title="+ Gasto" onPress={() => router.push(`/expense/new?group=${group.id}`)} />
-          <Button small kind="secondary" title="Editar" onPress={() => setEditing(!editing)} />
+          <Button small title={t('+ Gasto')} onPress={() => router.push(`/expense/new?group=${group.id}`)} />
+          <Button small kind="secondary" title={t('Editar')} onPress={() => setEditing(!editing)} />
         </Row>
       </Card>
 
       {editing ? <EditGroup group={group} onDone={() => setEditing(false)} onSaved={syncNow} /> : null}
 
       <Card>
-        <SectionTitle>Saldos</SectionTitle>
+        <SectionTitle>{t('Saldos')}</SectionTitle>
         {memberIds.map((uid) => {
           const v = balance.net.get(uid) ?? 0;
           return (
@@ -140,10 +142,9 @@ export default function GroupScreen() {
               <Text style={{ color: colors.text, flex: 1 }}>{name(uid)}</Text>
               <View style={{ alignItems: 'flex-end' }}>
                 <Text style={{ fontWeight: '700', color: v > 0 ? colors.ok : v < 0 ? colors.danger : colors.muted }}>
-                  {v > 0 ? `le deben ${formatMoney(v, cur)}` : v < 0 ? `debe ${formatMoney(-v, cur)}` : 'al día'}
+                  {v > 0 ? t('le deben {x}', { x: formatMoney(v, cur) }) : v < 0 ? t('debe {x}', { x: formatMoney(-v, cur) }) : t('al día')}
                 </Text>
-                <Text style={{ fontSize: 12, color: colors.muted }}>
-                  pagó {formatMoney(balance.paid.get(uid) ?? 0, cur)} · su parte {formatMoney(balance.owed.get(uid) ?? 0, cur)}
+                <Text style={{ fontSize: 12, color: colors.muted }}>{t('pagó {who}', { who: formatMoney(balance.paid.get(uid) ?? 0, cur) })} · {t('su parte {x}', { x: formatMoney(balance.owed.get(uid) ?? 0, cur) })}
                 </Text>
               </View>
             </Row>
@@ -152,24 +153,24 @@ export default function GroupScreen() {
       </Card>
 
       <Card>
-        <SectionTitle>Para saldar</SectionTitle>
-        {!transfers.length ? <Muted>Nadie debe nada. 🎉</Muted> : null}
-        {transfers.map((t) => (
-          <View key={`${t.from}-${t.to}`} style={{ paddingVertical: 6 }}>
+        <SectionTitle>{t('Para saldar')}</SectionTitle>
+        {!transfers.length ? <Muted>{t('Nadie debe nada. 🎉')}</Muted> : null}
+        {transfers.map((tr) => (
+          <View key={`${tr.from}-${tr.to}`} style={{ paddingVertical: 6 }}>
             <Text style={{ color: colors.text, fontSize: 15 }}>
-              {name(t.from)} → {name(t.to)}: <Text style={{ fontWeight: '700' }}>{formatMoney(t.amount, cur)}</Text>
+              {name(tr.from)} → {name(tr.to)}: <Text style={{ fontWeight: '700' }}>{formatMoney(tr.amount, cur)}</Text>
             </Text>
             <View style={{ alignSelf: 'flex-start', marginTop: 4 }}>
-              <Button small kind="secondary" title="Marcar como pagado" onPress={() => markPaid(t)} />
+              <Button small kind="secondary" title={t('Marcar como pagado')} onPress={() => markPaid(tr)} />
             </View>
           </View>
         ))}
         {transfers.length > 1 ? (
-          <Muted style={{ marginTop: 6 }}>Es el mínimo de transferencias para que todos queden a cero.</Muted>
+          <Muted style={{ marginTop: 6 }}>{t('Es el mínimo de transferencias para que todos queden a cero.')}</Muted>
         ) : null}
         {payments.length ? (
           <>
-            <Label>Pagos registrados</Label>
+            <Label>{t('Pagos registrados')}</Label>
             {payments.map((p) => (
               <Row key={p.id} style={{ paddingVertical: 4 }}>
                 <Text style={{ flex: 1, color: colors.text }}>
@@ -180,7 +181,7 @@ export default function GroupScreen() {
                   hitSlop={8}
                   onPress={() => (confirm === p.id ? (store.remove('expenses', p.id), setConfirm(null)) : setConfirm(p.id))}
                 >
-                  <Text style={{ color: colors.danger }}>{confirm === p.id ? 'Borrar' : '✕'}</Text>
+                  <Text style={{ color: colors.danger }}>{confirm === p.id ? t('Borrar') : '✕'}</Text>
                 </Pressable>
               </Row>
             ))}
@@ -189,18 +190,18 @@ export default function GroupScreen() {
       </Card>
 
       <Card>
-        <SectionTitle>Miembros</SectionTitle>
+        <SectionTitle>{t('Miembros')}</SectionTitle>
         {group.members.map((m) => (
           <Row key={m.user_id} style={{ paddingVertical: 4 }}>
             <Text style={{ flex: 1, color: colors.text }}>
-              {m.user_id === me ? `Tú (${m.display_name})` : m.display_name}
-              {m.role === 'owner' ? ' · creador' : ''}
+              {m.user_id === me ? t('Tú ({name})', { name: m.display_name }) : m.display_name}
+              {m.role === 'owner' ? ` · ${t('creador')}` : ''}
             </Text>
             {isOwner && m.user_id !== me ? (
               <Button
                 small
                 kind="secondary"
-                title={confirm === `rm:${m.user_id}` ? 'Confirmar' : 'Quitar'}
+                title={confirm === `rm:${m.user_id}` ? t('Confirmar') : t('Quitar')}
                 disabled={busy}
                 onPress={() =>
                   confirm === `rm:${m.user_id}`
@@ -218,19 +219,17 @@ export default function GroupScreen() {
         <View style={{ height: 8 }} />
         {invite ? (
           <View>
-            <Label>Código de invitación</Label>
+            <Label>{t('Código de invitación')}</Label>
             <Text selectable style={{ fontSize: 17, fontWeight: '700', color: colors.text, letterSpacing: 1, marginBottom: 8 }}>
               {invite}
             </Text>
-            <Muted style={{ marginBottom: 8 }}>
-              Quien lo tenga puede entrar en el grupo durante 14 días. Envíalo solo a quien quieras invitar.
-            </Muted>
+            <Muted style={{ marginBottom: 8 }}>{t('Quien lo tenga puede entrar en el grupo durante 14 días. Envíalo solo a quien quieras invitar.')}</Muted>
             <Row style={{ flexWrap: 'wrap' }}>
-              <Button small title="Compartir invitación" onPress={() => share(invite)} />
+              <Button small title={t('Compartir invitación')} onPress={() => share(invite)} />
               <Button
                 small
                 kind="secondary"
-                title="Anular invitaciones"
+                title={t('Anular invitaciones')}
                 disabled={busy}
                 onPress={() =>
                   void run(async () => {
@@ -243,7 +242,7 @@ export default function GroupScreen() {
           </View>
         ) : (
           <Button
-            title={busy ? 'Creando invitación…' : 'Invitar a alguien'}
+            title={busy ? t('Creando invitación…') : t('Invitar a alguien')}
             disabled={busy}
             onPress={() =>
               void run(async () => {
@@ -254,14 +253,12 @@ export default function GroupScreen() {
             }
           />
         )}
-        <Muted style={{ marginTop: 8 }}>
-          Por correo, WhatsApp o lo que prefieras: la persona necesita una cuenta en la app para unirse.
-        </Muted>
+        <Muted style={{ marginTop: 8 }}>{t('Por correo, WhatsApp o lo que prefieras: la persona necesita una cuenta en la app para unirse.')}</Muted>
       </Card>
 
       {events.length ? (
         <Card>
-          <SectionTitle>Eventos del grupo</SectionTitle>
+          <SectionTitle>{t('Eventos del grupo')}</SectionTitle>
           <ChipRow>
             {events.map((ev) => (
               <Chip key={ev.id} label={`${ev.icon ?? '🧳'} ${ev.name}`} onPress={() => router.push(`/event/${ev.id}`)} />
@@ -271,17 +268,17 @@ export default function GroupScreen() {
       ) : null}
 
       <Card>
-        <SectionTitle>Gastos del grupo</SectionTitle>
+        <SectionTitle>{t('Gastos del grupo')}</SectionTitle>
         {expenses.slice(0, 100).map((e) => (
           <ExpenseRow key={e.id} e={e} />
         ))}
-        {!expenses.length ? <Muted>Aún no hay gastos compartidos.</Muted> : null}
+        {!expenses.length ? <Muted>{t('Aún no hay gastos compartidos.')}</Muted> : null}
       </Card>
 
       {error ? <Text style={{ color: colors.danger, marginBottom: 12 }}>{error}</Text> : null}
       <Button
         kind="danger"
-        title={confirm === 'leave' ? 'Confirmar: salir del grupo' : 'Salir del grupo'}
+        title={confirm === 'leave' ? t('Confirmar: salir del grupo') : t('Salir del grupo')}
         disabled={busy}
         onPress={() =>
           confirm === 'leave'
@@ -296,10 +293,9 @@ export default function GroupScreen() {
       {confirm === 'leave' ? (
         <Muted style={{ marginTop: 8 }}>
           {(balance.net.get(me ?? '') ?? 0) !== 0
-            ? 'Aún tienes saldo pendiente en este grupo. '
+            ? `${t('Aún tienes saldo pendiente en este grupo.')} `
             : ''}
-          Al salir dejarás de ver los gastos y eventos del grupo en tus dispositivos.
-        </Muted>
+          {t('Al salir dejarás de ver los gastos y eventos del grupo en tus dispositivos.')}</Muted>
       ) : null}
     </Screen>
   );
@@ -312,15 +308,15 @@ function EditGroup({ group, onDone, onSaved }: { group: GroupInfo; onDone: () =>
   const [busy, setBusy] = useState(false);
   return (
     <Card>
-      <Field label="Nombre" value={name} onChangeText={setName} />
-      <Label>Moneda del grupo</Label>
+      <Field label={t('Nombre')} value={name} onChangeText={setName} />
+      <Label>{t('Moneda del grupo')}</Label>
       <CurrencyPicker value={currency} onChange={setCurrency} suggested={[group.base_currency, 'CAD', 'USD', 'EUR']} />
-      <Muted style={{ marginVertical: 8 }}>Los saldos se recalculan en la nueva moneda.</Muted>
+      <Muted style={{ marginVertical: 8 }}>{t('Los saldos se recalculan en la nueva moneda.')}</Muted>
       {error ? <Text style={{ color: colors.danger, marginBottom: 8 }}>{error}</Text> : null}
       <Row>
         <Button
           small
-          title={busy ? 'Guardando…' : 'Guardar'}
+          title={busy ? t('Guardando…') : t('Guardar')}
           disabled={busy || !name.trim()}
           onPress={async () => {
             setBusy(true);
@@ -336,7 +332,7 @@ function EditGroup({ group, onDone, onSaved }: { group: GroupInfo; onDone: () =>
             }
           }}
         />
-        <Button small kind="secondary" title="Cancelar" onPress={onDone} />
+        <Button small kind="secondary" title={t('Cancelar')} onPress={onDone} />
       </Row>
     </Card>
   );

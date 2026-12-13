@@ -23,6 +23,7 @@ import { deletePhoto, photoBase64, pickPhoto, savePhoto } from '../../lib/photos
 import { flagFor } from '../../lib/places';
 import { fillMissingRates } from '../../lib/sync';
 import type { Place, TripEvent } from '../../lib/types';
+import { t } from '../../lib/i18n';
 
 function PlaceChips({ places, onRemove }: { places: Place[]; onRemove?: (p: Place) => void }) {
   if (!places.length) return null;
@@ -69,11 +70,11 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
   };
 
   const save = async () => {
-    if (!name.trim()) return setError('Ponle un nombre al evento.');
-    if (!isValidDay(start) || !isValidDay(end)) return setError('Elige las fechas.');
-    if (end < start) return setError('La fecha de fin no puede ser anterior a la de inicio.');
+    if (!name.trim()) return setError(t('Ponle un nombre al evento.'));
+    if (!isValidDay(start) || !isValidDay(end)) return setError(t('Elige las fechas.'));
+    if (end < start) return setError(t('La fecha de fin no puede ser anterior a la de inicio.'));
     if (ev?.group_id && groupId !== ev.group_id && ev.owner_id && ev.owner_id !== store.settings.userId)
-      return setError('Solo quien creó el evento puede cambiar con quién se comparte.');
+      return setError(t('Solo quien creó el evento puede cambiar con quién se comparte.'));
     setBusy(true);
     let photoId = photo.id;
     const oldGroup = ev?.group_id ?? null;
@@ -122,7 +123,7 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
       <Card>
         <Row style={{ alignItems: 'flex-start' }}>
           <View style={{ width: 64 }}>
-            <Label>Ícono</Label>
+            <Label>{t('Ícono')}</Label>
             <TextInput
               value={icon}
               onChangeText={(t) => setIcon([...t].slice(-2).join(''))}
@@ -131,7 +132,7 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
             />
           </View>
           <View style={{ flex: 1 }}>
-            <Field label="Nombre" value={name} onChangeText={setName} placeholder="Ej. Europa 2026" autoFocus={!ev} />
+            <Field label={t('Nombre')} value={name} onChangeText={setName} placeholder={t('Ej. Europa 2026')} autoFocus={!ev} />
           </View>
         </Row>
         <ChipRow>
@@ -143,32 +144,29 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
         </ChipRow>
         <Row style={{ alignItems: 'flex-start' }}>
           <DateField
-            label="Empieza"
+            label={t('Empieza')}
             value={start}
             onChange={(v) => {
               setStart(v);
               if (end < v) setEnd(v);
             }}
           />
-          <DateField label="Termina" value={end} onChange={setEnd} min={start} />
+          <DateField label={t('Termina')} value={end} onChange={setEnd} min={start} />
         </Row>
         {duration ? <Text style={{ color: colors.text, marginBottom: 12, fontWeight: '600' }}>⏱ {duration}</Text> : null}
-        <Muted style={{ marginBottom: 12 }}>
-          Las fechas sirven para sugerir el evento al registrar un gasto. También puedes asignarle gastos de antes
-          (reservas) o de después (pagos pendientes).
-        </Muted>
+        <Muted style={{ marginBottom: 12 }}>{t('Las fechas sirven para sugerir el evento al registrar un gasto. También puedes asignarle gastos de antes (reservas) o de después (pagos pendientes).')}</Muted>
       </Card>
 
       <Card>
-        <Label>Dónde</Label>
+        <Label>{t('Dónde')}</Label>
         <PlaceChips places={places} onRemove={(p) => setPlaces(places.filter((x) => placeKey(x) !== placeKey(p)))} />
-        <Button small kind="secondary" title="+ Añadir país, región o ciudad" onPress={() => setPlaceOpen(true)} />
+        <Button small kind="secondary" title={t('+ Añadir país, región o ciudad')} onPress={() => setPlaceOpen(true)} />
         {ev ? (
           (() => {
             const extra = placesFromExpenses({ ...ev, places }, store.all('expenses'));
             return extra.length ? (
               <View style={{ marginTop: 12 }}>
-                <Muted style={{ marginBottom: 6 }}>En tus gastos de este evento aparecen también:</Muted>
+                <Muted style={{ marginBottom: 6 }}>{t('En tus gastos de este evento aparecen también:')}</Muted>
                 <ChipRow>
                   {extra.map((p) => (
                     <Chip key={placeKey(p)} label={`+ ${flagFor(p.country_code, p.country)} ${placeLabel(p)}`} onPress={() => addPlace(p)} />
@@ -179,10 +177,10 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
           })()
         ) : null}
       </Card>
-      <PlacePicker visible={placeOpen} onClose={() => setPlaceOpen(false)} onPick={addPlace} title="Añadir lugar" />
+      <PlacePicker visible={placeOpen} onClose={() => setPlaceOpen(false)} onPick={addPlace} title={t('Añadir lugar')} />
 
       <Card>
-        <Label>Moneda principal del evento</Label>
+        <Label>{t('Moneda principal del evento')}</Label>
         <CurrencyPicker
           value={currency}
           onChange={(c) => {
@@ -190,32 +188,27 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
             setCurrencyTouched(true);
           }}
           allowNone
-          noneLabel={`La de siempre (${base})`}
+          noneLabel={t('La de siempre ({cur})', { cur: base })}
           suggested={[currency, ...places.map((p) => currencyForCountry(p.country_code)), base, 'USD', 'EUR']}
         />
-        <Muted style={{ marginTop: 8 }}>
-          Se propone al añadir gastos al evento y es la moneda en la que se calcula su total.
-        </Muted>
+        <Muted style={{ marginTop: 8 }}>{t('Se propone al añadir gastos al evento y es la moneda en la que se calcula su total.')}</Muted>
       </Card>
 
       {groups.length ? (
         <Card>
-          <Label>Compartido con</Label>
+          <Label>{t('Compartido con')}</Label>
           <ChipRow>
-            <Chip label="Solo yo" selected={!groupId} onPress={() => setGroupId(null)} />
+            <Chip label={t('Solo yo')} selected={!groupId} onPress={() => setGroupId(null)} />
             {groups.map((g) => (
               <Chip key={g.id} label={`👥 ${g.name}`} selected={groupId === g.id} onPress={() => setGroupId(g.id)} />
             ))}
           </ChipRow>
-          <Muted>
-            Los miembros del grupo ven el evento y sus gastos compartidos. Los gastos que añadas al evento se
-            repartirán en el grupo por defecto.
-          </Muted>
+          <Muted>{t('Los miembros del grupo ven el evento y sus gastos compartidos. Los gastos que añadas al evento se repartirán en el grupo por defecto.')}</Muted>
         </Card>
       ) : null}
 
       <Card>
-        <Label>Foto</Label>
+        <Label>{t('Foto')}</Label>
         {photo.b64 ? (
           <View style={{ marginBottom: 8 }}>
             {/* vista previa de la foto nueva, aún sin subir */}
@@ -232,23 +225,23 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
           <Button
             small
             kind="secondary"
-            title={photo.id || photo.b64 ? 'Cambiar foto' : 'Elegir foto'}
+            title={photo.id || photo.b64 ? t('Cambiar foto') : t('Elegir foto')}
             onPress={async () => {
               const b64 = await pickPhoto();
               if (b64) setPhoto({ id: null, b64 });
             }}
           />
           {photo.id || photo.b64 ? (
-            <Button small kind="secondary" title="Quitar" onPress={() => setPhoto({ id: null, b64: null })} />
+            <Button small kind="secondary" title={t('Quitar')} onPress={() => setPhoto({ id: null, b64: null })} />
           ) : null}
         </Row>
-        <Muted style={{ marginTop: 8 }}>La foto se cifra en tu dispositivo antes de subirla.</Muted>
+        <Muted style={{ marginTop: 8 }}>{t('La foto se cifra en tu dispositivo antes de subirla.')}</Muted>
       </Card>
 
       <Card>
-        <Field label="Nota" value={note} onChangeText={setNote} placeholder="Opcional" />
+        <Field label={t('Nota')} value={note} onChangeText={setNote} placeholder={t('Opcional')} />
         {error ? <Text style={{ color: colors.danger, marginBottom: 12 }}>{error}</Text> : null}
-        <Button title={busy ? 'Guardando…' : 'Guardar'} onPress={() => void save()} disabled={busy} />
+        <Button title={busy ? t('Guardando…') : t('Guardar')} onPress={() => void save()} disabled={busy} />
       </Card>
     </>
   );
@@ -268,14 +261,14 @@ export default function EventScreen() {
   if (!isNew && !ev)
     return (
       <Screen>
-        <Muted>Este evento ya no existe.</Muted>
+        <Muted>{t('Este evento ya no existe.')}</Muted>
       </Screen>
     );
 
   if (editing || !ev)
     return (
       <Screen>
-        <Stack.Screen options={{ title: ev ? 'Editar evento' : 'Nuevo evento' }} />
+        <Stack.Screen options={{ title: ev ? t('Editar evento') : t('Nuevo evento') }} />
         <EventForm
           ev={ev}
           onDone={(newId) => {
@@ -285,11 +278,11 @@ export default function EventScreen() {
         />
         {ev ? (
           <>
-            <Button kind="secondary" title="Cancelar" onPress={() => setEditing(false)} />
+            <Button kind="secondary" title={t('Cancelar')} onPress={() => setEditing(false)} />
             <View style={{ height: 12 }} />
             <Button
               kind="danger"
-              title="Eliminar evento"
+              title={t('Eliminar evento')}
               onPress={() => {
                 // los gastos se conservan, solo pierden la asignación
                 for (const e of store.all('expenses').filter((x) => x.event_id === ev.id))
@@ -343,22 +336,22 @@ export default function EventScreen() {
         </Muted>
         {all.unconverted ? (
           <Text style={{ color: colors.warn, marginTop: 4 }}>
-            {plural(all.unconverted, 'gasto', 'gastos')} aún sin convertir a {cur}.
+            {t('{n} aún sin convertir a {cur}.', { n: plural(all.unconverted, 'gasto', 'gastos'), cur })}
           </Text>
         ) : null}
         {evGroup ? (
           <Text style={{ color: colors.text, marginTop: 4 }}>
-            👥 {evGroup.name} · tu parte {formatMoney(myPart, cur)}
+            👥 {evGroup.name} · {t('tu parte {x}', { x: formatMoney(myPart, cur) })}
           </Text>
         ) : null}
         {ev.note ? <Text style={{ marginTop: 6, color: colors.text }}>{ev.note}</Text> : null}
         <Row style={{ marginTop: 12, flexWrap: 'wrap' }}>
-          <Button small title="+ Gasto" onPress={() => router.push(`/expense/new?event=${ev.id}`)} />
-          <Button small kind="secondary" title="Editar" onPress={() => setEditing(true)} />
+          <Button small title={t('+ Gasto')} onPress={() => router.push(`/expense/new?event=${ev.id}`)} />
+          <Button small kind="secondary" title={t('Editar')} onPress={() => setEditing(true)} />
           <Button
             small
             kind="secondary"
-            title="Exportar CSV"
+            title={t('Exportar CSV')}
             onPress={() =>
               void shareTextFile(
                 `gastos-${ev.name.replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase()}.csv`,
@@ -370,35 +363,35 @@ export default function EventScreen() {
       </Card>
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 12, width: '100%', maxWidth: 720 }}>
-        <StatTile label="Total" value={formatMoney(all.total, cur)} sub={plural(all.count, 'gasto', 'gastos')} />
+        <StatTile wide label={t('Total')} value={formatMoney(all.total, cur)} sub={plural(all.count, 'gasto', 'gastos')} />
         <StatTile
-          label="Promedio por día"
+          label={t('Promedio por día')}
           value={status === 'upcoming' ? '—' : formatMoney(average, cur)}
           sub={
             status === 'upcoming'
-              ? `Empieza en ${daysBetween(today, ev.start_date) - 1} días`
+              ? t('Empieza en {n}', { n: plural(daysBetween(today, ev.start_date) - 1, 'día', 'días') })
               : [
-                  status === 'active' ? `${avgDays} de ${totalDays} días` : `${totalDays} días`,
-                  during.excluded ? `sin ${formatMoney(during.excluded, cur)} excluidos` : null,
+                  status === 'active' ? t('{a} de {b} días', { a: avgDays, b: totalDays }) : plural(totalDays, 'día', 'días'),
+                  during.excluded ? t('sin {x} excluidos', { x: formatMoney(during.excluded, cur) }) : null,
                 ]
                   .filter(Boolean)
                   .join(' · ')
           }
         />
         {status === 'active' ? (
-          <StatTile label="Hoy" value={formatMoney(todayRow?.total ?? 0, cur)} sub={plural(todayRow?.count ?? 0, 'gasto', 'gastos')} />
+          <StatTile label={t('Hoy')} value={formatMoney(todayRow?.total ?? 0, cur)} sub={plural(todayRow?.count ?? 0, 'gasto', 'gastos')} />
         ) : topDay ? (
-          <StatTile label="Día de más gasto" value={formatMoney(topDay.total, cur)} sub={formatDay(topDay.key)} />
+          <StatTile label={t('Día de más gasto')} value={formatMoney(topDay.total, cur)} sub={formatDay(topDay.key)} />
         ) : null}
       </View>
 
       {(ev.places ?? []).length || suggestions.length ? (
         <Card>
-          <SectionTitle>Dónde</SectionTitle>
+          <SectionTitle>{t('Dónde')}</SectionTitle>
           <PlaceChips places={ev.places ?? []} />
           {suggestions.length ? (
             <>
-              <Muted style={{ marginBottom: 6 }}>Según tus gastos, añade también:</Muted>
+              <Muted style={{ marginBottom: 6 }}>{t('Según tus gastos, añade también:')}</Muted>
               <ChipRow>
                 {suggestions.map((p) => (
                   <Chip
@@ -415,20 +408,18 @@ export default function EventScreen() {
 
       {dayRows.length ? (
         <Card>
-          <SectionTitle>Por día</SectionTitle>
+          <SectionTitle>{t('Por día')}</SectionTitle>
           {dayRows.map((r) => (
             <BarRow
               key={r.key}
-              label={`${formatDay(r.key)}${r.key === today ? ' · hoy' : ''}`}
+              label={`${formatDay(r.key)}${r.key === today ? ` · ${t('hoy')}` : ''}`}
               value={formatMoney(r.total, cur)}
               fraction={maxDay ? r.total / maxDay : 0}
               onPress={() => open('day', r.key, formatDay(r.key))}
             />
           ))}
           {outside ? (
-            <Muted>
-              Además, {formatMoney(outside, cur)} antes o después del viaje (reservas y pagos posteriores).
-            </Muted>
+            <Muted>{t('Además, {x} antes o después del viaje (reservas y pagos posteriores).', { x: formatMoney(outside, cur) })}</Muted>
           ) : null}
         </Card>
       ) : null}
@@ -441,12 +432,12 @@ export default function EventScreen() {
             currency={cur}
             valueOf={value}
             options={[
-              { dim: 'category', label: 'Categoría' },
-              { dim: 'country', label: 'País' },
-              { dim: 'city', label: 'Ciudad' },
-              { dim: 'event_phase', label: 'Antes/durante/después' },
-              { dim: 'week', label: 'Semana' },
-              { dim: 'merchant', label: 'Comercio' },
+              { dim: 'category', label: t('Categoría') },
+              { dim: 'country', label: t('País') },
+              { dim: 'city', label: t('Ciudad') },
+              { dim: 'event_phase', label: t('Antes/durante/después') },
+              { dim: 'week', label: t('Semana') },
+              { dim: 'merchant', label: t('Comercio') },
             ]}
             onOpen={(dim, key, label) => open(dim, key, label)}
           />
@@ -454,13 +445,13 @@ export default function EventScreen() {
       ) : null}
 
       <Card>
-        <SectionTitle>Gastos</SectionTitle>
+        <SectionTitle>{t('Gastos')}</SectionTitle>
         {expenses
           .sort((a, b) => b.spent_at.localeCompare(a.spent_at))
           .map((e) => (
             <ExpenseRow key={e.id} e={e} showEvent={false} />
           ))}
-        {!expenses.length ? <Muted>Aún no hay gastos en este evento.</Muted> : null}
+        {!expenses.length ? <Muted>{t('Aún no hay gastos en este evento.')}</Muted> : null}
       </Card>
     </Screen>
   );

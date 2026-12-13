@@ -1,8 +1,9 @@
 import { Switch, Text, TextInput, View } from 'react-native';
-import { formatMoney, parseAmount } from '../lib/money';
+import { amountInput, formatMoney, parseAmount } from '../lib/money';
 import { shareAmounts } from '../lib/splits';
 import type { GroupInfo, Split, SplitMode } from '../lib/types';
 import { Chip, ChipRow, colors, Label, Muted, Row, styles } from './ui';
+import { t } from '../lib/i18n';
 
 export interface SplitDraft {
   mode: SplitMode;
@@ -20,7 +21,7 @@ export function draftFromSplit(split: Split | null | undefined, group: GroupInfo
   }
   for (const s of split.shares) {
     on[s.user_id] = s.value > 0;
-    if (split.mode !== 'equal') values[s.user_id] = String(s.value).replace('.', ',');
+    if (split.mode !== 'equal') values[s.user_id] = amountInput(s.value);
   }
   return { mode: split.mode, on, values };
 }
@@ -38,9 +39,9 @@ export function splitFromDraft(d: SplitDraft, group: GroupInfo): Split {
 }
 
 const MODES: { key: SplitMode; label: string }[] = [
-  { key: 'equal', label: 'A partes iguales' },
-  { key: 'percent', label: 'Por porcentaje' },
-  { key: 'exact', label: 'Importes exactos' },
+  { key: 'equal', label: t('A partes iguales') },
+  { key: 'percent', label: t('Por porcentaje') },
+  { key: 'exact', label: t('Importes exactos') },
 ];
 
 /** Quién pagó y cómo se reparte un gasto compartido. */
@@ -65,20 +66,20 @@ export function SplitEditor({
 }) {
   const split = splitFromDraft(draft, group);
   const preview = amount ? shareAmounts(Math.abs(amount), split) : new Map<string, number>();
-  const name = (id: string) => (id === me ? 'Tú' : (group.members.find((m) => m.user_id === id)?.display_name ?? 'Alguien'));
+  const name = (id: string) => (id === me ? t('Tú') : (group.members.find((m) => m.user_id === id)?.display_name ?? 'Alguien'));
   // miembros actuales y, si el gasto es antiguo, quien ya no está en el grupo
   const ids = [...new Set([...group.members.map((m) => m.user_id), ...Object.keys(draft.on)])];
   const sum = split.shares.reduce((s, x) => s + x.value, 0);
 
   return (
     <View>
-      <Label>Pagó</Label>
+      <Label>{t('Pagó')}</Label>
       <ChipRow>
         {ids.map((id) => (
           <Chip key={id} label={name(id)} selected={paidBy === id} onPress={() => onPaidBy(id)} />
         ))}
       </ChipRow>
-      <Label>Reparto</Label>
+      <Label>{t('Reparto')}</Label>
       <ChipRow>
         {MODES.map((m) => (
           <Chip
@@ -93,10 +94,10 @@ export function SplitEditor({
               const base = active.length ? active : ids;
               if (m.key === 'percent') {
                 const pct = shareAmounts(100, { mode: 'equal', shares: base.map((user_id) => ({ user_id, value: 1 })) });
-                for (const [id, v] of pct) values[id] = String(v).replace('.', ',');
+                for (const [id, v] of pct) values[id] = amountInput(v);
               } else if (m.key === 'exact' && amount) {
                 const ex = shareAmounts(Math.abs(amount), { mode: 'equal', shares: base.map((user_id) => ({ user_id, value: 1 })) });
-                for (const [id, v] of ex) values[id] = v.toFixed(2).replace('.', ',');
+                for (const [id, v] of ex) values[id] = amountInput(Number(v.toFixed(2)));
               }
               const on: Record<string, boolean> = {};
               for (const id of base) on[id] = true;
@@ -126,10 +127,9 @@ export function SplitEditor({
         </Row>
       ))}
       {draft.mode === 'percent' ? (
-        <Muted style={{ marginTop: 4 }}>Suma: {Math.round(sum * 100) / 100} % de 100 %</Muted>
+        <Muted style={{ marginTop: 4 }}>{t('Suma: {a} de {b}', { a: `${Math.round(sum * 100) / 100} %`, b: '100 %' })}</Muted>
       ) : draft.mode === 'exact' && amount ? (
-        <Muted style={{ marginTop: 4 }}>
-          Suma: {formatMoney(sum, currency)} de {formatMoney(Math.abs(amount), currency)}
+        <Muted style={{ marginTop: 4 }}>{t('Suma: {a} de {b}', { a: formatMoney(sum, currency), b: formatMoney(Math.abs(amount), currency) })}
         </Muted>
       ) : null}
     </View>

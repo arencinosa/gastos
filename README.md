@@ -68,6 +68,17 @@ marcas de tiempo. Ni quien administra Supabase puede leer los gastos.
 El modelo de datos ya incluye usuarios, grupos y miembros, `paid_by` y `group_id` en gastos y eventos, para que
 la fase 2 (gastos compartidos) se añada sin migrar datos.
 
+## Idiomas
+
+La app está en español e inglés. Por defecto usa el idioma del dispositivo; en
+**Ajustes → Idioma** se puede fijar otro, y la elección se sincroniza entre
+dispositivos. Las categorías por defecto se muestran traducidas mientras
+conserven su nombre original.
+
+Para añadir un texto, escríbelo en español dentro de `t()` (con variables entre
+llaves, como `t('Te deben {x}', { x })`) y añade su traducción en
+`src/lib/i18n.en.ts`. Una prueba falla si algún texto marcado no está traducido.
+
 ## Puesta en marcha
 
 ```bash

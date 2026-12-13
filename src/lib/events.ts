@@ -1,5 +1,7 @@
 import { resolveCountryCode } from './countries';
 import type { Expense, Place, TripEvent } from './types';
+import { t } from './i18n';
+import { plural } from './money';
 
 /**
  * Evento sugerido para un gasto: el que contiene el día del gasto.
@@ -41,12 +43,12 @@ export function durationSummary(start: string, end: string): string {
   const days = Math.round((Date.parse(end) - Date.parse(start)) / 86400000) + 1;
   if (!Number.isFinite(days) || days < 1) return '';
   const nights = days - 1;
-  const parts = [`${days} ${days === 1 ? 'día' : 'días'}`];
-  if (nights > 0) parts[0] += ` (${nights} ${nights === 1 ? 'noche' : 'noches'})`;
+  const parts = [plural(days, 'día', 'días')];
+  if (nights > 0) parts[0] += ` (${plural(nights, 'noche', 'noches')})`;
   if (days >= 7) {
     const w = Math.floor(days / 7);
     const r = days % 7;
-    parts.push(`${w} ${w === 1 ? 'semana' : 'semanas'}${r ? ` y ${r} ${r === 1 ? 'día' : 'días'}` : ''}`);
+    parts.push(r ? t('{w} y {d}', { w: plural(w, 'semana', 'semanas'), d: plural(r, 'día', 'días') }) : plural(w, 'semana', 'semanas'));
   }
   return parts.join(' · ');
 }

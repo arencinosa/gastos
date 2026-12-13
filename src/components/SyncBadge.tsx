@@ -2,6 +2,7 @@ import { ActivityIndicator, Pressable, Text } from 'react-native';
 import { store, useStoreVersion } from '../lib/db';
 import { useSession } from '../lib/session';
 import { colors } from './ui';
+import { t } from '../lib/i18n';
 
 /**
  * Estado de sincronización compacto. Va dentro de la tarjeta de resumen,
@@ -17,18 +18,18 @@ export function SyncBadge() {
   let color: string = colors.muted;
   let label = '';
   if (syncState === 'offline') {
-    text = pending ? `Sin conexión · ${pending}` : 'Sin conexión';
-    label = pending ? `Sin conexión. ${pending} cambios se subirán al reconectar` : 'Sin conexión';
+    text = pending ? `${t('Sin conexión')} · ${pending}` : t('Sin conexión');
+    label = pending ? t('Sin conexión. {n} cambios se subirán al reconectar', { n: pending }) : t('Sin conexión');
     color = colors.warn;
   } else if (syncState === 'error') {
-    text = '⚠︎ Reintentar';
-    label = 'No se pudo sincronizar. Toca para reintentar. El detalle está en Ajustes.';
+    text = `⚠︎ ${t('Reintentar')}`;
+    label = t('No se pudo sincronizar. Toca para reintentar. El detalle está en Ajustes.');
     color = colors.danger;
   } else if (syncState === 'syncing') {
-    return <ActivityIndicator size="small" color={colors.muted} accessibilityLabel="Sincronizando" />;
+    return <ActivityIndicator size="small" color={colors.muted} accessibilityLabel={t('Sincronizando')} />;
   } else if (pending) {
     text = `↑ ${pending}`;
-    label = `${pending} cambios pendientes de subir`;
+    label = t('{n} cambios pendientes de subir', { n: pending });
   }
   if (!text) return null;
   return (

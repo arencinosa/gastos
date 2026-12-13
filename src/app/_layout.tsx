@@ -5,9 +5,17 @@ import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { colors } from '../components/ui';
 import { LoginScreen, RecoveryCodeScreen, ResetPasswordScreen, UnlockScreen } from '../components/AuthScreens';
+import { getLocales } from 'expo-localization';
+import { store, useStoreVersion } from '../lib/db';
+import { applyLanguage, setDeviceLanguage, t } from '../lib/i18n';
 import { SessionProvider, useSession } from '../lib/session';
 
+setDeviceLanguage(getLocales()[0]?.languageCode);
+
 function Gate() {
+  useStoreVersion();
+  // el idioma se aplica antes de pintar; al cambiarlo se vuelve a montar la navegación
+  const language = applyLanguage(store.settings.language);
   const { ready, session, localOnly, keyState, recoveryCode, passwordRecovery } = useSession();
   if (!ready)
     return (
@@ -22,14 +30,14 @@ function Gate() {
     if (recoveryCode) return <RecoveryCodeScreen />;
   }
   return (
-    <Stack screenOptions={{ headerTintColor: colors.primary, contentStyle: { backgroundColor: colors.bg } }}>
+    <Stack key={language} screenOptions={{ headerTintColor: colors.primary, contentStyle: { backgroundColor: colors.bg } }}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      <Stack.Screen name="expense/[id]" options={{ title: 'Gasto', presentation: 'modal' }} />
-      <Stack.Screen name="event/[id]" options={{ title: 'Evento' }} />
-      <Stack.Screen name="categories" options={{ title: 'Categorías' }} />
-      <Stack.Screen name="breakdown" options={{ title: 'Desglose' }} />
-      <Stack.Screen name="group/[id]" options={{ title: 'Grupo' }} />
-      <Stack.Screen name="join" options={{ title: 'Unirme a un grupo' }} />
+      <Stack.Screen name="expense/[id]" options={{ title: t('Gasto'), presentation: 'modal' }} />
+      <Stack.Screen name="event/[id]" options={{ title: t('Evento') }} />
+      <Stack.Screen name="categories" options={{ title: t('Categorías') }} />
+      <Stack.Screen name="breakdown" options={{ title: t('Desglose') }} />
+      <Stack.Screen name="group/[id]" options={{ title: t('Grupo') }} />
+      <Stack.Screen name="join" options={{ title: t('Unirme a un grupo') }} />
     </Stack>
   );
 }

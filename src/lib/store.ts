@@ -1,3 +1,4 @@
+import type { LangPref } from './i18n';
 import type { ListField } from './listFields';
 import { mergeRow } from './merge';
 import { TABLES, type GroupInfo, type SyncRow, type TableName, type Tables } from './types';
@@ -32,6 +33,8 @@ export interface Settings {
   groupKeyIds?: string[];
   /** Nombre con el que te ven los demás miembros de tus grupos. */
   displayName?: string | null;
+  /** Idioma de la interfaz: el del dispositivo o uno elegido. */
+  language?: LangPref;
 }
 
 const DEFAULT_SETTINGS: Settings = {
