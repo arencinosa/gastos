@@ -368,6 +368,7 @@ export const EN: Record<string, string> = {
   "Uniéndome…": "Joining…",
   "Usar mi ubicación actual": "Use my current location",
   "Won surcoreano": "South Korean won",
+  "Volver": "Back",
   "XXXX-XXXX-…": "XXXX-XXXX-…",
   "Ya tengo cuenta": "I already have an account",
   "Yen japonés": "Japanese yen",

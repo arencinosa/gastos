@@ -103,7 +103,7 @@ export function LoginScreen() {
       <View style={{ height: 8 }} />
       <Button
         kind="secondary"
-        title={mode === 'signin' ? t('¿No tienes cuenta? Crear una') : t('Ya tengo cuenta')}
+        title={mode === 'signin' ? t('¿No tienes cuenta? Crear una') : mode === 'forgot' ? t('Volver') : t('Ya tengo cuenta')}
         onPress={() => {
           switchMode(mode === 'signin' ? 'signup' : 'signin');
         }}
