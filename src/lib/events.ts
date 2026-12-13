@@ -1,3 +1,4 @@
+import { resolveCountryCode } from './countries';
 import type { Expense, Place, TripEvent } from './types';
 
 /**
@@ -56,17 +57,18 @@ export function placesFromExpenses(ev: TripEvent, expenses: Expense[]): Place[] 
   const out = new Map<string, Place>();
   for (const e of expenses) {
     if (e.deleted_at || e.event_id !== ev.id) continue;
+    const code = resolveCountryCode(e.country_code, e.country);
     if (e.country) {
       const country: Place = {
         kind: 'country', name: e.country, city: null, region: null, country: e.country,
-        country_code: e.country_code, latitude: null, longitude: null,
+        country_code: code, latitude: null, longitude: null,
       };
       if (!have.has(placeKey(country))) out.set(placeKey(country), country);
     }
     if (e.city) {
       const city: Place = {
         kind: 'city', name: e.city, city: e.city, region: e.region, country: e.country,
-        country_code: e.country_code, latitude: e.latitude, longitude: e.longitude,
+        country_code: code, latitude: e.latitude, longitude: e.longitude,
       };
       if (!have.has(placeKey(city))) out.set(placeKey(city), city);
     }
@@ -75,7 +77,8 @@ export function placesFromExpenses(ev: TripEvent, expenses: Expense[]): Place[] 
 }
 
 export function placeKey(p: Place): string {
-  return `${p.kind}|${p.name.toLowerCase()}|${(p.country_code ?? p.country ?? '').toLowerCase()}`;
+  const country = resolveCountryCode(p.country_code, p.country) ?? p.country ?? '';
+  return `${p.kind}|${p.name.toLowerCase()}|${country.toLowerCase()}`;
 }
 
 export function placeLabel(p: Place): string {

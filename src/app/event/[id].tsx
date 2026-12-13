@@ -17,7 +17,7 @@ import { durationSummary, eventAmount, eventCurrency, placeKey, placeLabel, plac
 import { shareTextFile } from '../../lib/exportFile';
 import { formatMoney, plural } from '../../lib/money';
 import { deletePhoto, pickPhoto, savePhoto } from '../../lib/photos';
-import { flagOf } from '../../lib/places';
+import { flagFor, flagOf } from '../../lib/places';
 import { fillMissingRates } from '../../lib/sync';
 import type { Place, TripEvent } from '../../lib/types';
 
@@ -28,7 +28,7 @@ function PlaceChips({ places, onRemove }: { places: Place[]; onRemove?: (p: Plac
       {places.map((p) => (
         <Chip
           key={placeKey(p)}
-          label={`${flagOf(p.country_code)} ${placeLabel(p)}${onRemove ? '  ✕' : ''}`}
+          label={`${flagFor(p.country_code, p.country)} ${placeLabel(p)}${onRemove ? '  ✕' : ''}`}
           onPress={onRemove ? () => onRemove(p) : undefined}
         />
       ))}
@@ -155,7 +155,7 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
                 <Muted style={{ marginBottom: 6 }}>En tus gastos de este evento aparecen también:</Muted>
                 <ChipRow>
                   {extra.map((p) => (
-                    <Chip key={placeKey(p)} label={`+ ${flagOf(p.country_code)} ${placeLabel(p)}`} onPress={() => addPlace(p)} />
+                    <Chip key={placeKey(p)} label={`+ ${flagFor(p.country_code, p.country)} ${placeLabel(p)}`} onPress={() => addPlace(p)} />
                   ))}
                 </ChipRow>
               </View>
@@ -282,6 +282,8 @@ export default function EventScreen() {
   const days = Math.round((Date.parse(ev.end_date) - Date.parse(ev.start_date)) / 86400000) + 1;
   const during = phases.rows.find((r) => r.key === '1')?.total ?? 0;
   const suggestions = placesFromExpenses(ev, expenses);
+  const open = (dim: string, key: string, label: string) =>
+    router.push({ pathname: '/breakdown', params: { dim, key, label, event: ev.id } });
 
   return (
     <Screen>
@@ -334,7 +336,7 @@ export default function EventScreen() {
                 {suggestions.map((p) => (
                   <Chip
                     key={placeKey(p)}
-                    label={`+ ${flagOf(p.country_code)} ${placeLabel(p)}`}
+                    label={`+ ${flagFor(p.country_code, p.country)} ${placeLabel(p)}`}
                     onPress={() => store.update('events', ev.id, { places: [...(ev.places ?? []), p] })}
                   />
                 ))}
@@ -354,6 +356,7 @@ export default function EventScreen() {
               value={formatMoney(r.total, cur)}
               fraction={phases.total ? r.total / Math.max(...phases.rows.map((x) => x.total)) : 0}
               sub={plural(r.count, 'gasto', 'gastos')}
+              onPress={() => open('event_phase', r.key, r.label)}
             />
           ))}
         </Card>
@@ -369,6 +372,7 @@ export default function EventScreen() {
               value={formatMoney(r.total, cur)}
               color={r.color}
               fraction={r.total / (byCat.rows[0]?.total || 1)}
+              onPress={() => open('category', r.key, r.label)}
             />
           ))}
         </Card>
@@ -378,7 +382,13 @@ export default function EventScreen() {
         <Card>
           <SectionTitle>Por país</SectionTitle>
           {byCountry.rows.map((r) => (
-            <BarRow key={r.key} label={`${flagOf(r.key.length === 2 ? r.key : null)} ${r.label}`} value={formatMoney(r.total, cur)} fraction={r.total / (byCountry.rows[0]?.total || 1)} />
+            <BarRow
+              key={r.key}
+              label={`${flagOf(r.key.length === 2 ? r.key : null)} ${r.label}`}
+              value={formatMoney(r.total, cur)}
+              fraction={r.total / (byCountry.rows[0]?.total || 1)}
+              onPress={() => open('country', r.key, r.label)}
+            />
           ))}
         </Card>
       ) : null}
@@ -387,7 +397,13 @@ export default function EventScreen() {
         <Card>
           <SectionTitle>Por ciudad</SectionTitle>
           {byCity.rows.map((r) => (
-            <BarRow key={r.key} label={r.label} value={formatMoney(r.total, cur)} fraction={r.total / (byCity.rows[0]?.total || 1)} />
+            <BarRow
+              key={r.key}
+              label={r.label}
+              value={formatMoney(r.total, cur)}
+              fraction={r.total / (byCity.rows[0]?.total || 1)}
+              onPress={() => open('city', r.key, r.label)}
+            />
           ))}
         </Card>
       ) : null}

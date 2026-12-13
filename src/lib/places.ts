@@ -1,3 +1,4 @@
+import { resolveCountryCode } from './countries';
 import type { Place } from './types';
 
 interface NominatimResult {
@@ -148,4 +149,9 @@ export const PLACE_KIND_LABEL: Record<Place['kind'], string> = {
 export function flagOf(countryCode: string | null | undefined): string {
   if (!countryCode || !/^[A-Za-z]{2}$/.test(countryCode)) return '📍';
   return String.fromCodePoint(...[...countryCode.toUpperCase()].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65));
+}
+
+/** Bandera a partir del código o, si falta, del nombre del país. */
+export function flagFor(code: string | null | undefined, countryName: string | null | undefined): string {
+  return flagOf(resolveCountryCode(code, countryName));
 }

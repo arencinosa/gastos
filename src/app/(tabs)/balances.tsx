@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { DateField } from '../../components/DateField';
@@ -151,6 +152,21 @@ export default function BalancesScreen() {
             value={formatMoney(r.total, base)}
             color={r.color}
             fraction={max ? Math.abs(r.total) / max : 0}
+            onPress={() => {
+              const range = eventId ? {} : periodRange(period, from, to);
+              router.push({
+                pathname: '/breakdown',
+                params: {
+                  dim,
+                  key: r.key,
+                  label: r.label,
+                  ...(eventId ? { event: eventId } : {}),
+                  ...(categoryId ? { category: categoryId } : {}),
+                  ...(range.from ? { from: range.from } : {}),
+                  ...(range.to ? { to: range.to } : {}),
+                },
+              });
+            }}
             sub={`${plural(r.count, 'gasto', 'gastos')} · ${result.total ? Math.round((r.total / result.total) * 100) : 0} %`}
           />
         ))}

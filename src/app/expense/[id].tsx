@@ -12,7 +12,8 @@ import { fetchRate, fxKey } from '../../lib/fx';
 import { currentPlace } from '../../lib/location';
 import { normalizeMerchant } from '../../lib/merchants';
 import { formatMoney, parseAmount, toBase } from '../../lib/money';
-import { flagOf } from '../../lib/places';
+import { flagFor } from '../../lib/places';
+import { resolveCountryCode } from '../../lib/countries';
 import { fillMissingRates } from '../../lib/sync';
 import type { Category, Expense, Place } from '../../lib/types';
 
@@ -230,6 +231,7 @@ export default function ExpenseForm() {
       ...eventFields,
       spent_at: combineLocal(day, time),
       ...place,
+      country_code: resolveCountryCode(place.country_code, place.country),
       note: note.trim() || null,
       source: existing?.source ?? 'manual',
     };
@@ -449,7 +451,7 @@ export default function ExpenseForm() {
           accessibilityRole="button"
           style={[styles.input, { flexDirection: 'row', alignItems: 'center', gap: 8 }]}
         >
-          <Text style={{ fontSize: 18 }}>{flagOf(place.country_code)}</Text>
+          <Text style={{ fontSize: 18 }}>{flagFor(place.country_code, place.country)}</Text>
           <Text style={{ flex: 1, fontSize: 16, color: placeText ? colors.text : colors.muted }}>
             {placeText || (locStatus === 'loading' ? 'Obteniendo ubicación…' : 'Elegir lugar')}
           </Text>

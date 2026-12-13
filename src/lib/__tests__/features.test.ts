@@ -164,3 +164,29 @@ describe('búsqueda de lugares', () => {
     await expect(searchPlaces('Roma', fake)).rejects.toThrow('Nominatim 503; Photon 503');
   });
 });
+
+describe('países sin código', () => {
+  it('deduce el código por el nombre y no duplica', async () => {
+    const { countryCodeFor } = await import('../countries');
+    expect(countryCodeFor('España')).toBe('ES');
+    expect(countryCodeFor('  spain ')).toBe('ES');
+    expect(countryCodeFor('Schweiz')).toBe('CH');
+    expect(countryCodeFor('Narnia')).toBeNull();
+    const e = ev('e1', 'Europa', '2026-10-01', '2026-10-20');
+    const places = placesFromExpenses(e, [
+      exp('a', { event_id: 'e1', country: 'España', country_code: null, city: 'Madrid' }),
+      exp('b', { event_id: 'e1', country: 'España', country_code: 'ES', city: 'Madrid' }),
+    ]);
+    expect(places.map((p) => `${p.kind}:${p.name}:${p.country_code}`)).toEqual(['country:España:ES', 'city:Madrid:ES']);
+  });
+
+  it('agrupa por país aunque falte el código', () => {
+    const l = { categories: new Map(), merchants: new Map(), events: new Map() };
+    const r = computeBalance(
+      [exp('a', { country: 'España', country_code: null, amount_base: 5 }), exp('b', { country: 'España', country_code: 'ES', amount_base: 7 })],
+      'country',
+      l,
+    );
+    expect(r.rows).toEqual([expect.objectContaining({ key: 'ES', total: 12, count: 2 })]);
+  });
+});

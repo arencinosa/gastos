@@ -5,7 +5,7 @@ import { Card, colors, Muted, Screen, SectionTitle } from '../../components/ui';
 import { formatRange, localDay } from '../../lib/dates';
 import { store, useStoreVersion } from '../../lib/db';
 import { eventAmount, eventCurrency, eventStatus, type EventStatus } from '../../lib/events';
-import { flagOf } from '../../lib/places';
+import { flagFor } from '../../lib/places';
 import { formatMoney, plural, round2 } from '../../lib/money';
 
 const STATUS_LABEL: Record<EventStatus, string> = { active: 'En curso', upcoming: 'Próximos', past: 'Pasados' };
@@ -57,7 +57,7 @@ export default function EventsScreen() {
                       <Muted>
                         {formatRange(ev.start_date, ev.end_date)} · {plural(t?.count ?? 0, 'gasto', 'gastos')}
                         {(ev.places ?? []).length
-                          ? ` · ${(ev.places ?? []).map((p) => `${flagOf(p.country_code)} ${p.name}`).join(', ')}`
+                          ? ` · ${(ev.places ?? []).map((p) => `${flagFor(p.country_code, p.country)} ${p.name}`).join(', ')}`
                           : ''}
                       </Muted>
                     </Card>

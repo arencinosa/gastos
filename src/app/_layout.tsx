@@ -27,6 +27,7 @@ function Gate() {
       <Stack.Screen name="expense/[id]" options={{ title: 'Gasto', presentation: 'modal' }} />
       <Stack.Screen name="event/[id]" options={{ title: 'Evento' }} />
       <Stack.Screen name="categories" options={{ title: 'Categorías' }} />
+      <Stack.Screen name="breakdown" options={{ title: 'Desglose' }} />
     </Stack>
   );
 }

@@ -1,3 +1,4 @@
+import { resolveCountryCode } from './countries';
 import { localDay, localMonth, formatDay, formatMonth } from './dates';
 import { round2 } from './money';
 import type { Category, Expense, Merchant, TripEvent } from './types';
@@ -68,7 +69,7 @@ export function filterExpenses(expenses: Expense[], f: BalanceFilter): Expense[]
   });
 }
 
-function keyFor(e: Expense, dim: Dimension, l: Lookups): { key: string; label: string; icon?: string | null; color?: string | null } {
+export function dimensionKey(e: Expense, dim: Dimension, l: Lookups): { key: string; label: string; icon?: string | null; color?: string | null } {
   switch (dim) {
     case 'day': {
       const d = localDay(e.spent_at);
@@ -88,14 +89,16 @@ function keyFor(e: Expense, dim: Dimension, l: Lookups): { key: string; label: s
         ? { key: c.id, label: c.name, icon: c.icon, color: c.color }
         : { key: '', label: 'Sin categoría' };
     }
-    case 'country':
-      return e.country
-        ? { key: e.country_code ?? e.country, label: e.country }
-        : { key: '', label: 'Sin país' };
-    case 'city':
+    case 'country': {
+      const code = resolveCountryCode(e.country_code, e.country);
+      return e.country ? { key: code ?? e.country, label: e.country } : { key: '', label: 'Sin país' };
+    }
+    case 'city': {
+      const code = resolveCountryCode(e.country_code, e.country);
       return e.city
-        ? { key: `${e.city}|${e.country_code ?? ''}`, label: e.country ? `${e.city}, ${e.country}` : e.city }
+        ? { key: `${e.city}|${code ?? e.country ?? ''}`, label: e.country ? `${e.city}, ${e.country}` : e.city }
         : { key: '', label: 'Sin ciudad' };
+    }
     case 'merchant': {
       const m = e.merchant_id ? l.merchants.get(e.merchant_id) : undefined;
       // se agrupa por nombre normalizado para unir variantes del mismo comercio
@@ -143,7 +146,7 @@ export function computeBalance(
       income += value;
       continue;
     }
-    const k = keyFor(e, dim, l);
+    const k = dimensionKey(e, dim, l);
     const row = rows.get(k.key) ?? { ...k, total: 0, count: 0 };
     row.total += value;
     row.count++;

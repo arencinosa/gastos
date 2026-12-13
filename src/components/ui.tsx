@@ -153,7 +153,10 @@ export function BarRow({
         <Text style={{ flex: 1, color: colors.text, fontSize: 14 }} numberOfLines={1}>
           {label}
         </Text>
-        <Text style={{ color: colors.text, fontSize: 14, fontWeight: '600' }}>{value}</Text>
+        <Text style={{ color: colors.text, fontSize: 14, fontWeight: '600' }}>
+          {value}
+          {onPress ? <Text style={{ color: colors.muted }}>{'  ›'}</Text> : null}
+        </Text>
       </View>
       <View style={{ height: 8, backgroundColor: colors.border, borderRadius: 4, overflow: 'hidden' }}>
         <View style={{ width: pct, height: 8, backgroundColor: color ?? colors.primary, borderRadius: 4 }} />
