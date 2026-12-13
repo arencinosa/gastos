@@ -1,4 +1,3 @@
-import * as Linking from 'expo-linking';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Platform, Pressable, Share, Text, View } from 'react-native';
@@ -15,9 +14,15 @@ import { supabase } from '../../lib/supabase';
 import { fillMissingRates } from '../../lib/sync';
 import type { GroupInfo } from '../../lib/types';
 
-function inviteLink(code: string): string {
-  if (Platform.OS === 'web' && typeof window !== 'undefined') return `${window.location.origin}/join#${code}`;
-  return Linking.createURL('join', { queryParams: { code } });
+/**
+ * Enlace de invitación a la versión web (el código va tras "#" y no llega al servidor).
+ * Desde el móvil solo se incluye si se configuró EXPO_PUBLIC_WEB_URL: un enlace
+ * gastos:// no se abre desde la mayoría de apps de mensajería.
+ */
+function inviteLink(code: string): string | null {
+  const web =
+    Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : process.env.EXPO_PUBLIC_WEB_URL;
+  return web ? `${web.replace(/\/+$/, '')}/join#${code}` : null;
 }
 
 export default function GroupScreen() {
@@ -95,7 +100,8 @@ export default function GroupScreen() {
     const link = inviteLink(code);
     const message =
       `Te invito al grupo «${group.name}» en Gastos.\n\n` +
-      `Abre este enlace: ${link}\n\no, en la app, ve a Grupos › Unirme y pega este código:\n${code}\n\n` +
+      `En la app, ve a Grupos › Unirme y pega este código:\n${code}\n\n` +
+      (link ? `O abre este enlace en el navegador: ${link}\n\n` : '') +
       'La invitación caduca en 14 días.';
     if (Platform.OS === 'web') {
       const nav = typeof navigator !== 'undefined' ? (navigator as Navigator & { share?: (d: object) => Promise<void> }) : null;
