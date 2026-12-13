@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { colors } from '../components/ui';
+import { HintHost } from '../components/Hint';
 import { LoginScreen, RecoveryCodeScreen, ResetPasswordScreen, UnlockScreen } from '../components/AuthScreens';
 import { getLocales } from 'expo-localization';
 import { store, useStoreVersion } from '../lib/db';
@@ -48,6 +49,7 @@ export default function RootLayout() {
       <SessionProvider>
         <StatusBar style="dark" />
         <Gate />
+        <HintHost />
       </SessionProvider>
     </SafeAreaProvider>
   );

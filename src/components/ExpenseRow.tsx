@@ -1,5 +1,7 @@
 import { router } from 'expo-router';
+import { Fragment } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import { HintText } from './Hint';
 import { localTime } from '../lib/dates';
 import { DEFAULT_LIST_FIELDS, type ListField } from '../lib/listFields';
 import { flagFor } from '../lib/places';
@@ -11,6 +13,11 @@ import type { Expense } from '../lib/types';
 import { colors } from './ui';
 import { categoryName, t } from '../lib/i18n';
 
+interface Seg {
+  text: string;
+  hint?: string;
+}
+
 export function ExpenseRow({ e, showEvent = true }: { e: Expense; showEvent?: boolean }) {
   const known = store.get('categories', e.category_id);
   // gasto de otro miembro del grupo: su categoría solo está copiada en el gasto
@@ -19,11 +26,17 @@ export function ExpenseRow({ e, showEvent = true }: { e: Expense; showEvent?: bo
   const group = store.group(e.group_id);
   const me = store.settings.userId;
   const myPart = group ? myShareIn(e, me, e.currency) : null;
-  const shared = group
-    ? `👥 ${group.name} · ${t('pagó {who}', { who: e.paid_by === me ? t('tú') : memberName(group, e.paid_by, me) })}${
-        myPart != null ? ` · ${t('tu parte {x}', { x: formatMoney(myPart, e.currency) })}` : ''
-      }`
-    : null;
+  const payer = group ? (e.paid_by === me ? t('tú') : memberName(group, e.paid_by, me)) : '';
+  // datos del gasto compartido como íconos: tocarlos explica qué son
+  const shared: Seg[] = group
+    ? [
+        { text: `👥 ${group.name}`, hint: t('Compartido en el grupo «{name}»', { name: group.name }) },
+        { text: `💳 ${payer}`, hint: e.paid_by === me ? t('Pagaste tú') : t('Pagó {who}', { who: payer }) },
+        ...(myPart != null
+          ? [{ text: `👤 ${formatMoney(myPart, e.currency)}`, hint: t('Tu parte: {x}', { x: formatMoney(myPart, e.currency) }) }]
+          : []),
+      ]
+    : [];
   const ev = store.get('events', e.event_id);
   const title = e.name || mer?.name || (cat ? categoryName(cat) : null) || t('Gasto');
   const income = cat?.kind === 'income';
@@ -39,10 +52,15 @@ export function ExpenseRow({ e, showEvent = true }: { e: Expense; showEvent?: bo
     currency: null,
   };
   const n = spreadDays(e);
-  const flags = [n > 1 ? `↔ ${plural(n, 'día', 'días')}` : null, e.exclude_from_average ? t('fuera del promedio') : null];
-  const details = [shared, ...flags, ...fields.map((f) => parts[f])]
-    .filter(Boolean)
-    .join(' · ');
+  const flags: Seg[] = [
+    ...(n > 1 ? [{ text: `↔ ${n}`, hint: t('Repartido en {n}', { n: plural(n, 'día', 'días') }) }] : []),
+    ...(e.exclude_from_average ? [{ text: '⊘', hint: t('No cuenta en el promedio diario') }] : []),
+  ];
+  const segs: Seg[] = [
+    ...shared,
+    ...flags,
+    ...fields.map((f) => parts[f]).filter((x): x is string => !!x).map((text) => ({ text })),
+  ];
   const showConverted = fields.includes('currency') && e.currency !== e.base_currency;
   return (
     <Pressable
@@ -72,7 +90,12 @@ export function ExpenseRow({ e, showEvent = true }: { e: Expense; showEvent?: bo
           {title}
         </Text>
         <Text style={{ fontSize: 12, color: colors.muted }} numberOfLines={2}>
-          {details}
+          {segs.map((s, i) => (
+            <Fragment key={i}>
+              {i ? ' · ' : ''}
+              {s.hint ? <HintText hint={s.hint}>{s.text}</HintText> : s.text}
+            </Fragment>
+          ))}
         </Text>
       </View>
       <View style={{ alignItems: 'flex-end' }}>

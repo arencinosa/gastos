@@ -14,6 +14,7 @@ import { supabase } from '../../lib/supabase';
 import { fillMissingRates } from '../../lib/sync';
 import type { GroupInfo } from '../../lib/types';
 import { t } from '../../lib/i18n';
+import { HintText } from '../../components/Hint';
 
 /**
  * Enlace de invitación a la versión web (el código va tras "#" y no llega al servidor).
@@ -144,7 +145,13 @@ export default function GroupScreen() {
                 <Text style={{ fontWeight: '700', color: v > 0 ? colors.ok : v < 0 ? colors.danger : colors.muted }}>
                   {v > 0 ? t('le deben {x}', { x: formatMoney(v, cur) }) : v < 0 ? t('debe {x}', { x: formatMoney(-v, cur) }) : t('al día')}
                 </Text>
-                <Text style={{ fontSize: 12, color: colors.muted }}>{t('pagó {who}', { who: formatMoney(balance.paid.get(uid) ?? 0, cur) })} · {t('su parte {x}', { x: formatMoney(balance.owed.get(uid) ?? 0, cur) })}
+                <Text style={{ fontSize: 12, color: colors.muted }}><HintText hint={t('Pagó en total {x}', { x: formatMoney(balance.paid.get(uid) ?? 0, cur) })}>
+                    {`💳 ${formatMoney(balance.paid.get(uid) ?? 0, cur)}`}
+                  </HintText>
+                  {' · '}
+                  <HintText hint={t('Su parte de los gastos: {x}', { x: formatMoney(balance.owed.get(uid) ?? 0, cur) })}>
+                    {`👤 ${formatMoney(balance.owed.get(uid) ?? 0, cur)}`}
+                  </HintText>
                 </Text>
               </View>
             </Row>
