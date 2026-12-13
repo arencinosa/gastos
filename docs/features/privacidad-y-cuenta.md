@@ -19,7 +19,8 @@ propietario, grupo y marcas de tiempo. Ni quien administra Supabase puede leer l
 ## Recuperar la cuenta
 
 Si se olvida la contraseña, el enlace de restablecimiento pide el código de recuperación. **Sin contraseña ni
-código, los datos no se pueden recuperar.**
+código, los datos no se pueden recuperar.** Si la cuenta nunca llegó a entrar (por ejemplo, porque el correo no
+estaba confirmado), aún no tiene datos ni código: el campo se deja vacío y basta con la contraseña nueva.
 
 ## Seguridad del servidor
 
