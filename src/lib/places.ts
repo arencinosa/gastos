@@ -1,9 +1,5 @@
 import type { Place } from './types';
 
-/**
- * Búsqueda de lugares con Nominatim (OpenStreetMap). Solo se envía el texto
- * buscado, nunca datos de gastos.
- */
 interface NominatimResult {
   name?: string;
   display_name: string;
@@ -57,19 +53,41 @@ export function parseNominatim(r: NominatimResult): Place | null {
   };
 }
 
-export async function searchPlaces(query: string, fetchFn: typeof fetch = fetch): Promise<Place[]> {
-  const q = query.trim();
-  if (q.length < 2) return [];
-  const url =
-    'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=8&accept-language=es&q=' +
-    encodeURIComponent(q);
-  const res = await fetchFn(url, { headers: { Accept: 'application/json' } });
-  if (!res.ok) throw new Error(`Búsqueda no disponible (${res.status})`);
-  const rows = (await res.json()) as NominatimResult[];
+interface PhotonFeature {
+  geometry?: { coordinates?: [number, number] };
+  properties: {
+    name?: string;
+    type?: string;
+    city?: string;
+    state?: string;
+    country?: string;
+    countrycode?: string;
+  };
+}
+
+export function parsePhoton(f: PhotonFeature): Place | null {
+  const p = f.properties;
+  const [lon, lat] = f.geometry?.coordinates ?? [NaN, NaN];
+  const t = p.type ?? '';
+  const kind: Place['kind'] = t === 'country' ? 'country' : t === 'state' || t === 'county' ? 'region' : 'city';
+  const name = kind === 'country' ? (p.country ?? p.name) : p.name;
+  if (!name) return null;
+  return {
+    kind,
+    name,
+    city: kind === 'city' ? (p.city ?? name) : null,
+    region: kind === 'region' ? name : (p.state ?? null),
+    country: p.country ?? (kind === 'country' ? name : null),
+    country_code: p.countrycode ? p.countrycode.toUpperCase() : null,
+    latitude: Number.isFinite(lat) ? lat : null,
+    longitude: Number.isFinite(lon) ? lon : null,
+  };
+}
+
+function dedupe(places: (Place | null)[]): Place[] {
   const seen = new Set<string>();
   const out: Place[] = [];
-  for (const r of rows) {
-    const p = parseNominatim(r);
+  for (const p of places) {
     if (!p) continue;
     const k = `${p.kind}|${p.name}|${p.country_code}`;
     if (seen.has(k)) continue;
@@ -77,6 +95,48 @@ export async function searchPlaces(query: string, fetchFn: typeof fetch = fetch)
     out.push(p);
   }
   return out;
+}
+
+// Nominatim bloquea los clientes sin un User-Agent propio (el del móvil es genérico).
+// El navegador no deja cambiarlo, pero allí envía el suyo y la página de origen.
+const APP_HEADERS: Record<string, string> =
+  typeof navigator !== 'undefined' && navigator.product !== 'ReactNative' && typeof document !== 'undefined'
+    ? { Accept: 'application/json' }
+    : { Accept: 'application/json', 'User-Agent': 'GastosApp/0.1 (personal expense tracker)' };
+
+async function searchNominatim(q: string, fetchFn: typeof fetch): Promise<Place[]> {
+  const url =
+    'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=8&accept-language=es&q=' +
+    encodeURIComponent(q);
+  const res = await fetchFn(url, { headers: APP_HEADERS });
+  if (!res.ok) throw new Error(`Nominatim ${res.status}`);
+  return dedupe(((await res.json()) as NominatimResult[]).map(parseNominatim));
+}
+
+async function searchPhoton(q: string, fetchFn: typeof fetch): Promise<Place[]> {
+  const url = 'https://photon.komoot.io/api/?limit=8&q=' + encodeURIComponent(q);
+  const res = await fetchFn(url, { headers: { Accept: 'application/json' } });
+  if (!res.ok) throw new Error(`Photon ${res.status}`);
+  const body = (await res.json()) as { features?: PhotonFeature[] };
+  return dedupe((body.features ?? []).map(parsePhoton));
+}
+
+/**
+ * Busca lugares en OpenStreetMap: primero Nominatim (nombres en español) y,
+ * si falla, Photon. Solo se envía el texto buscado, nunca datos de gastos.
+ */
+export async function searchPlaces(query: string, fetchFn: typeof fetch = fetch): Promise<Place[]> {
+  const q = query.trim();
+  if (q.length < 2) return [];
+  try {
+    return await searchNominatim(q, fetchFn);
+  } catch (first) {
+    try {
+      return await searchPhoton(q, fetchFn);
+    } catch (second) {
+      throw new Error(`${(first as Error).message}; ${(second as Error).message}`);
+    }
+  }
 }
 
 export const PLACE_KIND_LABEL: Record<Place['kind'], string> = {

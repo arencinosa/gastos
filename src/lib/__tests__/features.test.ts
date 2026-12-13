@@ -138,3 +138,29 @@ describe('tipos de cambio pendientes', () => {
     expect(calls.some((u) => u.includes('base=CHF&symbols=EUR'))).toBe(true);
   });
 });
+
+describe('búsqueda de lugares', () => {
+  it('si Nominatim rechaza la petición, usa Photon', async () => {
+    const { searchPlaces } = await import('../places');
+    const fake = (async (url: string) => {
+      if (url.includes('nominatim')) return new Response('blocked', { status: 403 });
+      return new Response(
+        JSON.stringify({
+          features: [
+            { geometry: { coordinates: [12.49, 41.9] }, properties: { name: 'Roma', type: 'city', state: 'Lacio', country: 'Italia', countrycode: 'IT' } },
+            { geometry: { coordinates: [12, 42] }, properties: { name: 'Italia', type: 'country', country: 'Italia', countrycode: 'IT' } },
+          ],
+        }),
+      );
+    }) as unknown as typeof fetch;
+    const r = await searchPlaces('Roma', fake);
+    expect(r.map((p) => `${p.kind}:${p.name}:${p.country_code}`)).toEqual(['city:Roma:IT', 'country:Italia:IT']);
+    expect(r[0]).toMatchObject({ region: 'Lacio', latitude: 41.9, longitude: 12.49 });
+  });
+
+  it('informa de ambos errores', async () => {
+    const { searchPlaces } = await import('../places');
+    const fake = (async () => new Response('x', { status: 503 })) as unknown as typeof fetch;
+    await expect(searchPlaces('Roma', fake)).rejects.toThrow('Nominatim 503; Photon 503');
+  });
+});

@@ -34,6 +34,7 @@ export function PlacePicker({
   const [q, setQ] = useState('');
   const [results, setResults] = useState<Place[]>([]);
   const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle');
+  const [errorText, setErrorText] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
 
   useEffect(() => {
@@ -47,7 +48,11 @@ export function PlacePicker({
           setResults(r);
           setStatus('idle');
         })
-        .catch(() => !cancelled && setStatus('error'));
+        .catch((e: unknown) => {
+          if (cancelled) return;
+          setErrorText(e instanceof Error ? e.message : String(e));
+          setStatus('error');
+        });
     }, 500);
     return () => {
       cancelled = true;
@@ -84,7 +89,10 @@ export function PlacePicker({
           const g = await currentPlace();
           setLocating(false);
           if (g) pick(placeFromGeo(g));
-          else setStatus('error');
+          else {
+            setErrorText('No se pudo obtener tu ubicación (¿permiso de ubicación?).');
+            setStatus('error');
+          }
         }}
         style={{ paddingVertical: 12, flexDirection: 'row', gap: 10, alignItems: 'center' }}
       >
@@ -93,7 +101,11 @@ export function PlacePicker({
         {locating ? <ActivityIndicator /> : null}
       </Pressable>
       {status === 'loading' ? <ActivityIndicator style={{ marginVertical: 12 }} /> : null}
-      {status === 'error' ? <Muted>No se pudo buscar. Comprueba la conexión.</Muted> : null}
+      {status === 'error' ? (
+        <Muted>
+          No se pudo buscar. Comprueba la conexión.{errorText ? ` (${errorText})` : ''}
+        </Muted>
+      ) : null}
       {q.trim().length >= 2
         ? results.map((p, i) => (
             <Pressable
