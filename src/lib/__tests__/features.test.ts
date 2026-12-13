@@ -203,3 +203,35 @@ describe('campos de la lista', () => {
     expect(listFieldOrder(['place']).map((x) => `${x.field}:${x.on}`).slice(0, 3)).toEqual(['place:true', 'note:false', 'category:false']);
   });
 });
+
+describe('preferencias sincronizadas', () => {
+  it('suben cifradas y otro dispositivo las recibe', async () => {
+    const { setSyncedPrefs, syncPrefs } = await import('../prefs');
+    const { randomBytes } = await import('@noble/hashes/utils.js');
+    const key = randomBytes(32);
+    const row: Record<string, unknown> = { prefs: null, prefs_updated_at: null };
+    const sb = {
+      from: () => ({
+        select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { ...row }, error: null }) }) }),
+        update: (patch: Record<string, unknown>) => ({
+          eq: async () => {
+            Object.assign(row, patch);
+            return { error: null };
+          },
+        }),
+      }),
+    } as never;
+    const phone = await newStore();
+    setSyncedPrefs(phone, { listFields: ['place', 'note'] }, new Date('2026-12-13T10:00:00Z'));
+    await syncPrefs(sb, phone, 'u1', key);
+    expect(phone.settings.prefsDirty).toBe(false);
+    expect(String(row.prefs)).not.toContain('place');
+    const web = await newStore();
+    await syncPrefs(sb, web, 'u1', key);
+    expect(web.settings.listFields).toEqual(['place', 'note']);
+    // un cambio más antiguo no pisa el del servidor
+    setSyncedPrefs(web, { listFields: ['time'] }, new Date('2026-12-13T09:00:00Z'));
+    await syncPrefs(sb, web, 'u1', key);
+    expect(web.settings.listFields).toEqual(['place', 'note']);
+  });
+});

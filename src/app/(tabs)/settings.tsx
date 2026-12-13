@@ -7,6 +7,7 @@ import { localDay } from '../../lib/dates';
 import { store, useStoreVersion } from '../../lib/db';
 import { shareTextFile } from '../../lib/exportFile';
 import { DEFAULT_LIST_FIELDS, LIST_FIELD_LABELS, listFieldOrder, moveField, toggleField, type ListField } from '../../lib/listFields';
+import { setSyncedPrefs } from '../../lib/prefs';
 import { useSession } from '../../lib/session';
 
 export default function SettingsScreen() {
@@ -15,7 +16,7 @@ export default function SettingsScreen() {
   const base = store.settings.baseCurrency;
   const pending = store.pendingCount();
   const fields = store.settings.listFields ?? DEFAULT_LIST_FIELDS;
-  const setFields = (listFields: ListField[]) => store.setSettings({ listFields });
+  const setFields = (listFields: ListField[]) => setSyncedPrefs(store, { listFields });
 
   const exportAll = () => {
     const lookups = { categories: store.map('categories'), merchants: store.map('merchants'), events: store.map('events') };
@@ -78,7 +79,9 @@ export default function SettingsScreen() {
 
       <Card>
         <Label>Lista de gastos</Label>
-        <Muted style={{ marginBottom: 8 }}>Qué se muestra bajo el nombre de cada gasto, y en qué orden.</Muted>
+        <Muted style={{ marginBottom: 8 }}>
+          Qué se muestra bajo el nombre de cada gasto, y en qué orden. Se aplica en todos tus dispositivos.
+        </Muted>
         {listFieldOrder(fields).map(({ field, on }, i) => (
           <Row key={field} style={{ paddingVertical: 4 }}>
             <Switch value={on} onValueChange={() => setFields(toggleField(fields, field))} />

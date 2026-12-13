@@ -60,7 +60,8 @@ npm run web            # o: npx expo start  (y abrir en Expo Go / emulador)
 
 1. Crea un proyecto en [supabase.com](https://supabase.com/dashboard).
 2. En **SQL Editor**, ejecuta en orden los archivos de `supabase/migrations/`:
-   `20261212000000_init.sql`, `20261212010000_e2ee.sql` y `20261213000000_photos.sql` (o, con la CLI de
+   `20261212000000_init.sql`, `20261212010000_e2ee.sql`, `20261213000000_photos.sql` y
+   `20261213010000_prefs.sql` (o, con la CLI de
    Supabase: `supabase link` y `supabase db push`). El segundo borra los datos sin cifrar que hubiera en las
    tablas de gastos; el tercero crea el almacenamiento privado de fotos cifradas.
 3. La URL y la clave *publishable* del proyecto ya están en `src/lib/supabase.ts`. Para otro proyecto, ponlas

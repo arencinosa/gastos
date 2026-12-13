@@ -18,6 +18,7 @@ import { seedCategoriesIfEmpty as seed, upgradeCategories } from './categories';
 import { setActiveKey } from './keyring';
 import { deleteAccountKey, loadAccountKey, saveAccountKey } from './keystore';
 import { supabase } from './supabase';
+import { syncPrefs } from './prefs';
 import { fillMissingRates, syncAll, type KeyFor } from './sync';
 
 export type SyncState = 'idle' | 'syncing' | 'error' | 'offline' | 'local';
@@ -117,6 +118,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       do {
         again.current = false;
         await syncAll(supabase, store, keyFor.current);
+        const k = keyFor.current({ group_id: null });
+        if (k) await syncPrefs(supabase, store, store.settings.userId, k);
       } while (again.current);
       setSyncState('idle');
       setSyncError(null);
@@ -251,7 +254,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     });
     let timer: ReturnType<typeof setTimeout> | null = null;
     const unsub = store.subscribe(() => {
-      if (!supabase || !store.pendingCount() || syncing.current) return;
+      if (!supabase || (!store.pendingCount() && !store.settings.prefsDirty) || syncing.current) return;
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => void syncNow(), SYNC_DEBOUNCE_MS);
     });

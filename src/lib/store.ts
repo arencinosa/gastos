@@ -23,6 +23,9 @@ export interface Settings {
   categoriesVersion?: number;
   /** Datos visibles en la lista de gastos, en orden. */
   listFields?: ListField[];
+  /** Última modificación de las preferencias sincronizadas, y si falta subirla. */
+  prefsUpdatedAt?: string;
+  prefsDirty?: boolean;
 }
 
 const DEFAULT_SETTINGS: Settings = {
