@@ -8,6 +8,7 @@ import { colors, styles } from '../../components/ui';
 import { formatDay, localDay, localMonth } from '../../lib/dates';
 import { store, useStoreVersion } from '../../lib/db';
 import { formatMoney, round2 } from '../../lib/money';
+import { myShareIn } from '../../lib/splits';
 import type { Expense } from '../../lib/types';
 
 export default function ExpensesScreen() {
@@ -17,7 +18,10 @@ export default function ExpensesScreen() {
 
   const { sections, monthTotal, todayTotal } = useMemo(() => {
     const term = q.trim().toLowerCase();
-    const all = store.all('expenses').sort((a, b) => b.spent_at.localeCompare(a.spent_at));
+    const all = store
+      .all('expenses')
+      .filter((e) => !e.transfer_to)
+      .sort((a, b) => b.spent_at.localeCompare(a.spent_at));
     const matches = (e: Expense) => {
       if (!term) return true;
       const hay = [
@@ -44,17 +48,19 @@ export default function ExpensesScreen() {
     let monthTotal = 0;
     let todayTotal = 0;
     const isIncome = (e: Expense) => store.get('categories', e.category_id)?.kind === 'income';
+    // tus gastos personales y tu parte de los compartidos
+    const me = store.settings.userId;
+    const mine = (e: Expense) => (isIncome(e) ? 0 : (myShareIn(e, me, base) ?? 0));
     for (const e of all) {
-      if (e.amount_base == null || isIncome(e)) continue;
-      if (localMonth(e.spent_at) === month) monthTotal += e.amount_base;
-      if (localDay(e.spent_at) === today) todayTotal += e.amount_base;
+      if (localMonth(e.spent_at) === month) monthTotal += mine(e);
+      if (localDay(e.spent_at) === today) todayTotal += mine(e);
     }
     return {
       monthTotal: round2(monthTotal),
       todayTotal: round2(todayTotal),
       sections: [...byDay.entries()].map(([day, data]) => ({
         day,
-        total: round2(data.reduce((s, e) => s + (isIncome(e) ? 0 : (e.amount_base ?? 0)), 0)),
+        total: round2(data.reduce((s, e) => s + mine(e), 0)),
         data,
       })),
     };

@@ -26,6 +26,26 @@ App para registrar los gastos del día a día y de los viajes, en Android, iOS y
 - **Sin conexión**: todo se guarda primero en el dispositivo y se sincroniza con Supabase al haber conexión.
 - **Exportar a CSV** (todo o un evento), compatible con Excel.
 
+## Fase 2: gastos compartidos
+
+- **Grupos** (familia, viaje con amigos) en la pestaña Grupos, con su propia moneda para las deudas.
+- **Invitación por código o enlace**, que se comparte por correo, WhatsApp, etc. Caduca a los 14 días y se puede
+  anular. Quien la recibe pega el código en Grupos › Unirme (o abre el enlace).
+- **Eventos compartidos**: un evento puede pertenecer a un grupo; sus gastos nuevos se reparten en ese grupo.
+- En cada gasto compartido: **quién pagó** y **reparto** a partes iguales, por porcentaje o por importes exactos.
+- **Saldos del grupo**: cuánto pagó cada uno, cuánto le corresponde, quién debe a quién y el **mínimo de
+  transferencias** para saldar. Cada transferencia se puede **marcar como pagada** (y borrar si fue un error).
+- **Totales separados**: Inicio y Balances muestran por defecto tus gastos personales más tu parte de los
+  compartidos; en Balances se puede ver también el total de cada grupo. El CSV añade grupo, quién pagó y tu parte.
+- **Cifrado**: el nombre del grupo, sus eventos, gastos y fotos se cifran con una clave del grupo que se crea en el
+  dispositivo. Cada miembro guarda su copia cifrada con su propia clave de cuenta; la invitación guarda otra copia
+  cifrada con una clave derivada del código, y el servidor solo conoce un resumen del código para encontrarla.
+  Lo único en claro es el nombre que eliges en Ajustes para que te reconozcan los demás miembros.
+- Requiere ejecutar la migración `20261214000000_groups.sql`.
+- Limitaciones: al quitar a alguien de un grupo, sus copias locales ya descargadas no se pueden borrar a distancia
+  y la clave del grupo no se rota. Las categorías y comercios siguen siendo personales: en los gastos compartidos
+  se guarda una copia del nombre para que los demás los vean.
+
 ## Privacidad: cifrado de extremo a extremo
 
 Con cuenta, todo el contenido (importes, monedas, comercios, categorías, lugares, notas, viajes) se cifra en el

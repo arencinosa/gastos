@@ -4,6 +4,7 @@ import { Pressable, Switch, Text, TextInput, View } from 'react-native';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { DateField } from '../../components/DateField';
 import { PlacePicker, placeFromGeo } from '../../components/PlacePicker';
+import { draftFromSplit, splitFromDraft, SplitEditor, type SplitDraft } from '../../components/SplitEditor';
 import { Button, Card, Chip, ChipRow, colors, Field, Label, Muted, Row, Screen, styles } from '../../components/ui';
 import { addDays, combineLocal, formatRange, isValidDay, isValidTime, localDay, localTime } from '../../lib/dates';
 import { newId, store, useStoreVersion } from '../../lib/db';
@@ -14,6 +15,7 @@ import { normalizeMerchant } from '../../lib/merchants';
 import { formatMoney, parseAmount, toBase } from '../../lib/money';
 import { flagFor } from '../../lib/places';
 import { resolveCountryCode } from '../../lib/countries';
+import { validateSplit } from '../../lib/splits';
 import { fillMissingRates } from '../../lib/sync';
 import type { Category, Expense, Place } from '../../lib/types';
 
@@ -34,7 +36,7 @@ const placeToExpense = (p: Place): ExpensePlace => ({
 
 export default function ExpenseForm() {
   useStoreVersion();
-  const params = useLocalSearchParams<{ id: string; event?: string }>();
+  const params = useLocalSearchParams<{ id: string; event?: string; group?: string }>();
   const isNew = params.id === 'new';
   const existing = isNew ? undefined : store.get('expenses', params.id);
   const base = existing?.base_currency ?? store.settings.baseCurrency;
@@ -46,7 +48,7 @@ export default function ExpenseForm() {
   const [isRefund, setIsRefund] = useState(existing ? existing.amount < 0 : false);
   const [chosenCurrency, setChosenCurrency] = useState<string | null>(existing?.currency ?? null);
   const [categoryId, setCategoryId] = useState<string | null>(existing?.category_id ?? null);
-  const [merchant, setMerchant] = useState(store.get('merchants', existing?.merchant_id)?.name ?? '');
+  const [merchant, setMerchant] = useState(store.get('merchants', existing?.merchant_id)?.name ?? existing?.merchant_name ?? '');
   const [merchantFocused, setMerchantFocused] = useState(false);
   const [day, setDay] = useState(existing ? localDay(existing.spent_at) : localDay(now));
   const [time, setTime] = useState(existing ? localTime(existing.spent_at) : localTime(now));
@@ -70,6 +72,12 @@ export default function ExpenseForm() {
   );
   const [failedRates, setFailedRates] = useState<Record<string, true>>({});
   const [error, setError] = useState<string | null>(null);
+  // Fase 2: grupo (undefined = el del evento), quién pagó y reparto.
+  const me = store.settings.userId;
+  const groups = store.settings.groups ?? [];
+  const [chosenGroupId, setGroupId] = useState<string | null | undefined>(existing ? existing.group_id : (params.group ?? undefined));
+  const [paidBy, setPaidBy] = useState<string | null>(existing?.paid_by ?? me);
+  const [splitDraft, setSplitDraft] = useState<SplitDraft | null>(null);
   const changeDay = (d: string) => {
     setDay(d);
     setManualRate(null);
@@ -99,6 +107,11 @@ export default function ExpenseForm() {
   const eventId = eventTouched ? chosenEventId : (suggested?.id ?? null);
   const event = store.get('events', eventId);
   const eventCur = event?.base_currency ?? null;
+  const groupId = chosenGroupId !== undefined ? chosenGroupId : (event?.group_id ?? null);
+  const group = store.group(groupId);
+  const draft = group
+    ? (splitDraft ?? draftFromSplit(existing?.group_id === group.id ? existing.split : null, group))
+    : null;
   // Moneda: la elegida; si no, la del evento; si no, la última usada.
   const currency = chosenCurrency ?? eventCur ?? store.settings.lastCurrency ?? base;
 
@@ -187,6 +200,15 @@ export default function ExpenseForm() {
     if (!/^[A-Z]{3}$/.test(currency)) return setError('Elige una moneda.');
     if (!isValidDay(day)) return setError('Elige una fecha.');
     if (!isValidTime(time)) return setError('Elige una hora.');
+    if (existing?.group_id && !group && existing.owner_id && existing.owner_id !== me)
+      return setError('Solo quien creó el gasto puede sacarlo del grupo.');
+    if (groupId && !group) return setError('Ese grupo aún no está disponible en este dispositivo. Sincroniza e inténtalo de nuevo.');
+    const split = group && draft ? splitFromDraft(draft, group) : null;
+    if (split) {
+      const splitError = validateSplit(split, signed);
+      if (splitError) return setError(splitError);
+      if (!paidBy) return setError('Indica quién pagó.');
+    }
 
     let merchantId: string | null = null;
     const mName = merchant.trim();
@@ -216,10 +238,33 @@ export default function ExpenseForm() {
     if (eventCur && eventCur !== currency && eventCur !== base && eventRate != null)
       eventFields = { event_currency: eventCur, event_fx_rate: eventRate, amount_event: toBase(signed, currency, eventCur, eventRate) };
 
-    const fallbackName = mName || store.get('categories', categoryId)?.name || null;
+    let sharedFields: Pick<
+      Expense,
+      'split' | 'group_currency' | 'group_fx_rate' | 'amount_group' | 'category_snapshot' | 'merchant_name'
+    > = { split: null, group_currency: null, group_fx_rate: null, amount_group: null, category_snapshot: null, merchant_name: null };
+    if (group && split) {
+      const cat = store.get('categories', categoryId);
+      const gcur = group.base_currency;
+      const gRate = isValidDay(day) ? store.settings.fxCache[fxKey(day, currency, gcur)] : undefined;
+      sharedFields = {
+        split,
+        ...(gcur !== currency && gcur !== base && gcur !== eventCur && gRate != null
+          ? { group_currency: gcur, group_fx_rate: gRate, amount_group: toBase(signed, currency, gcur, gRate) }
+          : { group_currency: null, group_fx_rate: null, amount_group: null }),
+        // los demás miembros no tienen tus categorías ni tus comercios: se copia el nombre
+        category_snapshot: cat
+          ? { name: cat.name, icon: cat.icon, color: cat.color }
+          : categoryId && categoryId === existing?.category_id
+            ? (existing.category_snapshot ?? null)
+            : null,
+        merchant_name: mName || null,
+      };
+    }
+
+    const fallbackName = mName || store.get('categories', categoryId)?.name || existing?.category_snapshot?.name || null;
     const data: Omit<Expense, 'id' | 'owner_id' | 'group_id' | 'created_at' | 'updated_at' | 'deleted_at'> = {
       name: name.trim() || fallbackName,
-      paid_by: existing?.paid_by ?? store.settings.userId,
+      paid_by: group ? paidBy : (existing?.paid_by ?? me),
       event_id: eventId,
       category_id: categoryId,
       merchant_id: merchantId,
@@ -234,9 +279,10 @@ export default function ExpenseForm() {
       country_code: resolveCountryCode(place.country_code, place.country),
       note: note.trim() || null,
       source: existing?.source ?? 'manual',
+      ...sharedFields,
     };
-    if (existing) store.update('expenses', existing.id, data);
-    else store.insert('expenses', { id: newId(), ...data });
+    if (existing) store.update('expenses', existing.id, { ...data, group_id: group ? group.id : null });
+    else store.insert('expenses', { id: newId(), ...data, group_id: group ? group.id : null });
     store.setSettings({ lastCurrency: currency });
     void fillMissingRates(store).catch(() => undefined);
     router.back();
@@ -347,7 +393,17 @@ export default function ExpenseForm() {
 
       <Card>
         <Label>Categoría</Label>
-        <ChipRow>{expenseCats.map(catChip)}</ChipRow>
+        <ChipRow>
+          {expenseCats.map(catChip)}
+          {categoryId && !store.get('categories', categoryId) && existing?.category_snapshot ? (
+            <Chip
+              label={`${existing.category_snapshot.icon ?? ''} ${existing.category_snapshot.name}`.trim()}
+              color={existing.category_snapshot.color}
+              selected
+              onPress={() => setCategoryId(null)}
+            />
+          ) : null}
+        </ChipRow>
         {incomeCats.length ? (
           <>
             <Label>Ingresos</Label>
@@ -443,6 +499,41 @@ export default function ExpenseForm() {
           </Muted>
         ) : null}
       </Card>
+
+      {groups.length || group ? (
+        <Card>
+          <Label>Compartido</Label>
+          <ChipRow>
+            <Chip label="Solo mío" selected={!groupId} onPress={() => setGroupId(null)} />
+            {groups.map((g) => (
+              <Chip
+                key={g.id}
+                label={`👥 ${g.name}`}
+                selected={groupId === g.id}
+                onPress={() => {
+                  setGroupId(g.id);
+                  setSplitDraft(null);
+                  if (!paidBy) setPaidBy(me);
+                }}
+              />
+            ))}
+          </ChipRow>
+          {group && draft ? (
+            <SplitEditor
+              group={group}
+              me={me}
+              paidBy={paidBy}
+              onPaidBy={setPaidBy}
+              draft={draft}
+              onDraft={setSplitDraft}
+              amount={signed}
+              currency={currency}
+            />
+          ) : (
+            <Muted>Elige un grupo para indicar quién pagó y repartir el gasto.</Muted>
+          )}
+        </Card>
+      ) : null}
 
       <Card>
         <Label>Lugar</Label>

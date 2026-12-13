@@ -2,7 +2,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { Text } from 'react-native';
 import { ExpenseRow } from '../components/ExpenseRow';
 import { Card, colors, Muted, Screen } from '../components/ui';
-import { dimensionKey, filterExpenses, isIncome, type Dimension } from '../lib/balances';
+import { dimensionKey, filterExpenses, isIncome, scopeValue, type Dimension, type Scope } from '../lib/balances';
 import { formatDay } from '../lib/dates';
 import { store, useStoreVersion } from '../lib/db';
 import { eventAmount, eventCurrency } from '../lib/events';
@@ -22,17 +22,27 @@ export default function BreakdownScreen() {
     from?: string;
     to?: string;
     category?: string;
+    /** 'me' (por defecto) o el id de un grupo. */
+    scope?: string;
   }>();
   const lookups = { categories: store.map('categories'), merchants: store.map('merchants'), events: store.map('events') };
   const ev = p.event && p.event !== 'none' ? store.get('events', p.event) : undefined;
-  const cur = ev ? eventCurrency(ev, store.settings.baseCurrency) : store.settings.baseCurrency;
-  const value = (e: Parameters<typeof eventAmount>[0]) => (ev ? eventAmount(e, ev) : e.amount_base);
+  const group = p.scope && p.scope !== 'me' ? store.group(p.scope) : undefined;
+  const scope: Scope | undefined = group
+    ? { kind: 'group', groupId: group.id, currency: group.base_currency }
+    : p.scope === 'me'
+      ? { kind: 'me', userId: store.settings.userId }
+      : undefined;
+  const cur = group ? group.base_currency : ev ? eventCurrency(ev, store.settings.baseCurrency) : store.settings.baseCurrency;
+  const value = (e: Parameters<typeof eventAmount>[0]) =>
+    scope ? scopeValue(scope, store.settings.baseCurrency)(e) : ev ? eventAmount(e, ev) : e.amount_base;
 
   const list = filterExpenses(store.all('expenses'), {
     eventId: p.event || null,
     from: p.from || undefined,
     to: p.to || undefined,
     categoryId: p.category || null,
+    scope,
   })
     .filter((e) => (p.category ? true : !isIncome(e, lookups)))
     .filter((e) => dimensionKey(e, p.dim, lookups).key === (p.key ?? ''))

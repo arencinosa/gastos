@@ -1,6 +1,7 @@
 import { resolveCountryCode } from './countries';
 import { localDay, localMonth, formatDay, formatMonth } from './dates';
 import { round2 } from './money';
+import { groupAmount, involvesMe, myShareIn } from './splits';
 import type { Category, Expense, Merchant, TripEvent } from './types';
 
 export type Dimension =
@@ -29,6 +30,17 @@ export interface BalanceFilter {
   to?: string; // YYYY-MM-DD inclusive
   eventId?: string | null; // 'none' = sin evento
   categoryId?: string | null;
+  /** Fase 2: 'me' = gastos personales y tu parte de los compartidos; o los de un grupo. */
+  scope?: Scope;
+}
+
+export type Scope = { kind: 'me'; userId: string | null } | { kind: 'group'; groupId: string; currency: string };
+
+/** Valor de un gasto según el ámbito: tu parte en tu moneda o el total en la del grupo. */
+export function scopeValue(scope: Scope | undefined, base: string): (e: Expense) => number | null | undefined {
+  if (!scope) return (e) => e.amount_base;
+  if (scope.kind === 'group') return (e) => groupAmount(e, scope.currency);
+  return (e) => myShareIn(e, scope.userId, base);
 }
 
 export interface BalanceRow {
@@ -58,7 +70,9 @@ export interface Lookups {
 
 export function filterExpenses(expenses: Expense[], f: BalanceFilter): Expense[] {
   return expenses.filter((e) => {
-    if (e.deleted_at) return false;
+    if (e.deleted_at || e.transfer_to) return false;
+    if (f.scope?.kind === 'me' && !involvesMe(e, f.scope.userId)) return false;
+    if (f.scope?.kind === 'group' && e.group_id !== f.scope.groupId) return false;
     const day = localDay(e.spent_at);
     if (f.from && day < f.from) return false;
     if (f.to && day > f.to) return false;
@@ -85,9 +99,15 @@ export function dimensionKey(e: Expense, dim: Dimension, l: Lookups): { key: str
     }
     case 'category': {
       const c = e.category_id ? l.categories.get(e.category_id) : undefined;
-      return c && !c.deleted_at
-        ? { key: c.id, label: c.name, icon: c.icon, color: c.color }
-        : { key: '', label: 'Sin categoría' };
+      if (c && !c.deleted_at) return { key: c.id, label: c.name, icon: c.icon, color: c.color };
+      // categoría de otro miembro del grupo: se agrupa por su nombre
+      const snap = e.category_snapshot;
+      if (snap) {
+        const same = [...l.categories.values()].find((x) => !x.deleted_at && x.name.toLowerCase() === snap.name.toLowerCase());
+        if (same) return { key: same.id, label: same.name, icon: same.icon, color: same.color };
+        return { key: `name:${snap.name.toLowerCase()}`, label: snap.name, icon: snap.icon, color: snap.color };
+      }
+      return { key: '', label: 'Sin categoría' };
     }
     case 'country': {
       const code = resolveCountryCode(e.country_code, e.country);
@@ -102,7 +122,9 @@ export function dimensionKey(e: Expense, dim: Dimension, l: Lookups): { key: str
     case 'merchant': {
       const m = e.merchant_id ? l.merchants.get(e.merchant_id) : undefined;
       // se agrupa por nombre normalizado para unir variantes del mismo comercio
-      return m ? { key: m.normalized_name, label: m.name } : { key: '', label: 'Sin comercio' };
+      if (m) return { key: m.normalized_name, label: m.name };
+      if (e.merchant_name) return { key: e.merchant_name.trim().toLowerCase(), label: e.merchant_name };
+      return { key: '', label: 'Sin comercio' };
     }
     case 'event_phase': {
       const ev = e.event_id ? l.events.get(e.event_id) : undefined;
@@ -165,7 +187,7 @@ export function computeBalance(
 export function totalsByCurrency(expenses: Expense[]): Record<string, number> {
   const out: Record<string, number> = {};
   for (const e of expenses) {
-    if (e.deleted_at) continue;
+    if (e.deleted_at || e.transfer_to) continue;
     out[e.currency] = round2((out[e.currency] ?? 0) + e.amount);
   }
   return out;

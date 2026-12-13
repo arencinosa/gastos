@@ -57,7 +57,12 @@ export function decryptRow(t: TableName, row: ServerRow, keyFor: KeyFor): SyncRo
 export async function push(sb: SupabaseClient, store: LocalStore, keyFor: KeyFor): Promise<number> {
   let n = 0;
   for (const t of TABLES) {
-    const rows = store.pending(t).filter((r) => r.owner_id);
+    const me = store.settings.userId;
+    const pending = store.pending(t).filter((r) => r.owner_id);
+    // Las filas propias se insertan o actualizan; las de otros miembros del
+    // grupo solo se actualizan (la política de inserción exige ser el propietario).
+    const rows = pending.filter((r) => !me || r.owner_id === me);
+    const others = pending.filter((r) => me && r.owner_id !== me);
     for (let i = 0; i < rows.length; i += PAGE) {
       const chunk = rows.slice(i, i + PAGE);
       const sealed = chunk.map((r) => encryptRow(t, r, keyFor)).filter((r): r is ServerRow => r != null);
@@ -67,6 +72,17 @@ export async function push(sb: SupabaseClient, store: LocalStore, keyFor: KeyFor
       const done = chunk.filter((r) => sent.has(r.id));
       store.markPushed(t, done);
       n += done.length;
+    }
+    for (const r of others) {
+      const sealed = encryptRow(t, r, keyFor);
+      if (!sealed) continue;
+      const { error } = await sb
+        .from(t)
+        .update({ payload: sealed.payload, updated_at: sealed.updated_at, deleted_at: sealed.deleted_at, group_id: sealed.group_id })
+        .eq('id', r.id);
+      if (error) throw new Error(`Error al subir ${t}: ${error.message}`);
+      store.markPushed(t, [r]);
+      n++;
     }
   }
   return n;
@@ -136,6 +152,21 @@ export async function fillMissingRates(store: LocalStore): Promise<number> {
         patch.event_currency = cur;
         patch.event_fx_rate = rate;
         patch.amount_event = toBase(e.amount, e.currency, cur, rate);
+      }
+    }
+    const gcur = e.group_id ? store.group(e.group_id)?.base_currency : null;
+    if (
+      gcur &&
+      gcur !== e.currency &&
+      gcur !== e.base_currency &&
+      gcur !== (patch.event_currency ?? e.event_currency) &&
+      (e.group_currency !== gcur || e.amount_group == null)
+    ) {
+      const rate = await rateFor(store, day, e.currency, gcur);
+      if (rate != null) {
+        patch.group_currency = gcur;
+        patch.group_fx_rate = rate;
+        patch.amount_group = toBase(e.amount, e.currency, gcur, rate);
       }
     }
     if (Object.keys(patch).length) {

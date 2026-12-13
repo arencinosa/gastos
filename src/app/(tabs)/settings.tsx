@@ -1,14 +1,17 @@
 import { router } from 'expo-router';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
+import { useState } from 'react';
 import { Switch, Text, View } from 'react-native';
-import { Button, Card, colors, Label, Muted, Row, Screen } from '../../components/ui';
+import { Button, Card, colors, Field, Label, Muted, Row, Screen } from '../../components/ui';
 import { expensesToCsv } from '../../lib/csv';
 import { localDay } from '../../lib/dates';
 import { store, useStoreVersion } from '../../lib/db';
 import { shareTextFile } from '../../lib/exportFile';
 import { DEFAULT_LIST_FIELDS, LIST_FIELD_LABELS, listFieldOrder, moveField, toggleField, type ListField } from '../../lib/listFields';
 import { setSyncedPrefs } from '../../lib/prefs';
+import { setDisplayName } from '../../lib/groups';
 import { useSession } from '../../lib/session';
+import { supabase } from '../../lib/supabase';
 
 export default function SettingsScreen() {
   useStoreVersion();
@@ -20,7 +23,7 @@ export default function SettingsScreen() {
 
   const exportAll = () => {
     const lookups = { categories: store.map('categories'), merchants: store.map('merchants'), events: store.map('events') };
-    void shareTextFile(`gastos-${localDay(new Date())}.csv`, expensesToCsv(store.all('expenses'), lookups));
+    void shareTextFile(`gastos-${localDay(new Date())}.csv`, expensesToCsv(store.all('expenses'), lookups, { userId: store.settings.userId, groups: store.settings.groups ?? [] }));
   };
 
   return (
@@ -47,6 +50,7 @@ export default function SettingsScreen() {
                       : 'Pendiente de sincronizar'}
               {pending ? ` · ${pending} cambios pendientes` : ''}
             </Muted>
+            <DisplayName userId={session?.user.id ?? null} />
             <Row style={{ marginTop: 12 }}>
               <Button small kind="secondary" title="Sincronizar ahora" onPress={() => void syncNow()} />
               <Button small kind="secondary" title="Cerrar sesión" onPress={() => void signOut()} />
@@ -112,5 +116,46 @@ export default function SettingsScreen() {
         </Muted>
       </Card>
     </Screen>
+  );
+}
+
+/** Nombre con el que te ven los demás miembros de tus grupos. */
+function DisplayName({ userId }: { userId: string | null }) {
+  const current = store.settings.displayName ?? '';
+  const [name, setName] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+  if (!supabase || !userId) return null;
+  const value = name ?? current;
+  return (
+    <View style={{ marginTop: 12 }}>
+      <Field
+        label="Tu nombre en los grupos"
+        value={value}
+        onChangeText={(t) => {
+          setName(t);
+          setStatus(null);
+        }}
+        placeholder="Cómo te ven los demás miembros"
+      />
+      {name != null && name.trim() !== current ? (
+        <Button
+          small
+          kind="secondary"
+          title="Guardar nombre"
+          onPress={async () => {
+            try {
+              await setDisplayName(supabase!, userId, name);
+              store.setSettings({ displayName: name.trim() || null });
+              setName(null);
+              setStatus('Guardado.');
+            } catch (e) {
+              setStatus(e instanceof Error ? e.message : String(e));
+            }
+          }}
+        />
+      ) : null}
+      {status ? <Muted>{status}</Muted> : null}
+      <Muted>Este nombre no se cifra: lo ve el servidor, igual que tu correo.</Muted>
+    </View>
   );
 }

@@ -12,6 +12,7 @@ export default function TabsLayout() {
     <Tabs screenOptions={{ tabBarActiveTintColor: colors.primary, headerTitleStyle: { fontWeight: '700' } }}>
       <Tabs.Screen name="index" options={{ title: 'Gastos', tabBarIcon: icon('🧾') }} />
       <Tabs.Screen name="events" options={{ title: 'Eventos', tabBarIcon: icon('🧳') }} />
+      <Tabs.Screen name="groups" options={{ title: 'Grupos', tabBarIcon: icon('👥') }} />
       <Tabs.Screen name="balances" options={{ title: 'Balances', tabBarIcon: icon('📊') }} />
       <Tabs.Screen name="settings" options={{ title: 'Ajustes', tabBarIcon: icon('⚙️') }} />
     </Tabs>

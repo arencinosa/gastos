@@ -192,3 +192,41 @@ export function unwrapWithRecovery(rec: UserKeysRecord, code: string): Uint8Arra
 export function rewrapForKek(userId: string, mk: Uint8Array, kek: Uint8Array): string {
   return seal(kek, mk, `mk:${userId}`);
 }
+
+// --- grupos (fase 2) ----------------------------------------------------------
+/** Clave aleatoria de un grupo: cifra sus gastos, eventos y nombre. */
+export function newGroupKey(): Uint8Array {
+  return randomBytes(32);
+}
+
+/** Copia de la clave del grupo para un miembro, cifrada con su clave de datos. */
+export function wrapGroupKeyForSelf(dataKey: Uint8Array, groupKey: Uint8Array, groupId: string, userId: string): string {
+  return seal(dataKey, groupKey, `group-key:${groupId}:${userId}`);
+}
+
+export function unwrapGroupKeyForSelf(dataKey: Uint8Array, wrapped: string, groupId: string, userId: string): Uint8Array {
+  return open(dataKey, wrapped, `group-key:${groupId}:${userId}`);
+}
+
+/** Código de invitación: 160 bits aleatorios, mismo formato que el de recuperación. */
+export const newInviteCode = newRecoveryCode;
+export const normalizeInviteCode = normalizeRecoveryCode;
+
+const hex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+
+/** Lo que ve el servidor para encontrar la invitación: no permite obtener la clave. */
+export function inviteLookup(code: string): string {
+  return hex(derive(enc(normalizeInviteCode(code)), 'gastos invite lookup v1'));
+}
+
+function inviteKey(code: string): Uint8Array {
+  return derive(enc(normalizeInviteCode(code)), 'gastos invite key v1');
+}
+
+export function wrapGroupKeyForInvite(code: string, groupKey: Uint8Array, groupId: string): string {
+  return seal(inviteKey(code), groupKey, `invite:${groupId}`);
+}
+
+export function unwrapGroupKeyFromInvite(code: string, wrapped: string, groupId: string): Uint8Array {
+  return open(inviteKey(code), wrapped, `invite:${groupId}`);
+}

@@ -5,12 +5,23 @@ import { DEFAULT_LIST_FIELDS, type ListField } from '../lib/listFields';
 import { flagFor } from '../lib/places';
 import { store } from '../lib/db';
 import { formatMoney } from '../lib/money';
+import { memberName, myShareIn } from '../lib/splits';
 import type { Expense } from '../lib/types';
 import { colors } from './ui';
 
 export function ExpenseRow({ e, showEvent = true }: { e: Expense; showEvent?: boolean }) {
-  const cat = store.get('categories', e.category_id);
-  const mer = store.get('merchants', e.merchant_id);
+  const known = store.get('categories', e.category_id);
+  // gasto de otro miembro del grupo: su categoría solo está copiada en el gasto
+  const cat = known ?? (e.category_snapshot ? { ...e.category_snapshot, kind: undefined } : undefined);
+  const mer = store.get('merchants', e.merchant_id) ?? (e.merchant_name ? { name: e.merchant_name } : undefined);
+  const group = store.group(e.group_id);
+  const me = store.settings.userId;
+  const myPart = group ? myShareIn(e, me, e.currency) : null;
+  const shared = group
+    ? `👥 ${group.name} · pagó ${e.paid_by === me ? 'tú' : memberName(group, e.paid_by, me)}${
+        myPart != null ? ` · tu parte ${formatMoney(myPart, e.currency)}` : ''
+      }`
+    : null;
   const ev = store.get('events', e.event_id);
   const title = e.name || mer?.name || cat?.name || 'Gasto';
   const income = cat?.kind === 'income';
@@ -25,10 +36,7 @@ export function ExpenseRow({ e, showEvent = true }: { e: Expense; showEvent?: bo
     time: localTime(e.spent_at),
     currency: null,
   };
-  const details = fields
-    .map((f) => parts[f])
-    .filter(Boolean)
-    .join(' · ');
+  const details = [shared, ...fields.map((f) => parts[f])].filter(Boolean).join(' · ');
   const showConverted = fields.includes('currency') && e.currency !== e.base_currency;
   return (
     <Pressable

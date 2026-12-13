@@ -3,7 +3,15 @@ import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { DateField } from '../../components/DateField';
 import { BarRow, Card, Chip, ChipRow, colors, Label, Muted, Row, Screen } from '../../components/ui';
-import { computeBalance, DIMENSION_LABELS, totalsByCurrency, type BalanceFilter, type Dimension } from '../../lib/balances';
+import {
+  computeBalance,
+  DIMENSION_LABELS,
+  scopeValue,
+  totalsByCurrency,
+  type BalanceFilter,
+  type Dimension,
+  type Scope,
+} from '../../lib/balances';
 import { addDays, isValidDay, localDay } from '../../lib/dates';
 import { store, useStoreVersion } from '../../lib/db';
 import { formatMoney, plural } from '../../lib/money';
@@ -51,7 +59,14 @@ export default function BalancesScreen() {
   const [eventId, setEventId] = useState<string | null>(null);
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [dim, setDim] = useState<Dimension>('category');
-  const base = store.settings.baseCurrency;
+  const [scopeKey, setScopeKey] = useState<string>('me');
+  const groups = store.settings.groups ?? [];
+  const scopeGroup = groups.find((g) => g.id === scopeKey);
+  const scope: Scope = scopeGroup
+    ? { kind: 'group', groupId: scopeGroup.id, currency: scopeGroup.base_currency }
+    : { kind: 'me', userId: store.settings.userId };
+  const myBase = store.settings.baseCurrency;
+  const base = scopeGroup ? scopeGroup.base_currency : myBase;
 
   const events = store.all('events').sort((a, b) => b.start_date.localeCompare(a.start_date));
   const categories = store.all('categories').filter((c) => !c.archived).sort((a, b) => a.sort_order - b.sort_order);
@@ -60,11 +75,11 @@ export default function BalancesScreen() {
     // Con un evento elegido se muestran todos sus gastos, sin filtro de fechas,
     // para incluir reservas previas y pagos posteriores.
     const range = eventId ? {} : periodRange(period, from, to);
-    const filter: BalanceFilter = { ...range, eventId, categoryId };
+    const filter: BalanceFilter = { ...range, eventId, categoryId, scope };
     const lookups = { categories: store.map('categories'), merchants: store.map('merchants'), events: store.map('events') };
-    return computeBalance(store.all('expenses'), dim, lookups, filter);
+    return computeBalance(store.all('expenses'), dim, lookups, filter, scopeValue(scope, myBase));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [v, period, from, to, eventId, categoryId, dim]);
+  }, [v, period, from, to, eventId, categoryId, dim, scopeKey]);
 
   const max = Math.max(0, ...result.rows.map((r) => Math.abs(r.total)));
   const avgDays = dim === 'day' && result.rows.length ? result.total / result.rows.length : null;
@@ -72,6 +87,22 @@ export default function BalancesScreen() {
   return (
     <Screen>
       <Card>
+        {groups.length ? (
+          <>
+            <Label>Gastos</Label>
+            <ChipRow>
+              <Chip label="Míos" selected={!scopeGroup} onPress={() => setScopeKey('me')} />
+              {groups.map((g) => (
+                <Chip key={g.id} label={`👥 ${g.name}`} selected={scopeGroup?.id === g.id} onPress={() => setScopeKey(g.id)} />
+              ))}
+            </ChipRow>
+            <Muted style={{ marginTop: -6, marginBottom: 10 }}>
+              {scopeGroup
+                ? `Todos los gastos del grupo, en ${scopeGroup.base_currency}.`
+                : 'Tus gastos personales y tu parte de los compartidos.'}
+            </Muted>
+          </>
+        ) : null}
         <Label>Periodo</Label>
         <ChipRow>
           {PERIODS.map((p) => (
@@ -164,6 +195,7 @@ export default function BalancesScreen() {
                   ...(categoryId ? { category: categoryId } : {}),
                   ...(range.from ? { from: range.from } : {}),
                   ...(range.to ? { to: range.to } : {}),
+                  scope: scopeKey,
                 },
               });
             }}

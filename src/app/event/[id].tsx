@@ -15,8 +15,9 @@ import { newId, store, useStoreVersion } from '../../lib/db';
 import { EMOJI_SUGGESTIONS } from '../../lib/defaults';
 import { durationSummary, eventAmount, eventCurrency, placeKey, placeLabel, placesFromExpenses } from '../../lib/events';
 import { shareTextFile } from '../../lib/exportFile';
-import { formatMoney, plural } from '../../lib/money';
-import { deletePhoto, pickPhoto, savePhoto } from '../../lib/photos';
+import { formatMoney, plural, round2 } from '../../lib/money';
+import { shareFraction } from '../../lib/splits';
+import { deletePhoto, photoBase64, pickPhoto, savePhoto } from '../../lib/photos';
 import { flagFor, flagOf } from '../../lib/places';
 import { fillMissingRates } from '../../lib/sync';
 import type { Place, TripEvent } from '../../lib/types';
@@ -50,6 +51,8 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
   const [photo, setPhoto] = useState<{ id: string | null; b64: string | null }>({ id: ev?.photo_id ?? null, b64: null });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const groups = store.settings.groups ?? [];
+  const [groupId, setGroupId] = useState<string | null>(ev?.group_id ?? null);
   const base = store.settings.baseCurrency;
   const duration = isValidDay(start) && isValidDay(end) && end >= start ? durationSummary(start, end) : '';
 
@@ -67,15 +70,26 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
     if (!name.trim()) return setError('Ponle un nombre al evento.');
     if (!isValidDay(start) || !isValidDay(end)) return setError('Elige las fechas.');
     if (end < start) return setError('La fecha de fin no puede ser anterior a la de inicio.');
+    if (ev?.group_id && groupId !== ev.group_id && ev.owner_id && ev.owner_id !== store.settings.userId)
+      return setError('Solo quien creó el evento puede cambiar con quién se comparte.');
     setBusy(true);
     let photoId = photo.id;
+    const oldGroup = ev?.group_id ?? null;
     try {
       if (photo.b64) {
         photoId = newId();
-        await savePhoto(photoId, photo.b64);
-        if (ev?.photo_id && ev.owner_id) void deletePhoto(ev.photo_id, ev.owner_id).catch(() => undefined);
+        await savePhoto(photoId, photo.b64, groupId);
+        if (ev?.photo_id && ev.owner_id) void deletePhoto(ev.photo_id, ev.owner_id, oldGroup).catch(() => undefined);
       } else if (!photo.id && ev?.photo_id && ev.owner_id) {
-        void deletePhoto(ev.photo_id, ev.owner_id).catch(() => undefined);
+        void deletePhoto(ev.photo_id, ev.owner_id, oldGroup).catch(() => undefined);
+      } else if (photo.id && ev?.owner_id && groupId !== oldGroup) {
+        // al compartir (o dejar de compartir) el evento, la foto se cifra con la nueva clave
+        const b64 = await photoBase64(photo.id, ev.owner_id, oldGroup);
+        if (b64) {
+          photoId = newId();
+          await savePhoto(photoId, b64, groupId);
+          void deletePhoto(photo.id, ev.owner_id, oldGroup).catch(() => undefined);
+        }
       }
     } catch (e) {
       setBusy(false);
@@ -93,9 +107,9 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
     };
     let id: string;
     if (ev) {
-      store.update('events', ev.id, data);
+      store.update('events', ev.id, { ...data, group_id: groupId });
       id = ev.id;
-    } else id = store.insert('events', { id: newId(), ...data }).id;
+    } else id = store.insert('events', { id: newId(), ...data, group_id: groupId }).id;
     void fillMissingRates(store).catch(() => undefined);
     setBusy(false);
     onDone(id);
@@ -182,6 +196,22 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
         </Muted>
       </Card>
 
+      {groups.length ? (
+        <Card>
+          <Label>Compartido con</Label>
+          <ChipRow>
+            <Chip label="Solo yo" selected={!groupId} onPress={() => setGroupId(null)} />
+            {groups.map((g) => (
+              <Chip key={g.id} label={`👥 ${g.name}`} selected={groupId === g.id} onPress={() => setGroupId(g.id)} />
+            ))}
+          </ChipRow>
+          <Muted>
+            Los miembros del grupo ven el evento y sus gastos compartidos. Los gastos que añadas al evento se
+            repartirán en el grupo por defecto.
+          </Muted>
+        </Card>
+      ) : null}
+
       <Card>
         <Label>Foto</Label>
         {photo.b64 ? (
@@ -193,7 +223,7 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
           </View>
         ) : photo.id && ev?.owner_id ? (
           <View style={{ marginBottom: 8 }}>
-            <EventPhoto photoId={photo.id} ownerId={ev.owner_id} height={160} />
+            <EventPhoto photoId={photo.id} ownerId={ev.owner_id} groupId={ev.group_id} height={160} />
           </View>
         ) : null}
         <Row>
@@ -273,7 +303,10 @@ export default function EventScreen() {
 
   const cur = eventCurrency(ev, store.settings.baseCurrency);
   const value = (e: Parameters<typeof eventAmount>[0]) => eventAmount(e, ev);
-  const expenses = store.all('expenses').filter((e) => e.event_id === ev.id);
+  const expenses = store.all('expenses').filter((e) => e.event_id === ev.id && !e.transfer_to);
+  const evGroup = store.group(ev.group_id);
+  const me = store.settings.userId;
+  const myPart = round2(expenses.filter((e) => store.get('categories', e.category_id)?.kind !== 'income').reduce((s, e) => s + (value(e) ?? 0) * shareFraction(e, me), 0));
   const lookups = { categories: store.map('categories'), merchants: store.map('merchants'), events: store.map('events') };
   const phases = computeBalance(expenses, 'event_phase', lookups, {}, value);
   const byCat = computeBalance(expenses, 'category', lookups, {}, value);
@@ -290,7 +323,7 @@ export default function EventScreen() {
       <Stack.Screen options={{ title: `${ev.icon ? ev.icon + ' ' : ''}${ev.name}` }} />
       {ev.photo_id && ev.owner_id ? (
         <View style={{ marginBottom: 12 }}>
-          <EventPhoto photoId={ev.photo_id} ownerId={ev.owner_id} />
+          <EventPhoto photoId={ev.photo_id} ownerId={ev.owner_id} groupId={ev.group_id} />
         </View>
       ) : null}
       <Card>
@@ -307,6 +340,11 @@ export default function EventScreen() {
             {plural(phases.unconverted, 'gasto', 'gastos')} aún sin convertir a {cur}.
           </Text>
         ) : null}
+        {evGroup ? (
+          <Text style={{ color: colors.text, marginTop: 4 }}>
+            👥 {evGroup.name} · tu parte {formatMoney(myPart, cur)}
+          </Text>
+        ) : null}
         {ev.note ? <Text style={{ marginTop: 6, color: colors.text }}>{ev.note}</Text> : null}
         <Row style={{ marginTop: 12, flexWrap: 'wrap' }}>
           <Button small title="+ Gasto" onPress={() => router.push(`/expense/new?event=${ev.id}`)} />
@@ -318,7 +356,7 @@ export default function EventScreen() {
             onPress={() =>
               void shareTextFile(
                 `gastos-${ev.name.replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase()}.csv`,
-                expensesToCsv(expenses, lookups),
+                expensesToCsv(expenses, lookups, { userId: me, groups: store.settings.groups ?? [] }),
               )
             }
           />

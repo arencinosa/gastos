@@ -4,7 +4,7 @@ import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { Platform } from 'react-native';
 import { fromB64, openBytes, sealBytes, toB64 } from './crypto';
-import { activeKey } from './keyring';
+import { activeKey, groupKey } from './keyring';
 import { supabase } from './supabase';
 
 /**
@@ -15,7 +15,13 @@ import { supabase } from './supabase';
 const BUCKET = 'photos';
 const memory = new Map<string, string>(); // id -> base64 JPEG
 
-const pathFor = (userId: string, id: string) => `${userId}/${id}`;
+const pathFor = (userId: string, id: string, groupId?: string | null) => (groupId ? `g/${groupId}/${id}` : `${userId}/${id}`);
+
+/** Clave de la foto: la del grupo si el evento es compartido. */
+function photoKey(groupId?: string | null): Uint8Array | null {
+  if (groupId) return groupKey(groupId);
+  return activeKey()?.key ?? null;
+}
 
 async function cacheGet(id: string): Promise<string | null> {
   if (memory.has(id)) return memory.get(id)!;
@@ -56,31 +62,32 @@ export async function pickPhoto(): Promise<string | null> {
 }
 
 /** Guarda la foto: copia local y, con cuenta, subida cifrada. */
-export async function savePhoto(id: string, b64: string): Promise<void> {
+export async function savePhoto(id: string, b64: string, groupId?: string | null): Promise<void> {
   await cachePut(id, b64);
   if (!supabase) return; // modo local
   const k = activeKey();
-  if (!k) throw new Error('Cuenta bloqueada');
-  const sealed = sealBytes(k.key, fromB64(b64), `photo:${id}`);
+  const key = photoKey(groupId);
+  if (!k || !key) throw new Error(groupId ? 'Falta la clave del grupo: sincroniza e inténtalo de nuevo.' : 'Cuenta bloqueada');
+  const sealed = sealBytes(key, fromB64(b64), `photo:${id}`);
   const { error } = await supabase.storage
     .from(BUCKET)
-    .upload(pathFor(k.userId, id), sealed, { contentType: 'application/octet-stream', upsert: true });
+    .upload(pathFor(k.userId, id, groupId), sealed, { contentType: 'application/octet-stream', upsert: true });
   if (error) throw new Error(`No se pudo subir la foto: ${error.message}`);
 }
 
 /** URI data: de la foto, descargándola y descifrándola si no está en el dispositivo. */
-export async function loadPhoto(id: string, ownerId: string): Promise<string | null> {
+export async function loadPhoto(id: string, ownerId: string, groupId?: string | null): Promise<string | null> {
   const cached = await cacheGet(id);
   if (cached) return `data:image/jpeg;base64,${cached}`;
-  const k = activeKey();
-  if (!supabase || !k) return null;
-  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(pathFor(ownerId, id), 60);
+  const key = photoKey(groupId);
+  if (!supabase || !key) return null;
+  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(pathFor(ownerId, id, groupId), 60);
   if (error || !data) return null;
   const res = await fetch(data.signedUrl);
   if (!res.ok) return null;
   const sealed = new Uint8Array(await res.arrayBuffer());
   try {
-    const b64 = toB64(openBytes(k.key, sealed, `photo:${id}`));
+    const b64 = toB64(openBytes(key, sealed, `photo:${id}`));
     await cachePut(id, b64);
     return `data:image/jpeg;base64,${b64}`;
   } catch {
@@ -88,12 +95,18 @@ export async function loadPhoto(id: string, ownerId: string): Promise<string | n
   }
 }
 
-export async function deletePhoto(id: string, ownerId: string): Promise<void> {
+/** Base64 de una foto ya guardada (para volver a cifrarla al compartir el evento). */
+export async function photoBase64(id: string, ownerId: string, groupId?: string | null): Promise<string | null> {
+  const uri = await loadPhoto(id, ownerId, groupId);
+  return uri ? uri.slice(uri.indexOf(',') + 1) : null;
+}
+
+export async function deletePhoto(id: string, ownerId: string, groupId?: string | null): Promise<void> {
   memory.delete(id);
   if (Platform.OS === 'web') await AsyncStorage.removeItem(`gastos:photo:${id}`).catch(() => undefined);
   else {
     const f = new File(Paths.document, `photo-${id}.b64`);
     if (f.exists) f.delete();
   }
-  if (supabase) await supabase.storage.from(BUCKET).remove([pathFor(ownerId, id)]);
+  if (supabase) await supabase.storage.from(BUCKET).remove([pathFor(ownerId, id, groupId)]);
 }

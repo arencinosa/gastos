@@ -51,6 +51,30 @@ export interface TripEvent extends SyncRow {
   places?: Place[];
 }
 
+/** Cómo se reparte un gasto compartido. */
+export type SplitMode = 'equal' | 'percent' | 'exact';
+
+export interface Split {
+  mode: SplitMode;
+  /** equal: participantes (value 1); percent: porcentaje; exact: importe en la moneda del gasto. */
+  shares: { user_id: string; value: number }[];
+}
+
+export interface GroupMember {
+  user_id: string;
+  display_name: string;
+  role: 'owner' | 'member';
+}
+
+/** Grupo descifrado (se guarda en el dispositivo para verlo sin conexión). */
+export interface GroupInfo {
+  id: string;
+  name: string;
+  base_currency: string;
+  created_by: string;
+  members: GroupMember[];
+}
+
 export type ExpenseSource = 'manual' | 'receipt' | 'email' | 'bank' | 'import';
 
 export interface Expense extends SyncRow {
@@ -78,6 +102,17 @@ export interface Expense extends SyncRow {
   longitude: number | null;
   note: string | null;
   source: ExpenseSource;
+  /** Fase 2: reparto entre los miembros del grupo (group_id). Sin reparto, todo es de quien pagó. */
+  split?: Split | null;
+  /** Si existe, no es un gasto sino un pago de paid_by a este miembro para saldar deudas. */
+  transfer_to?: string | null;
+  /** Importe en la moneda del grupo, si es distinta. */
+  group_currency?: string | null;
+  group_fx_rate?: number | null;
+  amount_group?: number | null;
+  /** Copia de la categoría y del comercio: los demás miembros no ven tus categorías. */
+  category_snapshot?: { name: string; icon: string | null; color: string | null } | null;
+  merchant_name?: string | null;
 }
 
 export interface Tables {

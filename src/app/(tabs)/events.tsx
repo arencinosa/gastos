@@ -17,7 +17,7 @@ export default function EventsScreen() {
   const totals = new Map<string, { total: number; count: number }>();
   for (const e of store.all('expenses')) {
     const ev = store.get('events', e.event_id);
-    if (!ev || store.get('categories', e.category_id)?.kind === 'income') continue;
+    if (!ev || e.transfer_to || store.get('categories', e.category_id)?.kind === 'income') continue;
     const t = totals.get(ev.id) ?? { total: 0, count: 0 };
     t.total += eventAmount(e, ev) ?? 0;
     t.count++;
@@ -49,6 +49,7 @@ export default function EventsScreen() {
                         <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text, flex: 1 }}>
                           {ev.icon ? `${ev.icon} ` : ''}
                           {ev.name}
+                          {ev.group_id ? ' 👥' : ''}
                         </Text>
                         <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text }}>
                           {formatMoney(round2(t?.total ?? 0), eventCurrency(ev, base))}
