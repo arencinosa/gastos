@@ -1,0 +1,289 @@
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { levelTone, pacePerDay, type BudgetStatus, type DayBudget } from '../lib/budget';
+import { eventBudgetStatus } from '../lib/budgetWatch';
+import { formatDay, localDay } from '../lib/dates';
+import { store } from '../lib/db';
+import { eventCurrency, eventStatus } from '../lib/events';
+import { formatMoney, parseAmount, plural, round2 } from '../lib/money';
+import { requestNotifyPermission } from '../lib/notify';
+import type { EventBudget, TripEvent } from '../lib/types';
+import { Sheet } from './Sheet';
+import { Button, colors, Field, Muted, Row, SectionTitle } from './ui';
+
+export const toneColor = (spent: number, limit: number): string => {
+  const t = levelTone(spent, limit);
+  return t === 'over' ? colors.danger : t === 'warn' ? colors.warn : colors.ok;
+};
+
+/** Barra de progreso de lo gastado frente al límite. */
+export function Progress({ spent, limit, height = 10 }: { spent: number; limit: number; height?: number }) {
+  const f = limit > 0 ? Math.min(1, Math.max(0, spent / limit)) : spent > 0 ? 1 : 0;
+  return (
+    <View style={{ height, backgroundColor: colors.border, borderRadius: height / 2, overflow: 'hidden' }}>
+      <View style={{ width: `${f * 100}%`, height, backgroundColor: toneColor(spent, limit), borderRadius: height / 2 }} />
+    </View>
+  );
+}
+
+const amountText = (n: number | undefined) => (n == null ? '' : String(n).replace('.', ','));
+
+/** Pide el límite total del evento. */
+export function LimitSheet({ ev, visible, onClose }: { ev: TripEvent; visible: boolean; onClose: () => void }) {
+  const cur = eventCurrency(ev, store.settings.baseCurrency);
+  const [text, setText] = useState(amountText(ev.budget?.total));
+  const [error, setError] = useState<string | null>(null);
+  const save = (budget: EventBudget | null) => {
+    store.update('events', ev.id, { budget });
+    if (budget && !ev.budget) void requestNotifyPermission();
+    onClose();
+  };
+  return (
+    <Sheet visible={visible} title="Límite del evento" onClose={onClose}>
+      <Field
+        label={`Límite total (${cur})`}
+        value={text}
+        onChangeText={(t) => {
+          setText(t);
+          setError(null);
+        }}
+        keyboardType="decimal-pad"
+        placeholder="Ej. 3000"
+        autoFocus
+      />
+      <Muted style={{ marginBottom: 12 }}>
+        Cuenta todo lo del evento, también reservas y pagos posteriores. Lo que queda tras las reservas y los gastos
+        excluidos del promedio se reparte por igual entre los días; luego puedes ajustar cada día.
+      </Muted>
+      {error ? <Text style={{ color: colors.danger, marginBottom: 12 }}>{error}</Text> : null}
+      <Button
+        title="Guardar"
+        onPress={() => {
+          const n = parseAmount(text);
+          if (n == null || n <= 0) return setError('Escribe un importe mayor que cero.');
+          save({ ...(ev.budget ?? {}), total: n });
+        }}
+      />
+      {ev.budget ? (
+        <>
+          <View style={{ height: 8 }} />
+          <Button kind="secondary" title="Quitar límite" onPress={() => save(null)} />
+        </>
+      ) : null}
+    </Sheet>
+  );
+}
+
+/** Ajusta a mano el límite de un día, o lo devuelve al reparto automático. */
+function DayLimitSheet({ ev, day, onClose }: { ev: TripEvent; day: DayBudget | null; onClose: () => void }) {
+  const cur = eventCurrency(ev, store.settings.baseCurrency);
+  const [text, setText] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [shown, setShown] = useState<string | null>(null);
+  if (day && shown !== day.day) {
+    setShown(day.day);
+    setText(amountText(day.limit));
+    setError(null);
+  }
+  if (!day) return null;
+  const setDays = (days: Record<string, number>) => {
+    store.update('events', ev.id, { budget: { total: ev.budget!.total, days } });
+    onClose();
+  };
+  const others = Object.fromEntries(Object.entries(ev.budget?.days ?? {}).filter(([d]) => d !== day.day));
+  return (
+    <Sheet visible title={`Límite del ${formatDay(day.day)}`} onClose={onClose}>
+      <Field
+        label={`Límite del día (${cur})`}
+        value={text}
+        onChangeText={(t) => {
+          setText(t);
+          setError(null);
+        }}
+        keyboardType="decimal-pad"
+        autoFocus
+      />
+      <Muted style={{ marginBottom: 12 }}>
+        Los días que no ajustes se reparten lo que quede, a partes iguales. Gastado ese día:{' '}
+        {formatMoney(day.spent, cur)}.
+      </Muted>
+      {error ? <Text style={{ color: colors.danger, marginBottom: 12 }}>{error}</Text> : null}
+      <Button
+        title="Guardar"
+        onPress={() => {
+          const n = parseAmount(text);
+          if (n == null || n < 0) return setError('Escribe un importe (0 o más).');
+          setDays({ ...others, [day.day]: n });
+        }}
+      />
+      {day.manual ? (
+        <>
+          <View style={{ height: 8 }} />
+          <Button kind="secondary" title="Volver al reparto automático" onPress={() => setDays(others)} />
+        </>
+      ) : null}
+    </Sheet>
+  );
+}
+
+/** Resumen del límite del evento, en su pantalla. */
+export function BudgetCard({ ev, s, onEdit }: { ev: TripEvent; s: BudgetStatus; onEdit: () => void }) {
+  const cur = eventCurrency(ev, store.settings.baseCurrency);
+  const fmt = (n: number) => formatMoney(n, cur);
+  const today = localDay(new Date());
+  const pace = eventStatus(ev, today) === 'active' ? pacePerDay(s, today) : null;
+  const auto = s.days.filter((d) => !d.manual);
+  const pct = s.limit > 0 ? Math.round((s.spent / s.limit) * 100) : 0;
+  return (
+    <View>
+      <SectionTitle right={<Button small kind="secondary" title="Cambiar" onPress={onEdit} />}>Límite</SectionTitle>
+      <Row style={{ justifyContent: 'space-between', marginBottom: 6 }}>
+        <Text style={{ color: colors.text, fontSize: 15 }}>
+          <Text style={{ fontWeight: '800' }}>{fmt(s.spent)}</Text> de {fmt(s.limit)}
+        </Text>
+        <Text style={{ color: toneColor(s.spent, s.limit), fontWeight: '700' }}>{pct} %</Text>
+      </Row>
+      <Progress spent={s.spent} limit={s.limit} />
+      <Text style={{ color: s.remaining < 0 ? colors.danger : colors.text, marginTop: 6, fontWeight: '600' }}>
+        {s.remaining < 0 ? `${fmt(-s.remaining)} por encima del límite` : `Quedan ${fmt(s.remaining)}`}
+      </Text>
+      {pace != null ? (
+        <Text style={{ color: colors.text, marginTop: 4 }}>
+          Para no pasarte: {fmt(pace)} por día el resto del viaje.
+        </Text>
+      ) : null}
+      <Muted style={{ marginTop: 6 }}>
+        {s.reserved
+          ? `${fmt(s.reserved)} son reservas, pagos fuera de las fechas o gastos excluidos del promedio; quedan ${fmt(Math.max(0, s.pool))} para el día a día. `
+          : ''}
+        {auto.length
+          ? `${auto.length === s.days.length ? 'Cada día' : `Los ${plural(auto.length, 'día', 'días')} sin ajustar`}: ${fmt(auto[0].limit)}${auto.some((d) => d.limit !== auto[0].limit) ? ' aprox.' : ''}.`
+          : 'Todos los días están ajustados a mano.'}
+      </Muted>
+      {s.overAllocated ? (
+        <Text style={{ color: colors.warn, marginTop: 4 }}>
+          Los días ajustados a mano suman más de lo disponible para el día a día ({fmt(s.pool)}).
+        </Text>
+      ) : null}
+      {s.unconverted ? (
+        <Text style={{ color: colors.warn, marginTop: 4 }}>
+          {plural(s.unconverted, 'gasto', 'gastos')} aún sin convertir a {cur} no cuentan todavía.
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * Lista de días con su límite. En modo ajuste, tocar un día abre su límite;
+ * si no, abre el desglose del día.
+ */
+export function DayBudgetList({ ev, s, onOpen }: { ev: TripEvent; s: BudgetStatus; onOpen: (day: string) => void }) {
+  const cur = eventCurrency(ev, store.settings.baseCurrency);
+  const fmt = (n: number) => formatMoney(n, cur);
+  const today = localDay(new Date());
+  const [adjusting, setAdjusting] = useState(false);
+  const [editing, setEditing] = useState<DayBudget | null>(null);
+  return (
+    <View>
+      <SectionTitle
+        right={<Button small kind={adjusting ? 'primary' : 'secondary'} title={adjusting ? 'Listo' : 'Ajustar límites'} onPress={() => setAdjusting(!adjusting)} />}
+      >
+        Por día
+      </SectionTitle>
+      {adjusting ? <Muted style={{ marginBottom: 8 }}>Toca un día para cambiar su límite.</Muted> : null}
+      {s.days.map((d) => {
+        const over = round2(d.spent - d.limit);
+        return (
+          <Pressable
+            key={d.day}
+            onPress={() => (adjusting ? setEditing(d) : d.spent ? onOpen(d.day) : setEditing(d))}
+            style={({ pressed }) => ({ marginBottom: 12, opacity: pressed ? 0.6 : d.day > today && !d.spent ? 0.75 : 1 })}
+          >
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4, gap: 8 }}>
+              <Text style={{ flex: 1, color: colors.text, fontSize: 14, fontWeight: d.day === today ? '700' : '400' }} numberOfLines={1}>
+                {formatDay(d.day)}
+                {d.day === today ? ' · hoy' : ''}
+              </Text>
+              <Text style={{ color: colors.text, fontSize: 14 }}>
+                <Text style={{ fontWeight: '600' }}>{fmt(d.spent)}</Text>
+                <Text style={{ color: colors.muted }}>
+                  {' '}
+                  / {fmt(d.limit)}
+                  {d.manual ? ' ✎' : ''}
+                  {adjusting ? '  ›' : d.spent ? '  ›' : ''}
+                </Text>
+              </Text>
+            </View>
+            <Progress spent={d.spent} limit={d.limit} height={8} />
+            {over > 0 ? <Text style={{ color: colors.danger, fontSize: 12, marginTop: 2 }}>{fmt(over)} por encima</Text> : null}
+          </Pressable>
+        );
+      })}
+      <Muted>✎ = límite ajustado a mano. Lo excluido del promedio no cuenta en el límite del día.</Muted>
+      <DayLimitSheet ev={ev} day={editing} onClose={() => setEditing(null)} />
+    </View>
+  );
+}
+
+/** Aviso en Inicio para los eventos en curso con límite. */
+export function BudgetBanner() {
+  const today = localDay(new Date());
+  const items = store
+    .all('events')
+    .filter((ev) => ev.budget && eventStatus(ev, today) === 'active')
+    .map((ev) => ({ ev, s: eventBudgetStatus(ev) }))
+    .filter((x): x is { ev: TripEvent; s: BudgetStatus } => !!x.s);
+  if (!items.length) return null;
+  return (
+    <View style={{ marginBottom: 8 }}>
+      {items.map(({ ev, s }) => {
+        const cur = eventCurrency(ev, store.settings.baseCurrency);
+        const fmt = (n: number) => formatMoney(n, cur);
+        const day = s.days.find((d) => d.day === today);
+        return (
+          <Pressable
+            key={ev.id}
+            onPress={() => router.push(`/event/${ev.id}`)}
+            style={({ pressed }) => ({
+              backgroundColor: colors.card,
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: colors.border,
+              padding: 12,
+              marginBottom: 8,
+              opacity: pressed ? 0.7 : 1,
+            })}
+          >
+            <Row style={{ justifyContent: 'space-between', marginBottom: 6 }}>
+              <Text style={{ fontWeight: '700', color: colors.text, flex: 1 }} numberOfLines={1}>
+                {ev.icon ? ev.icon + ' ' : ''}
+                {ev.name}
+              </Text>
+              <Text style={{ color: colors.muted }}>›</Text>
+            </Row>
+            {day ? (
+              <View style={{ marginBottom: 6 }}>
+                <Row style={{ justifyContent: 'space-between', marginBottom: 3 }}>
+                  <Text style={{ color: colors.muted, fontSize: 13 }}>Hoy</Text>
+                  <Text style={{ color: toneColor(day.spent, day.limit), fontSize: 13, fontWeight: '600' }}>
+                    {fmt(day.spent)} / {fmt(day.limit)}
+                  </Text>
+                </Row>
+                <Progress spent={day.spent} limit={day.limit} height={6} />
+              </View>
+            ) : null}
+            <Row style={{ justifyContent: 'space-between', marginBottom: 3 }}>
+              <Text style={{ color: colors.muted, fontSize: 13 }}>Viaje</Text>
+              <Text style={{ color: toneColor(s.spent, s.limit), fontSize: 13, fontWeight: '600' }}>
+                {fmt(s.spent)} / {fmt(s.limit)}
+              </Text>
+            </Row>
+            <Progress spent={s.spent} limit={s.limit} height={6} />
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}

@@ -10,6 +10,9 @@ import { BarRow, Button, Card, Chip, ChipRow, colors, Field, Label, Muted, Row, 
 import { computeBalance, dailyAverage } from '../../lib/balances';
 import { daysBetween } from '../../lib/spread';
 import { Analysis, StatTile } from '../../components/Analysis';
+import { BudgetCard, DayBudgetList, LimitSheet } from '../../components/Budget';
+import { eventBudgetStatus } from '../../lib/budgetWatch';
+import { requestNotifyPermission } from '../../lib/notify';
 import { currencyForCountry, currencyLabel } from '../../lib/currencies';
 import { expensesToCsv } from '../../lib/csv';
 import { addDays, formatDay, formatRange, isValidDay, localDay } from '../../lib/dates';
@@ -17,7 +20,7 @@ import { newId, store, useStoreVersion } from '../../lib/db';
 import { EMOJI_SUGGESTIONS } from '../../lib/defaults';
 import { durationSummary, eventAmount, eventStatus, eventCurrency, placeKey, placeLabel, placesFromExpenses } from '../../lib/events';
 import { shareTextFile } from '../../lib/exportFile';
-import { formatMoney, plural, round2 } from '../../lib/money';
+import { formatMoney, parseAmount, plural, round2 } from '../../lib/money';
 import { shareFraction } from '../../lib/splits';
 import { deletePhoto, photoBase64, pickPhoto, savePhoto } from '../../lib/photos';
 import { flagFor } from '../../lib/places';
@@ -50,6 +53,7 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
   const [places, setPlaces] = useState<Place[]>(ev?.places ?? []);
   const [placeOpen, setPlaceOpen] = useState(false);
   const [note, setNote] = useState(ev?.note ?? '');
+  const [limit, setLimit] = useState(ev?.budget?.total != null ? String(ev.budget.total).replace('.', ',') : '');
   const [photo, setPhoto] = useState<{ id: string | null; b64: string | null }>({ id: ev?.photo_id ?? null, b64: null });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,6 +76,8 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
     if (!name.trim()) return setError('Ponle un nombre al evento.');
     if (!isValidDay(start) || !isValidDay(end)) return setError('Elige las fechas.');
     if (end < start) return setError('La fecha de fin no puede ser anterior a la de inicio.');
+    const limitValue = limit.trim() ? parseAmount(limit) : null;
+    if (limit.trim() && (limitValue == null || limitValue <= 0)) return setError('El límite debe ser un importe mayor que cero.');
     if (ev?.group_id && groupId !== ev.group_id && ev.owner_id && ev.owner_id !== store.settings.userId)
       return setError('Solo quien creó el evento puede cambiar con quién se comparte.');
     setBusy(true);
@@ -106,7 +112,9 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
       places,
       photo_id: photoId,
       note: note.trim() || null,
+      budget: limitValue ? { ...(ev?.budget ?? {}), total: limitValue } : null,
     };
+    if (limitValue && !ev?.budget) void requestNotifyPermission();
     let id: string;
     if (ev) {
       store.update('events', ev.id, { ...data, group_id: groupId });
@@ -198,6 +206,20 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
         </Muted>
       </Card>
 
+      <Card>
+        <Field
+          label={`Límite de gasto (${currency ?? base})`}
+          value={limit}
+          onChangeText={setLimit}
+          keyboardType="decimal-pad"
+          placeholder="Opcional"
+        />
+        <Muted>
+          Lo que no son reservas ni gastos excluidos del promedio se reparte por igual entre los días del evento.
+          Luego puedes ajustar el límite de cada día. Te avisamos al llegar al 80 % y al 100 %.
+        </Muted>
+      </Card>
+
       {groups.length ? (
         <Card>
           <Label>Compartido con</Label>
@@ -264,6 +286,7 @@ export default function EventScreen() {
   const isNew = id === 'new';
   const ev = isNew ? undefined : store.get('events', id);
   const [editing, setEditing] = useState(isNew);
+  const [limitOpen, setLimitOpen] = useState(false);
 
   if (!isNew && !ev)
     return (
@@ -326,6 +349,8 @@ export default function EventScreen() {
   const todayRow = perDay.rows.find((r) => r.key === today);
   const topDay = dayRows.reduce<(typeof dayRows)[number] | null>((m, r) => (!m || r.total > m.total ? r : m), null);
   const suggestions = placesFromExpenses(ev, expenses);
+  const budget = eventBudgetStatus(ev);
+  const todayBudget = budget?.days.find((d) => d.day === today);
   const open = (dim: string, key: string, label: string) =>
     router.push({ pathname: '/breakdown', params: { dim, key, label, event: ev.id } });
 
@@ -355,6 +380,7 @@ export default function EventScreen() {
         <Row style={{ marginTop: 12, flexWrap: 'wrap' }}>
           <Button small title="+ Gasto" onPress={() => router.push(`/expense/new?event=${ev.id}`)} />
           <Button small kind="secondary" title="Editar" onPress={() => setEditing(true)} />
+          {!budget ? <Button small kind="secondary" title="Poner límite" onPress={() => setLimitOpen(true)} /> : null}
           <Button
             small
             kind="secondary"
@@ -386,11 +412,28 @@ export default function EventScreen() {
           }
         />
         {status === 'active' ? (
-          <StatTile label="Hoy" value={formatMoney(todayRow?.total ?? 0, cur)} sub={plural(todayRow?.count ?? 0, 'gasto', 'gastos')} />
+          <StatTile
+            label="Hoy"
+            value={formatMoney(todayRow?.total ?? 0, cur)}
+            sub={
+              todayBudget
+                ? todayBudget.spent > todayBudget.limit
+                  ? `${formatMoney(round2(todayBudget.spent - todayBudget.limit), cur)} sobre el límite`
+                  : `quedan ${formatMoney(round2(todayBudget.limit - todayBudget.spent), cur)} de ${formatMoney(todayBudget.limit, cur)}`
+                : plural(todayRow?.count ?? 0, 'gasto', 'gastos')
+            }
+          />
         ) : topDay ? (
           <StatTile label="Día de más gasto" value={formatMoney(topDay.total, cur)} sub={formatDay(topDay.key)} />
         ) : null}
       </View>
+
+      {budget ? (
+        <Card>
+          <BudgetCard ev={ev} s={budget} onEdit={() => setLimitOpen(true)} />
+        </Card>
+      ) : null}
+      <LimitSheet key={`${ev.id}:${ev.budget?.total ?? ''}:${limitOpen}`} ev={ev} visible={limitOpen} onClose={() => setLimitOpen(false)} />
 
       {(ev.places ?? []).length || suggestions.length ? (
         <Card>
@@ -413,7 +456,16 @@ export default function EventScreen() {
         </Card>
       ) : null}
 
-      {dayRows.length ? (
+      {budget ? (
+        <Card>
+          <DayBudgetList ev={ev} s={budget} onOpen={(d) => open('day', d, formatDay(d))} />
+          {outside ? (
+            <Muted style={{ marginTop: 6 }}>
+              Además, {formatMoney(outside, cur)} antes o después del viaje (reservas y pagos posteriores).
+            </Muted>
+          ) : null}
+        </Card>
+      ) : dayRows.length ? (
         <Card>
           <SectionTitle>Por día</SectionTitle>
           {dayRows.map((r) => (

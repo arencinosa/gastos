@@ -49,6 +49,15 @@ export interface TripEvent extends SyncRow {
   /** Foto cifrada en Supabase Storage. */
   photo_id?: string | null;
   places?: Place[];
+  /** Fase 3: límite de gasto del evento, en su moneda. */
+  budget?: EventBudget | null;
+}
+
+/** Límite de un evento. Se reparte por igual entre sus días salvo los ajustados a mano. */
+export interface EventBudget {
+  total: number;
+  /** Límites diarios puestos a mano: YYYY-MM-DD -> importe. */
+  days?: Record<string, number>;
 }
 
 /** Cómo se reparte un gasto compartido. */

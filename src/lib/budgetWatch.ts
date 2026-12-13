@@ -1,0 +1,63 @@
+import { router } from 'expo-router';
+import { useEffect } from 'react';
+import { budgetStatus, newAlerts, pruneSent, sentKeys, type BudgetStatus } from './budget';
+import { localDay } from './dates';
+import { store } from './db';
+import { eventAmount, eventCurrency } from './events';
+import { formatMoney } from './money';
+import { notify, onNotificationOpen } from './notify';
+import type { TripEvent } from './types';
+
+/** Estado del límite de un evento con los datos locales. */
+export function eventBudgetStatus(ev: TripEvent): BudgetStatus | null {
+  return budgetStatus(
+    ev,
+    store.all('expenses').filter((e) => e.event_id === ev.id),
+    (e) => eventAmount(e, ev),
+    (e) => store.get('categories', e.category_id)?.kind === 'income',
+  );
+}
+
+let running = false;
+
+/** Revisa los límites y avisa de los que se han alcanzado desde la última vez. */
+export async function checkBudgets(): Promise<void> {
+  if (running || store.settings.budgetAlerts === false) return;
+  running = true;
+  try {
+    const today = localDay(new Date());
+    const sent = store.settings.budgetAlertsSent ?? {};
+    const base = store.settings.baseCurrency;
+    const alerts = newAlerts(store.all('events'), eventBudgetStatus, sent, today, (ev) => (n) => formatMoney(n, eventCurrency(ev, base)));
+    if (!alerts.length) return;
+    const next = { ...pruneSent(sent, today) };
+    for (const a of alerts) {
+      await notify(a.title, a.body, { key: a.key, eventId: a.eventId }, () => router.push(`/event/${a.eventId}`));
+      for (const k of sentKeys(a)) next[k] = today;
+    }
+    store.setSettings({ budgetAlertsSent: next });
+  } finally {
+    running = false;
+  }
+}
+
+/** Vigila los cambios (propios o sincronizados) y avisa al alcanzar un límite. */
+export function useBudgetWatch(): void {
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const schedule = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => void checkBudgets().catch(() => undefined), 800);
+    };
+    schedule();
+    const unsub = store.subscribe(schedule);
+    const unsubOpen = onNotificationOpen((data) => {
+      if (typeof data.eventId === 'string') router.push(`/event/${data.eventId}`);
+    });
+    return () => {
+      if (timer) clearTimeout(timer);
+      unsub();
+      unsubOpen();
+    };
+  }, []);
+}

@@ -46,6 +46,24 @@ App para registrar los gastos del día a día y de los viajes, en Android, iOS y
   y la clave del grupo no se rota. Las categorías y comercios siguen siendo personales: en los gastos compartidos
   se guarda una copia del nombre para que los demás los vean.
 
+## Fase 3: límites y avisos
+
+- **Límite por evento**, en la moneda del evento (al crearlo o editarlo, o con «Poner límite»). Cuenta todo lo del
+  evento, también reservas previas y pagos posteriores.
+- **Límite diario automático**: a lo que queda tras las reservas, los pagos fuera de las fechas y los gastos
+  excluidos del promedio se le llama «día a día», y se reparte por igual entre los días del evento. Los gastos
+  repartidos en varios días cuentan su parte en cada día.
+- **Ajuste por día**: en «Por día › Ajustar límites» se cambia el límite de cualquier día; los demás se reparten lo
+  que quede. Cada día puede volver al reparto automático.
+- **Ritmo**: mientras el viaje está en curso, cuánto se puede gastar cada día que queda para no pasarse del total.
+- **Avisos** al llegar al 80 % y al 100 % del límite del evento y del de hoy: notificación del sistema en el móvil
+  (expo-notifications, funciona en Expo Go) y del navegador en la web, una sola vez por nivel. En Inicio, una
+  tarjeta muestra el progreso de los viajes en curso. Se pueden desactivar en Ajustes.
+- Como los datos están cifrados, los avisos se calculan en cada dispositivo: llegan cuando la app está abierta o
+  se abre (también por cambios sincronizados de otros miembros del grupo). En un evento compartido, el límite es
+  del grupo y cuenta el total del evento.
+- No necesita migración: el límite viaja cifrado dentro del evento.
+
 ## Privacidad: cifrado de extremo a extremo
 
 Con cuenta, todo el contenido (importes, monedas, comercios, categorías, lugares, notas, viajes) se cifra en el

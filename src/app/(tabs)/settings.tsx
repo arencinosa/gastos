@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { useState } from 'react';
 import { Switch, Text, View } from 'react-native';
+import { requestNotifyPermission } from '../../lib/notify';
 import { Button, Card, colors, Field, Label, Muted, Row, Screen } from '../../components/ui';
 import { expensesToCsv } from '../../lib/csv';
 import { localDay } from '../../lib/dates';
@@ -77,6 +78,22 @@ export default function SettingsScreen() {
           <Switch
             value={store.settings.autoLocation}
             onValueChange={(autoLocation) => store.setSettings({ autoLocation })}
+          />
+        </Row>
+      </Card>
+
+      <Card>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <View style={{ flex: 1 }}>
+            <Label>Avisos de límites</Label>
+            <Muted>Notifica al llegar al 80 % y al 100 % del límite de un evento o de un día. Se calcula en este dispositivo.</Muted>
+          </View>
+          <Switch
+            value={store.settings.budgetAlerts !== false}
+            onValueChange={(on) => {
+              store.setSettings({ budgetAlerts: on });
+              if (on) void requestNotifyPermission();
+            }}
           />
         </Row>
       </Card>

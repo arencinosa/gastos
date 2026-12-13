@@ -5,7 +5,14 @@ import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { colors } from '../components/ui';
 import { LoginScreen, RecoveryCodeScreen, ResetPasswordScreen, UnlockScreen } from '../components/AuthScreens';
+import { useBudgetWatch } from '../lib/budgetWatch';
 import { SessionProvider, useSession } from '../lib/session';
+
+/** Avisos de límites de gasto (fase 3). */
+function BudgetWatch() {
+  useBudgetWatch();
+  return null;
+}
 
 function Gate() {
   const { ready, session, localOnly, keyState, recoveryCode, passwordRecovery } = useSession();
@@ -22,6 +29,8 @@ function Gate() {
     if (recoveryCode) return <RecoveryCodeScreen />;
   }
   return (
+    <>
+    <BudgetWatch />
     <Stack screenOptions={{ headerTintColor: colors.primary, contentStyle: { backgroundColor: colors.bg } }}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="expense/[id]" options={{ title: 'Gasto', presentation: 'modal' }} />
@@ -31,6 +40,7 @@ function Gate() {
       <Stack.Screen name="group/[id]" options={{ title: 'Grupo' }} />
       <Stack.Screen name="join" options={{ title: 'Unirme a un grupo' }} />
     </Stack>
+    </>
   );
 }
 
