@@ -1,0 +1,108 @@
+import { router } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { SectionList, Text, TextInput, View } from 'react-native';
+import { ExpenseRow } from '../../components/ExpenseRow';
+import { Fab } from '../../components/Fab';
+import { SyncBadge } from '../../components/SyncBadge';
+import { colors, styles } from '../../components/ui';
+import { formatDay, localDay, localMonth } from '../../lib/dates';
+import { store, useStoreVersion } from '../../lib/db';
+import { formatMoney, round2 } from '../../lib/money';
+import type { Expense } from '../../lib/types';
+
+export default function ExpensesScreen() {
+  const v = useStoreVersion();
+  const [q, setQ] = useState('');
+  const base = store.settings.baseCurrency;
+
+  const { sections, monthTotal, todayTotal } = useMemo(() => {
+    const term = q.trim().toLowerCase();
+    const all = store.all('expenses').sort((a, b) => b.spent_at.localeCompare(a.spent_at));
+    const matches = (e: Expense) => {
+      if (!term) return true;
+      const hay = [
+        store.get('merchants', e.merchant_id)?.name,
+        store.get('categories', e.category_id)?.name,
+        store.get('events', e.event_id)?.name,
+        e.note,
+        e.city,
+        e.country,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(term);
+    };
+    const byDay = new Map<string, Expense[]>();
+    for (const e of all.filter(matches)) {
+      const d = localDay(e.spent_at);
+      byDay.set(d, [...(byDay.get(d) ?? []), e]);
+    }
+    const today = localDay(new Date());
+    const month = localMonth(new Date());
+    let monthTotal = 0;
+    let todayTotal = 0;
+    for (const e of all) {
+      if (e.amount_base == null) continue;
+      if (localMonth(e.spent_at) === month) monthTotal += e.amount_base;
+      if (localDay(e.spent_at) === today) todayTotal += e.amount_base;
+    }
+    return {
+      monthTotal: round2(monthTotal),
+      todayTotal: round2(todayTotal),
+      sections: [...byDay.entries()].map(([day, data]) => ({
+        day,
+        total: round2(data.reduce((s, e) => s + (e.amount_base ?? 0), 0)),
+        data,
+      })),
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v, q]);
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <SectionList
+        sections={sections}
+        keyExtractor={(e) => e.id}
+        contentContainerStyle={{ padding: 16, paddingBottom: 100, width: '100%', maxWidth: 720, alignSelf: 'center' }}
+        keyboardShouldPersistTaps="handled"
+        ListHeaderComponent={
+          <View>
+            <View style={[styles.card, { flexDirection: 'row', justifyContent: 'space-between' }]}>
+              <View>
+                <Text style={styles.muted}>Hoy</Text>
+                <Text style={{ fontSize: 20, fontWeight: '700', color: colors.text }}>{formatMoney(todayTotal, base)}</Text>
+              </View>
+              <View style={{ alignItems: 'flex-end' }}>
+                <Text style={styles.muted}>Este mes</Text>
+                <Text style={{ fontSize: 20, fontWeight: '700', color: colors.text }}>{formatMoney(monthTotal, base)}</Text>
+              </View>
+            </View>
+            <SyncBadge />
+            <TextInput
+              placeholder="Buscar comercio, categoría, evento, ciudad…"
+              placeholderTextColor={colors.muted}
+              value={q}
+              onChangeText={setQ}
+              style={[styles.input, { marginBottom: 8 }]}
+            />
+          </View>
+        }
+        renderSectionHeader={({ section }) => (
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingTop: 14, paddingBottom: 2 }}>
+            <Text style={{ fontWeight: '700', color: colors.text }}>{formatDay(section.day)}</Text>
+            <Text style={{ color: colors.muted }}>{formatMoney(section.total, base)}</Text>
+          </View>
+        )}
+        renderItem={({ item }) => <ExpenseRow e={item} />}
+        ListEmptyComponent={
+          <Text style={[styles.muted, { textAlign: 'center', marginTop: 40 }]}>
+            {q ? 'Nada coincide con la búsqueda.' : 'Aún no hay gastos. Pulsa + para registrar el primero.'}
+          </Text>
+        }
+        stickySectionHeadersEnabled={false}
+      />
+      <Fab a11y="Nuevo gasto" onPress={() => router.push('/expense/new')} />
+    </View>
+  );
+}

@@ -1,0 +1,29 @@
+import { localDay } from './dates';
+
+/**
+ * Tipos de cambio diarios del Banco Central Europeo vía Frankfurter
+ * (gratuito, sin clave, con CORS para la web). Para un día sin publicación
+ * (fin de semana, festivo) devuelve el último disponible.
+ */
+const API = 'https://api.frankfurter.dev/v1';
+
+export function fxKey(day: string, from: string, to: string): string {
+  return `${day}:${from}:${to}`;
+}
+
+export async function fetchRate(
+  day: string,
+  from: string,
+  to: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<number> {
+  if (from === to) return 1;
+  const today = localDay(new Date());
+  const path = day >= today ? 'latest' : day;
+  const res = await fetchFn(`${API}/${path}?base=${from}&symbols=${to}`);
+  if (!res.ok) throw new Error(`Tipo de cambio no disponible (${res.status})`);
+  const body = (await res.json()) as { rates?: Record<string, number> };
+  const rate = body.rates?.[to];
+  if (typeof rate !== 'number') throw new Error(`Sin tipo de cambio ${from}→${to}`);
+  return rate;
+}

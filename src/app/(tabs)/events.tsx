@@ -1,0 +1,66 @@
+import { router } from 'expo-router';
+import { Pressable, Text, View } from 'react-native';
+import { Fab } from '../../components/Fab';
+import { Card, colors, Muted, Screen, SectionTitle } from '../../components/ui';
+import { formatRange, localDay } from '../../lib/dates';
+import { store, useStoreVersion } from '../../lib/db';
+import { eventStatus, type EventStatus } from '../../lib/events';
+import { formatMoney, plural, round2 } from '../../lib/money';
+
+const STATUS_LABEL: Record<EventStatus, string> = { active: 'En curso', upcoming: 'Próximos', past: 'Pasados' };
+
+export default function EventsScreen() {
+  useStoreVersion();
+  const today = localDay(new Date());
+  const base = store.settings.baseCurrency;
+  const totals = new Map<string, { total: number; count: number }>();
+  for (const e of store.all('expenses')) {
+    if (!e.event_id) continue;
+    const t = totals.get(e.event_id) ?? { total: 0, count: 0 };
+    t.total += e.amount_base ?? 0;
+    t.count++;
+    totals.set(e.event_id, t);
+  }
+  const events = store.all('events').sort((a, b) => b.start_date.localeCompare(a.start_date));
+  const groups: EventStatus[] = ['active', 'upcoming', 'past'];
+
+  return (
+    <View style={{ flex: 1 }}>
+      <Screen>
+        {!events.length ? (
+          <Muted style={{ textAlign: 'center', marginTop: 40 }}>
+            Crea un evento para cada viaje. Podrás asignarle gastos de antes (reservas) y de después (pagos pendientes).
+          </Muted>
+        ) : null}
+        {groups.map((g) => {
+          const list = events.filter((e) => eventStatus(e, today) === g);
+          if (!list.length) return null;
+          return (
+            <View key={g}>
+              <SectionTitle>{STATUS_LABEL[g]}</SectionTitle>
+              {list.map((ev) => {
+                const t = totals.get(ev.id);
+                return (
+                  <Pressable key={ev.id} onPress={() => router.push(`/event/${ev.id}`)}>
+                    <Card>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                        <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text, flex: 1 }}>{ev.name}</Text>
+                        <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text }}>
+                          {formatMoney(round2(t?.total ?? 0), base)}
+                        </Text>
+                      </View>
+                      <Muted>
+                        {formatRange(ev.start_date, ev.end_date)} · {plural(t?.count ?? 0, 'gasto', 'gastos')}
+                      </Muted>
+                    </Card>
+                  </Pressable>
+                );
+              })}
+            </View>
+          );
+        })}
+      </Screen>
+      <Fab a11y="Nuevo evento" onPress={() => router.push('/event/new')} />
+    </View>
+  );
+}
