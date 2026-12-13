@@ -64,6 +64,30 @@ App para registrar los gastos del día a día y de los viajes, en Android, iOS y
   del grupo y cuenta el total del evento.
 - No necesita migración: el límite viaja cifrado dentro del evento.
 
+## Fase 4: captura de recibos
+
+- **Escanear un recibo** al crear un gasto (o con el botón 📷 de la lista): cámara, galería, o «PDF o correo».
+  Claude lee el importe, la moneda, la fecha y hora, el comercio, el lugar y sugiere nombre y categoría. Los datos
+  se rellenan en el formulario y tú los revisas antes de guardar.
+- **Clave propia de Claude**: en Ajustes › Lectura de recibos se pega una clave de API de Anthropic
+  ([console.anthropic.com](https://console.anthropic.com/settings/keys)) y se elige el modelo (Opus 5.5, más
+  preciso, o Haiku 5.5, más barato). La llamada va directa del dispositivo a Anthropic, así que el servidor de la
+  app nunca ve el recibo. La clave se sincroniza cifrada entre tus dispositivos. Sin clave, el recibo se adjunta
+  igual y los datos se escriben a mano.
+- **Recibos por correo**: se guarda el correo como `.eml` (o el PDF del recibo) y se elige con «PDF o correo». La
+  app extrae el texto, el asunto y los PDF adjuntos y se los pasa a Claude. El asunto va a la nota.
+- **El recibo se guarda con el gasto** (foto, PDF o texto del correo), cifrado con la misma clave que el gasto (la
+  del grupo si es compartido) en el almacenamiento de fotos. Se ve con «Ver recibo»; en la lista, los gastos con
+  recibo llevan 🧾. Sin conexión se guarda en el dispositivo y se sube al sincronizar.
+- **Comercios normalizados**: «MERCADONA 1234» pasa a «Mercadona», y si ya tienes un comercio equivalente se usa el
+  tuyo, con su categoría.
+- **Duplicados**: al crear un gasto (o al escanear), si hay otro con el mismo importe y moneda, fecha cercana y el
+  mismo comercio, se avisa con un enlace al existente.
+- En un gasto ya guardado, escanear el recibo solo lo adjunta y completa lo que faltaba (comercio, categoría,
+  nombre), sin tocar el importe ni la fecha.
+- No necesita migración: los campos nuevos viajan cifrados dentro del gasto y el recibo usa el almacenamiento de
+  fotos de la fase 1.
+
 ## Privacidad: cifrado de extremo a extremo
 
 Con cuenta, todo el contenido (importes, monedas, comercios, categorías, lugares, notas, viajes) se cifra en el

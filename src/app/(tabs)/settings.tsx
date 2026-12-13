@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { useState } from 'react';
-import { Switch, Text, View } from 'react-native';
+import { Linking, Switch, Text, View } from 'react-native';
 import { requestNotifyPermission } from '../../lib/notify';
-import { Button, Card, colors, Field, Label, Muted, Row, Screen } from '../../components/ui';
+import { Button, Card, Chip, ChipRow, colors, Field, Label, Muted, Row, Screen } from '../../components/ui';
+import { DEFAULT_RECEIPT_MODEL, RECEIPT_MODELS } from '../../lib/claude';
 import { expensesToCsv } from '../../lib/csv';
 import { localDay } from '../../lib/dates';
 import { store, useStoreVersion } from '../../lib/db';
@@ -98,6 +99,8 @@ export default function SettingsScreen() {
         </Row>
       </Card>
 
+      <ReceiptSettings />
+
       <Card>
         <Label>Lista de gastos</Label>
         <Muted style={{ marginBottom: 8 }}>
@@ -174,5 +177,73 @@ function DisplayName({ userId }: { userId: string | null }) {
       {status ? <Muted>{status}</Muted> : null}
       <Muted>Este nombre no se cifra: lo ve el servidor, igual que tu correo.</Muted>
     </View>
+  );
+}
+
+/** Fase 4: clave de Claude para leer recibos. */
+function ReceiptSettings() {
+  const saved = store.settings.anthropicKey ?? '';
+  const [draft, setDraft] = useState<string | null>(null);
+  const model = store.settings.receiptModel ?? DEFAULT_RECEIPT_MODEL;
+  const value = draft ?? (saved ? '•'.repeat(12) + saved.slice(-4) : '');
+  const trimmed = draft?.trim() ?? '';
+  return (
+    <Card>
+      <Label>Lectura de recibos</Label>
+      <Muted style={{ marginBottom: 8 }}>
+        Para leer fotos, PDF y correos de recibos, la app usa Claude con tu propia clave de API. El recibo va directo de
+        este dispositivo a Anthropic: el servidor de la app nunca lo ve. La clave se guarda cifrada y se sincroniza con
+        tus otros dispositivos.
+      </Muted>
+      <Field
+        label="Clave de API de Anthropic"
+        value={value}
+        onFocus={() => {
+          if (draft == null) setDraft('');
+        }}
+        onChangeText={setDraft}
+        placeholder="sk-ant-…"
+        autoCapitalize="none"
+        autoCorrect={false}
+        secureTextEntry={draft != null && draft.length > 0}
+      />
+      {draft != null ? (
+        <Row>
+          <Button
+            small
+            title="Guardar clave"
+            disabled={!trimmed || !trimmed.startsWith('sk-ant-')}
+            onPress={() => {
+              setSyncedPrefs(store, { anthropicKey: trimmed });
+              setDraft(null);
+            }}
+          />
+          <Button small kind="secondary" title="Cancelar" onPress={() => setDraft(null)} />
+        </Row>
+      ) : saved ? (
+        <Row>
+          <Button small kind="secondary" title="Quitar clave" onPress={() => setSyncedPrefs(store, { anthropicKey: null })} />
+        </Row>
+      ) : null}
+      {draft && !trimmed.startsWith('sk-ant-') ? <Muted>La clave empieza por «sk-ant-».</Muted> : null}
+      <Text
+        style={{ color: colors.primary, marginTop: 8 }}
+        onPress={() => void Linking.openURL('https://console.anthropic.com/settings/keys')}
+      >
+        Crear una clave en console.anthropic.com
+      </Text>
+      <View style={{ height: 12 }} />
+      <Label>Modelo</Label>
+      <ChipRow>
+        {RECEIPT_MODELS.map((m) => (
+          <Chip
+            key={m.id}
+            label={`${m.label} · ${m.hint}`}
+            selected={model === m.id}
+            onPress={() => setSyncedPrefs(store, { receiptModel: m.id })}
+          />
+        ))}
+      </ChipRow>
+    </Card>
   );
 }

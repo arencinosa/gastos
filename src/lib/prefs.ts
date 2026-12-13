@@ -6,6 +6,9 @@ import type { LocalStore } from './store';
 /** Preferencias que se sincronizan entre dispositivos (cifradas). */
 export interface SyncedPrefs {
   listFields?: ListField[];
+  /** Clave de API de Anthropic para leer recibos: viaja cifrada con la clave de la cuenta. */
+  anthropicKey?: string | null;
+  receiptModel?: string | null;
 }
 
 export function setSyncedPrefs(store: LocalStore, patch: SyncedPrefs, now = new Date()): void {
@@ -20,7 +23,8 @@ export async function syncPrefs(sb: SupabaseClient, store: LocalStore, userId: s
   const localAt = store.settings.prefsUpdatedAt ?? null;
   const aad = `prefs:${userId}`;
   if (store.settings.prefsDirty && localAt && (!remoteAt || Date.parse(localAt) >= Date.parse(remoteAt))) {
-    const prefs: SyncedPrefs = { listFields: store.settings.listFields };
+    const { listFields, anthropicKey, receiptModel } = store.settings;
+    const prefs: SyncedPrefs = { listFields, anthropicKey, receiptModel };
     const { error: upErr } = await sb
       .from('profiles')
       .update({ prefs: sealJson(key, prefs, aad), prefs_updated_at: localAt })

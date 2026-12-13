@@ -36,6 +36,11 @@ export interface Settings {
   budgetAlerts?: boolean;
   /** Avisos de límites ya mostrados (clave -> fecha), para no repetirlos. */
   budgetAlertsSent?: Record<string, string>;
+  /** Fase 4: clave de API de Anthropic para leer recibos (se sincroniza cifrada) y modelo. */
+  anthropicKey?: string | null;
+  receiptModel?: string | null;
+  /** Fotos y recibos guardados sin conexión, pendientes de subir. */
+  pendingUploads?: { id: string; groupId: string | null }[];
 }
 
 const DEFAULT_SETTINGS: Settings = {

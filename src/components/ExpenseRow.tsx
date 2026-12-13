@@ -38,7 +38,7 @@ export function ExpenseRow({ e, showEvent = true }: { e: Expense; showEvent?: bo
     currency: null,
   };
   const n = spreadDays(e);
-  const flags = [n > 1 ? `↔ ${n} días` : null, e.exclude_from_average ? 'fuera del promedio' : null];
+  const flags = [n > 1 ? `↔ ${n} días` : null, e.exclude_from_average ? 'fuera del promedio' : null, e.receipt_id ? '🧾' : null];
   const details = [shared, ...flags, ...fields.map((f) => parts[f])]
     .filter(Boolean)
     .join(' · ');

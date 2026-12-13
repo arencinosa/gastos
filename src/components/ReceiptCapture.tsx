@@ -1,0 +1,221 @@
+import { router } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Image, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { DEFAULT_RECEIPT_MODEL, readReceipt, ReceiptError, type ReceiptInput } from '../lib/claude';
+import { fromB64, toB64 } from '../lib/crypto';
+import { localDay } from '../lib/dates';
+import { store } from '../lib/db';
+import { loadPhoto } from '../lib/photos';
+import { openPdf, pickReceiptDocument, pickReceiptImage, type PickedReceipt } from '../lib/receiptFiles';
+import { decodeText, toReceiptFields, type ReceiptFields } from '../lib/receipts';
+import { Button, Card, colors, Label, Muted, Row } from './ui';
+
+/** Archivo de recibo aún sin guardar (se cifra y sube al guardar el gasto). */
+export interface PendingReceipt {
+  base64: string;
+  mime: string;
+}
+
+export interface ReceiptResult {
+  fields: ReceiptFields | null;
+  file: PendingReceipt | null;
+  source: 'receipt' | 'email';
+  /** Texto para la nota (p. ej. asunto del correo). */
+  note: string | null;
+}
+
+const utf8ToB64 = (s: string) => toB64(new TextEncoder().encode(s));
+
+function fileFor(picked: PickedReceipt): PendingReceipt | null {
+  if (picked.kind === 'image' || picked.kind === 'pdf') return { base64: picked.base64, mime: picked.mime };
+  const { email } = picked;
+  if (email.pdfs[0]) return { base64: email.pdfs[0].base64, mime: 'application/pdf' };
+  const head = [email.from && `De: ${email.from}`, email.subject && `Asunto: ${email.subject}`, email.date && `Fecha: ${email.date}`]
+    .filter(Boolean)
+    .join('\n');
+  return { base64: utf8ToB64(`${head}\n\n${email.text}`.trim()), mime: 'text/plain' };
+}
+
+function inputFor(picked: PickedReceipt): ReceiptInput {
+  if (picked.kind === 'image') return { kind: 'image', base64: picked.base64, mediaType: 'image/jpeg' };
+  if (picked.kind === 'pdf') return { kind: 'pdf', base64: picked.base64 };
+  const { email } = picked;
+  const head = [email.from && `De: ${email.from}`, email.subject && `Asunto: ${email.subject}`, email.date && `Fecha: ${email.date}`]
+    .filter(Boolean)
+    .join('\n');
+  return { kind: 'text', text: `${head}\n\n${email.text}`.trim(), pdfs: email.pdfs.map((p) => p.base64) };
+}
+
+/** Tarjeta para escanear un recibo (cámara, galería, PDF o correo) y rellenar el gasto. */
+export function ReceiptCapture({
+  onRead,
+  autoCamera,
+  countryCode,
+}: {
+  onRead: (r: ReceiptResult) => void;
+  autoCamera?: boolean;
+  countryCode?: string | null;
+}) {
+  const [status, setStatus] = useState<'idle' | 'reading' | 'done' | 'error'>('idle');
+  const [message, setMessage] = useState<string | null>(null);
+  const started = useRef(false);
+  const apiKey = store.settings.anthropicKey;
+
+  const handle = async (pick: () => Promise<PickedReceipt | null>) => {
+    setMessage(null);
+    let picked: PickedReceipt | null;
+    try {
+      picked = await pick();
+    } catch (e) {
+      setStatus('error');
+      setMessage(e instanceof Error ? e.message : String(e));
+      return;
+    }
+    if (!picked) return;
+    const file = fileFor(picked);
+    const source = picked.kind === 'email' ? 'email' : 'receipt';
+    const note = picked.kind === 'email' ? picked.email.subject : null;
+    if (!apiKey) {
+      onRead({ fields: null, file, source, note });
+      setStatus('done');
+      setMessage('Recibo adjuntado. Para leerlo automáticamente, añade tu clave de Claude en Ajustes.');
+      return;
+    }
+    setStatus('reading');
+    try {
+      const reading = await readReceipt(
+        apiKey,
+        inputFor(picked),
+        {
+          categories: store.all('categories').filter((c) => !c.archived).map((c) => c.name),
+          merchants: store.all('merchants').map((m) => m.name),
+          baseCurrency: store.settings.baseCurrency,
+          today: localDay(new Date()),
+          countryCode,
+        },
+        store.settings.receiptModel ?? DEFAULT_RECEIPT_MODEL,
+      );
+      if (!reading.is_receipt) {
+        onRead({ fields: null, file, source, note });
+        setStatus('error');
+        setMessage('No parece un recibo. Lo adjunté igualmente; completa los datos a mano.');
+        return;
+      }
+      const fields = toReceiptFields(reading, store.all('categories'), store.all('merchants'));
+      onRead({ fields, file, source, note });
+      setStatus('done');
+      setMessage(
+        fields.amount == null
+          ? 'No pude leer el importe: complétalo a mano.'
+          : 'Revisa los datos antes de guardar.',
+      );
+    } catch (e) {
+      onRead({ fields: null, file, source, note });
+      setStatus('error');
+      setMessage(e instanceof ReceiptError ? `${e.message} El recibo quedó adjuntado.` : `No se pudo leer el recibo: ${String(e)}`);
+    }
+  };
+
+  // Desde el botón de cámara de la lista: abre la cámara directamente (en web hace falta un toque).
+  useEffect(() => {
+    if (!autoCamera || started.current || Platform.OS === 'web') return;
+    started.current = true;
+    void handle(() => pickReceiptImage('camera'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoCamera]);
+
+  return (
+    <Card>
+      <Label>Escanear recibo</Label>
+      {status === 'reading' ? (
+        <Row>
+          <ActivityIndicator color={colors.primary} />
+          <Muted>Leyendo el recibo con Claude…</Muted>
+        </Row>
+      ) : (
+        <Row style={{ flexWrap: 'wrap' }}>
+          <Button small title="📷 Cámara" onPress={() => void handle(() => pickReceiptImage('camera'))} />
+          <Button small kind="secondary" title="🖼️ Galería" onPress={() => void handle(() => pickReceiptImage('library'))} />
+          <Button small kind="secondary" title="📄 PDF o correo" onPress={() => void handle(pickReceiptDocument)} />
+        </Row>
+      )}
+      {message ? (
+        <Text style={{ marginTop: 8, color: status === 'error' ? colors.danger : colors.text }}>{message}</Text>
+      ) : !apiKey ? (
+        <Pressable onPress={() => router.push('/settings')}>
+          <Muted style={{ marginTop: 8 }}>
+            Sin clave de Claude el recibo solo se adjunta. Añádela en Ajustes para que se lea solo.
+          </Muted>
+        </Pressable>
+      ) : (
+        <Muted style={{ marginTop: 8 }}>Claude lee el importe, la fecha, el comercio y la categoría. Tú confirmas antes de guardar.</Muted>
+      )}
+    </Card>
+  );
+}
+
+/** Botón para ver el recibo adjunto: imagen o texto en pantalla, PDF en el visor. */
+export function ReceiptViewer({
+  receiptId,
+  mime,
+  ownerId,
+  groupId,
+  pending,
+}: {
+  receiptId: string | null;
+  mime: string;
+  ownerId: string | null;
+  groupId: string | null;
+  pending: PendingReceipt | null;
+}) {
+  const [open, setOpen] = useState(false);
+  const [uri, setUri] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const show = async () => {
+    setError(null);
+    let data = pending ? `data:${pending.mime};base64,${pending.base64}` : null;
+    if (!data && receiptId) {
+      setLoading(true);
+      data = await loadPhoto(receiptId, ownerId ?? store.settings.userId ?? '', groupId, mime).catch(() => null);
+      setLoading(false);
+    }
+    if (!data) return setError('No se pudo abrir el recibo. Sincroniza e inténtalo de nuevo.');
+    if (mime === 'application/pdf') {
+      try {
+        await openPdf(data);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e));
+      }
+      return;
+    }
+    setUri(data);
+    setOpen(true);
+  };
+
+  const text = uri && mime.startsWith('text/') ? decodeText(fromB64(uri.slice(uri.indexOf(',') + 1))) : null;
+
+  return (
+    <>
+      <Button small kind="secondary" title={loading ? 'Abriendo…' : '🧾 Ver recibo'} onPress={() => void show()} disabled={loading} />
+      {error ? <Text style={{ color: colors.danger, marginTop: 4 }}>{error}</Text> : null}
+      <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
+        <View style={{ flex: 1, backgroundColor: text ? colors.bg : '#000', paddingTop: Platform.OS === 'ios' ? 50 : 16 }}>
+          <Row style={{ justifyContent: 'flex-end', paddingHorizontal: 16, paddingBottom: 8 }}>
+            <Button small kind="secondary" title="Cerrar" onPress={() => setOpen(false)} />
+          </Row>
+          {text != null ? (
+            <ScrollView contentContainerStyle={{ padding: 16 }}>
+              <Text selectable style={{ color: colors.text }}>
+                {text}
+              </Text>
+            </ScrollView>
+          ) : uri ? (
+            <Image source={{ uri }} style={{ flex: 1 }} resizeMode="contain" accessibilityLabel="Recibo" />
+          ) : null}
+        </View>
+      </Modal>
+    </>
+  );
+}

@@ -128,6 +128,7 @@ export default function ExpensesScreen() {
           />
         }
       />
+      <Fab secondary label="📷" a11y="Escanear recibo" onPress={() => router.push('/expense/new?scan=camera')} />
       <Fab a11y="Nuevo gasto" onPress={() => router.push('/expense/new')} />
     </View>
   );
