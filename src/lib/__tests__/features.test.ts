@@ -1,0 +1,140 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { computeBalance } from '../balances';
+import { seedCategoriesIfEmpty, upgradeCategories } from '../categories';
+import { currencyForCountry } from '../currencies';
+import { DEFAULT_CATEGORIES } from '../defaults';
+import { durationSummary, eventAmount, placesFromExpenses } from '../events';
+import { flagOf, parseNominatim } from '../places';
+import { LocalStore } from '../store';
+import { fillMissingRates } from '../sync';
+import { cat, ev, exp, MemoryKV } from './helpers';
+
+let n = 0;
+const id = () => `id${++n}`;
+
+async function newStore() {
+  const s = new LocalStore(new MemoryKV());
+  await s.load();
+  return s;
+}
+
+describe('categorías por defecto', () => {
+  it('cuenta nueva: todas, con ingresos', async () => {
+    const s = await newStore();
+    seedCategoriesIfEmpty(s, id);
+    expect(s.all('categories')).toHaveLength(DEFAULT_CATEGORIES.length);
+    expect(s.all('categories').filter((c) => c.kind === 'income').map((c) => c.name)).toEqual([
+      'Salario',
+      'Regalo',
+      'Otros ingresos',
+    ]);
+    expect(upgradeCategories(s, id)).toBe(false);
+  });
+
+  it('cuenta antigua: renombra las equivalentes, añade las nuevas y respeta las propias', async () => {
+    const s = await newStore();
+    for (const [i, name] of ['Comida', 'Supermercado', 'Transporte', 'Salud', 'Mascotas'].entries())
+      s.insert('categories', { ...cat(`old${i}`, name), owner_id: undefined } as never);
+    expect(upgradeCategories(s, id)).toBe(true);
+    const names = s.all('categories').map((c) => c.name);
+    expect(s.get('categories', 'old0')?.name).toBe('Restaurantes');
+    expect(s.get('categories', 'old1')?.name).toBe('Mercado');
+    expect(names).toContain('Salud');
+    expect(names).toContain('Mascotas');
+    expect(names.filter((x) => x === 'Transporte')).toHaveLength(1);
+    expect(names).toContain('Lavandería');
+    expect(upgradeCategories(s, id)).toBe(false);
+  });
+});
+
+describe('eventos', () => {
+  it('resume la duración', () => {
+    expect(durationSummary('2026-10-03', '2026-10-18')).toBe('16 días (15 noches) · 2 semanas y 2 días');
+    expect(durationSummary('2026-10-03', '2026-10-03')).toBe('1 día');
+    expect(durationSummary('2026-10-03', '2026-10-09')).toBe('7 días (6 noches) · 1 semana');
+  });
+
+  it('importe en la moneda del evento', () => {
+    const e = { ...ev('e1', 'Europa', '2026-10-01', '2026-10-20'), base_currency: 'EUR' };
+    expect(eventAmount(exp('a', { currency: 'EUR', amount: 20, amount_base: 30 }), e)).toBe(20);
+    expect(eventAmount(exp('b', { currency: 'CHF', amount: 10, event_currency: 'EUR', amount_event: 10.5 }), e)).toBe(10.5);
+    expect(eventAmount(exp('c', { currency: 'CHF', amount: 10 }), e)).toBeNull();
+    expect(eventAmount(exp('d', { amount_base: 12 }), { ...e, base_currency: null })).toBe(12);
+  });
+
+  it('sugiere lugares a partir de los gastos', () => {
+    const e = {
+      ...ev('e1', 'Europa', '2026-10-01', '2026-10-20'),
+      places: [{ kind: 'country' as const, name: 'España', city: null, region: null, country: 'España', country_code: 'ES', latitude: null, longitude: null }],
+    };
+    const places = placesFromExpenses(e, [
+      exp('a', { event_id: 'e1', country: 'España', country_code: 'ES', city: 'Madrid' }),
+      exp('b', { event_id: 'e1', country: 'Suiza', country_code: 'CH', city: 'Zúrich' }),
+      exp('c', { event_id: 'otro', country: 'Italia', country_code: 'IT', city: 'Roma' }),
+    ]);
+    expect(places.map((p) => `${p.kind}:${p.name}`)).toEqual(['city:Madrid', 'country:Suiza', 'city:Zúrich']);
+  });
+
+  it('moneda por país y banderas', () => {
+    expect(currencyForCountry('it')).toBe('EUR');
+    expect(currencyForCountry('CH')).toBe('CHF');
+    expect(flagOf('es')).toBe('🇪🇸');
+    expect(flagOf(null)).toBe('📍');
+  });
+});
+
+describe('lugares', () => {
+  it('interpreta resultados de Nominatim', () => {
+    expect(
+      parseNominatim({
+        display_name: 'Zúrich, Suiza',
+        name: 'Zúrich',
+        lat: '47.37',
+        lon: '8.54',
+        addresstype: 'city',
+        address: { city: 'Zúrich', state: 'Zúrich', country: 'Suiza', country_code: 'ch' },
+      }),
+    ).toMatchObject({ kind: 'city', name: 'Zúrich', country: 'Suiza', country_code: 'CH', latitude: 47.37 });
+    expect(
+      parseNominatim({ display_name: 'Italia', name: 'Italia', lat: '42', lon: '12', addresstype: 'country', address: { country: 'Italia', country_code: 'it' } }),
+    ).toMatchObject({ kind: 'country', name: 'Italia' });
+    expect(
+      parseNominatim({ display_name: 'Baviera, Alemania', name: 'Baviera', lat: '48', lon: '11', addresstype: 'state', address: { state: 'Baviera', country: 'Alemania', country_code: 'de' } }),
+    ).toMatchObject({ kind: 'region', name: 'Baviera', region: 'Baviera' });
+  });
+});
+
+describe('ingresos en balances', () => {
+  it('se suman aparte', () => {
+    const l = {
+      categories: new Map([['sal', cat('sal', 'Salario', { kind: 'income' })], ['food', cat('food', 'Restaurantes')]]),
+      merchants: new Map(),
+      events: new Map(),
+    };
+    const r = computeBalance([exp('a', { category_id: 'sal', amount_base: 1000 }), exp('b', { category_id: 'food', amount_base: 30 })], 'category', l);
+    expect(r.total).toBe(30);
+    expect(r.income).toBe(1000);
+    expect(computeBalance([exp('a', { category_id: 'sal', amount_base: 1000 })], 'category', l, { categoryId: 'sal' }).total).toBe(1000);
+  });
+});
+
+describe('tipos de cambio pendientes', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it('completa la moneda principal y la del evento', async () => {
+    const calls: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      calls.push(url);
+      const to = new URL(url).searchParams.get('symbols')!;
+      return new Response(JSON.stringify({ rates: { [to]: to === 'CAD' ? 1.5 : 1.05 } }));
+    });
+    const s = await newStore();
+    s.applyRemote('events', [{ ...ev('e1', 'Europa', '2026-03-01', '2026-03-20'), base_currency: 'EUR' }]);
+    s.insert('expenses', exp('x', { currency: 'CHF', amount: 10, fx_rate: null, amount_base: null, event_id: 'e1' }) as never);
+    s.insert('expenses', exp('y', { currency: 'EUR', amount: 10, fx_rate: null, amount_base: null, event_id: 'e1' }) as never);
+    await fillMissingRates(s);
+    expect(s.get('expenses', 'x')).toMatchObject({ amount_base: 15, event_currency: 'EUR', amount_event: 10.5 });
+    expect(s.get('expenses', 'y')?.amount_base).toBe(15);
+    expect(s.get('expenses', 'y')?.amount_event).toBeUndefined();
+    expect(calls.some((u) => u.includes('base=CHF&symbols=EUR'))).toBe(true);
+  });
+});

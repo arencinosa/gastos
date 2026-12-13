@@ -1,19 +1,35 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, Switch, Text, TextInput, View } from 'react-native';
+import { CurrencyPicker } from '../../components/CurrencyPicker';
+import { DateField } from '../../components/DateField';
+import { PlacePicker, placeFromGeo } from '../../components/PlacePicker';
 import { Button, Card, Chip, ChipRow, colors, Field, Label, Muted, Row, Screen, styles } from '../../components/ui';
 import { addDays, combineLocal, formatRange, isValidDay, isValidTime, localDay, localTime } from '../../lib/dates';
 import { newId, store, useStoreVersion } from '../../lib/db';
 import { suggestEvent } from '../../lib/events';
 import { fetchRate, fxKey } from '../../lib/fx';
-import { currentPlace, type Place } from '../../lib/location';
+import { currentPlace } from '../../lib/location';
 import { normalizeMerchant } from '../../lib/merchants';
-import { COMMON_CURRENCIES, formatMoney, parseAmount, toBase } from '../../lib/money';
-import type { Expense } from '../../lib/types';
+import { formatMoney, parseAmount, toBase } from '../../lib/money';
+import { flagOf } from '../../lib/places';
+import { fillMissingRates } from '../../lib/sync';
+import type { Category, Expense, Place } from '../../lib/types';
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 }
+
+type ExpensePlace = Pick<Expense, 'city' | 'region' | 'country' | 'country_code' | 'latitude' | 'longitude'>;
+
+const placeToExpense = (p: Place): ExpensePlace => ({
+  city: p.kind === 'city' ? p.name : null,
+  region: p.region,
+  country: p.country ?? (p.kind === 'country' ? p.name : null),
+  country_code: p.country_code,
+  latitude: p.latitude,
+  longitude: p.longitude,
+});
 
 export default function ExpenseForm() {
   useStoreVersion();
@@ -23,10 +39,11 @@ export default function ExpenseForm() {
   const base = existing?.base_currency ?? store.settings.baseCurrency;
 
   const now = new Date();
-  const [amount, setAmount] = useState(existing ? String(existing.amount).replace('.', ',') : '');
+  const [name, setName] = useState(existing?.name ?? '');
+  const [nameFocused, setNameFocused] = useState(false);
+  const [amount, setAmount] = useState(existing ? String(Math.abs(existing.amount)).replace('.', ',') : '');
   const [isRefund, setIsRefund] = useState(existing ? existing.amount < 0 : false);
-  const [currency, setCurrency] = useState(existing?.currency ?? store.settings.lastCurrency ?? base);
-  const [otherCurrency, setOtherCurrency] = useState('');
+  const [chosenCurrency, setChosenCurrency] = useState<string | null>(existing?.currency ?? null);
   const [categoryId, setCategoryId] = useState<string | null>(existing?.category_id ?? null);
   const [merchant, setMerchant] = useState(store.get('merchants', existing?.merchant_id)?.name ?? '');
   const [merchantFocused, setMerchantFocused] = useState(false);
@@ -35,18 +52,15 @@ export default function ExpenseForm() {
   const [chosenEventId, setEventId] = useState<string | null>(existing ? existing.event_id : (params.event ?? null));
   const [eventTouched, setEventTouched] = useState(!isNew || !!params.event);
   const [note, setNote] = useState(existing?.note ?? '');
-  const [place, setPlace] = useState<Partial<Place>>(
-    existing
-      ? {
-          city: existing.city,
-          country: existing.country,
-          country_code: existing.country_code,
-          region: existing.region,
-          latitude: existing.latitude ?? undefined,
-          longitude: existing.longitude ?? undefined,
-        }
-      : {},
-  );
+  const [place, setPlace] = useState<ExpensePlace>({
+    city: existing?.city ?? null,
+    region: existing?.region ?? null,
+    country: existing?.country ?? null,
+    country_code: existing?.country_code ?? null,
+    latitude: existing?.latitude ?? null,
+    longitude: existing?.longitude ?? null,
+  });
+  const [placeOpen, setPlaceOpen] = useState(false);
   const autoLocate = isNew && store.settings.autoLocation;
   const [locStatus, setLocStatus] = useState<'idle' | 'loading' | 'done' | 'failed'>(autoLocate ? 'loading' : 'idle');
   // Tipo de cambio escrito a mano (o el guardado en un gasto existente).
@@ -60,10 +74,12 @@ export default function ExpenseForm() {
     setManualRate(null);
   };
 
-  const categories = store
+  const allCategories = store
     .all('categories')
     .filter((c) => !c.archived || c.id === categoryId)
     .sort((a, b) => a.sort_order - b.sort_order);
+  const expenseCats = allCategories.filter((c) => c.kind !== 'income');
+  const incomeCats = allCategories.filter((c) => c.kind === 'income');
   const events = store.all('events').sort((a, b) => b.start_date.localeCompare(a.start_date));
   const suggested = isValidDay(day) ? suggestEvent(events, day) : null;
 
@@ -72,7 +88,7 @@ export default function ExpenseForm() {
     if (!autoLocate) return;
     currentPlace().then((p) => {
       if (p) {
-        setPlace(p);
+        setPlace(placeToExpense(placeFromGeo(p)));
         setLocStatus('done');
       } else setLocStatus('failed');
     });
@@ -80,6 +96,10 @@ export default function ExpenseForm() {
 
   // Evento sugerido por fecha, mientras el usuario no elija otro.
   const eventId = eventTouched ? chosenEventId : (suggested?.id ?? null);
+  const event = store.get('events', eventId);
+  const eventCur = event?.base_currency ?? null;
+  // Moneda: la elegida; si no, la del evento; si no, la última usada.
+  const currency = chosenCurrency ?? eventCur ?? store.settings.lastCurrency ?? base;
 
   // Tipo de cambio de la fecha del gasto (caché local o Frankfurter).
   const rateKey = currency !== base && isValidDay(day) ? fxKey(day, currency, base) : null;
@@ -101,6 +121,45 @@ export default function ExpenseForm() {
     };
   }, [rateLoading, rateKey, day, currency, base]);
 
+  // Tipo de cambio a la moneda del evento, si es distinta.
+  const eventRateKey =
+    eventCur && eventCur !== currency && eventCur !== base && isValidDay(day) ? fxKey(day, currency, eventCur) : null;
+  const eventRate = eventRateKey ? store.settings.fxCache[eventRateKey] : undefined;
+  useEffect(() => {
+    if (!eventRateKey || eventRate != null || !eventCur) return;
+    let cancelled = false;
+    withTimeout(fetchRate(day, currency, eventCur), 5000)
+      .then((r) => {
+        if (!cancelled) store.setSettings({ fxCache: { ...store.settings.fxCache, [eventRateKey]: r } });
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [eventRateKey, eventRate, day, currency, eventCur]);
+
+  const nameSuggestions = useMemo(() => {
+    const term = name.trim().toLowerCase();
+    if (!nameFocused || term.length < 2) return [];
+    const seen = new Set<string>();
+    const out: Expense[] = [];
+    for (const e of store.all('expenses').sort((a, b) => b.spent_at.localeCompare(a.spent_at))) {
+      const n = e.name?.trim();
+      if (!n || seen.has(n.toLowerCase()) || !n.toLowerCase().includes(term) || n === name) continue;
+      seen.add(n.toLowerCase());
+      out.push(e);
+      if (out.length >= 5) break;
+    }
+    return out;
+  }, [name, nameFocused]);
+
+  const pickName = (e: Expense) => {
+    setName(e.name ?? '');
+    setNameFocused(false);
+    if (!categoryId && e.category_id) setCategoryId(e.category_id);
+    if (!merchant && e.merchant_id) setMerchant(store.get('merchants', e.merchant_id)?.name ?? '');
+  };
+
   const merchantSuggestions = useMemo(() => {
     const term = normalizeMerchant(merchant);
     if (!merchantFocused || !term) return [];
@@ -110,10 +169,10 @@ export default function ExpenseForm() {
       .slice(0, 5);
   }, [merchant, merchantFocused]);
 
-  const pickMerchant = (name: string) => {
-    setMerchant(name);
+  const pickMerchant = (mName: string) => {
+    setMerchant(mName);
     setMerchantFocused(false);
-    const m = store.all('merchants').find((x) => x.normalized_name === normalizeMerchant(name));
+    const m = store.all('merchants').find((x) => x.normalized_name === normalizeMerchant(mName));
     if (m?.default_category_id && !categoryId) setCategoryId(m.default_category_id);
   };
 
@@ -124,9 +183,9 @@ export default function ExpenseForm() {
 
   const save = () => {
     if (signed == null || signed === 0) return setError('Escribe un importe válido.');
-    if (!/^[A-Z]{3}$/.test(currency)) return setError('La moneda debe ser un código de 3 letras, como CAD o USD.');
-    if (!isValidDay(day)) return setError('La fecha debe tener el formato AAAA-MM-DD.');
-    if (!isValidTime(time)) return setError('La hora debe tener el formato HH:MM.');
+    if (!/^[A-Z]{3}$/.test(currency)) return setError('Elige una moneda.');
+    if (!isValidDay(day)) return setError('Elige una fecha.');
+    if (!isValidTime(time)) return setError('Elige una hora.');
 
     let merchantId: string | null = null;
     const mName = merchant.trim();
@@ -148,7 +207,17 @@ export default function ExpenseForm() {
     }
 
     const validRate = currency === base ? 1 : rate && rate > 0 ? rate : null;
+    let eventFields: Pick<Expense, 'event_currency' | 'event_fx_rate' | 'amount_event'> = {
+      event_currency: null,
+      event_fx_rate: null,
+      amount_event: null,
+    };
+    if (eventCur && eventCur !== currency && eventCur !== base && eventRate != null)
+      eventFields = { event_currency: eventCur, event_fx_rate: eventRate, amount_event: toBase(signed, currency, eventCur, eventRate) };
+
+    const fallbackName = mName || store.get('categories', categoryId)?.name || null;
     const data: Omit<Expense, 'id' | 'owner_id' | 'group_id' | 'created_at' | 'updated_at' | 'deleted_at'> = {
+      name: name.trim() || fallbackName,
       paid_by: existing?.paid_by ?? store.settings.userId,
       event_id: eventId,
       category_id: categoryId,
@@ -158,19 +227,16 @@ export default function ExpenseForm() {
       base_currency: base,
       fx_rate: validRate,
       amount_base: toBase(signed, currency, base, validRate),
+      ...eventFields,
       spent_at: combineLocal(day, time),
-      country_code: place.country_code ?? null,
-      country: place.country?.trim() || null,
-      region: place.region ?? null,
-      city: place.city?.trim() || null,
-      latitude: place.latitude ?? null,
-      longitude: place.longitude ?? null,
+      ...place,
       note: note.trim() || null,
       source: existing?.source ?? 'manual',
     };
     if (existing) store.update('expenses', existing.id, data);
     else store.insert('expenses', { id: newId(), ...data });
     store.setSettings({ lastCurrency: currency });
+    void fillMissingRates(store).catch(() => undefined);
     router.back();
   };
 
@@ -187,51 +253,66 @@ export default function ExpenseForm() {
       </Screen>
     );
 
-  const currencies = Array.from(new Set([base, ...COMMON_CURRENCIES.slice(0, 2), currency]));
+  const catChip = (c: Category) => (
+    <Chip
+      key={c.id}
+      label={`${c.icon ?? ''} ${c.name}`.trim()}
+      color={c.color}
+      selected={categoryId === c.id}
+      onPress={() => setCategoryId(categoryId === c.id ? null : c.id)}
+    />
+  );
+  const placeText = [place.city, place.region && !place.city ? place.region : null, place.country]
+    .filter(Boolean)
+    .join(', ');
 
   return (
     <Screen>
       <Stack.Screen options={{ title: isNew ? 'Nuevo gasto' : 'Editar gasto' }} />
       <Card>
-        <Label>Importe</Label>
-        <TextInput
-          value={amount}
-          onChangeText={(t) => {
-            setAmount(t);
-            setError(null);
-          }}
-          placeholder="0,00"
-          placeholderTextColor={colors.muted}
-          keyboardType="decimal-pad"
-          inputMode="decimal"
+        <Field
+          label="Nombre"
+          value={name}
+          onChangeText={setName}
+          onFocus={() => setNameFocused(true)}
+          onBlur={() => setTimeout(() => setNameFocused(false), 200)}
+          placeholder="Ej. Cena en Trastevere, Metro, Hotel en Roma"
           autoFocus={isNew}
-          style={[styles.input, { fontSize: 32, fontWeight: '700', paddingVertical: 12 }]}
+          style={{ fontSize: 18 }}
         />
-        <View style={{ height: 10 }} />
-        <ChipRow>
-          {currencies.map((c) => (
-            <Chip key={c} label={c} selected={currency === c} onPress={() => {
-                setCurrency(c);
-                setManualRate(null);
-              }} />
-          ))}
+        {nameSuggestions.length ? (
+          <View style={{ marginTop: -6, marginBottom: 12 }}>
+            {nameSuggestions.map((e) => (
+              <Pressable key={e.id} onPress={() => pickName(e)} style={{ paddingVertical: 8 }}>
+                <Text style={{ color: colors.primary }}>{e.name}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+        <Label>Importe</Label>
+        <Row style={{ alignItems: 'stretch' }}>
           <TextInput
-            value={otherCurrency}
+            value={amount}
             onChangeText={(t) => {
-              const up = t.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3);
-              setOtherCurrency(up);
-              if (up.length === 3) {
-                setCurrency(up);
-                setManualRate(null);
-              }
+              setAmount(t);
+              setError(null);
             }}
-            placeholder="Otra"
+            placeholder="0,00"
             placeholderTextColor={colors.muted}
-            autoCapitalize="characters"
-            style={[styles.input, { paddingVertical: 6, width: 70, fontSize: 14 }]}
+            keyboardType="decimal-pad"
+            inputMode="decimal"
+            style={[styles.input, { fontSize: 28, fontWeight: '700', paddingVertical: 10, flex: 1, minWidth: 0, width: 0 }]}
           />
-        </ChipRow>
-        <Row>
+          <CurrencyPicker
+            value={currency}
+            onChange={(c) => {
+              setChosenCurrency(c);
+              setManualRate(null);
+            }}
+            suggested={[eventCur, base, store.settings.lastCurrency, 'USD']}
+          />
+        </Row>
+        <Row style={{ marginTop: 10 }}>
           <Switch value={isRefund} onValueChange={setIsRefund} />
           <Text style={{ color: colors.text }}>Es un reembolso o devolución</Text>
         </Row>
@@ -253,25 +334,24 @@ export default function ExpenseForm() {
             <Muted style={{ marginTop: 4 }}>
               {baseAmount != null
                 ? `≈ ${formatMoney(baseAmount, base)} (tipo de cambio del ${day})`
-                : 'Sin tipo de cambio: se calculará al recuperar la conexión.'}
+                : 'Sin tipo de cambio: se calculará al recuperar la conexión, o escríbelo.'}
             </Muted>
           </View>
+        ) : null}
+        {eventCur && eventCur !== currency && eventCur !== base && signed != null && eventRate != null ? (
+          <Muted style={{ marginTop: 4 }}>≈ {formatMoney(toBase(signed, currency, eventCur, eventRate)!, eventCur)} en la moneda del evento</Muted>
         ) : null}
       </Card>
 
       <Card>
         <Label>Categoría</Label>
-        <ChipRow>
-          {categories.map((c) => (
-            <Chip
-              key={c.id}
-              label={`${c.icon ?? ''} ${c.name}`.trim()}
-              color={c.color}
-              selected={categoryId === c.id}
-              onPress={() => setCategoryId(categoryId === c.id ? null : c.id)}
-            />
-          ))}
-        </ChipRow>
+        <ChipRow>{expenseCats.map(catChip)}</ChipRow>
+        {incomeCats.length ? (
+          <>
+            <Label>Ingresos</Label>
+            <ChipRow>{incomeCats.map(catChip)}</ChipRow>
+          </>
+        ) : null}
         <Field
           label="Comercio"
           value={merchant}
@@ -294,21 +374,13 @@ export default function ExpenseForm() {
 
       <Card>
         <Label>Fecha y hora</Label>
-        <Row style={{ marginBottom: 8 }}>
-          <TextInput
-            value={day}
-            onChangeText={changeDay}
-            placeholder="AAAA-MM-DD"
-            placeholderTextColor={colors.muted}
-            style={[styles.input, { flex: 1 }]}
-          />
-          <TextInput
-            value={time}
-            onChangeText={setTime}
-            placeholder="HH:MM"
-            placeholderTextColor={colors.muted}
-            style={[styles.input, { width: 90 }]}
-          />
+        <Row style={{ marginBottom: 10 }}>
+          <View style={{ flex: 2 }}>
+            <DateField value={day} onChange={changeDay} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <DateField value={time} onChange={setTime} mode="time" />
+          </View>
         </Row>
         <ChipRow>
           <Chip label="Hoy" selected={day === localDay(new Date())} onPress={() => changeDay(localDay(new Date()))} />
@@ -317,8 +389,6 @@ export default function ExpenseForm() {
             selected={day === addDays(localDay(new Date()), -1)}
             onPress={() => changeDay(addDays(localDay(new Date()), -1))}
           />
-          <Chip label="− 1 día" onPress={() => isValidDay(day) && changeDay(addDays(day, -1))} />
-          <Chip label="+ 1 día" onPress={() => isValidDay(day) && changeDay(addDays(day, 1))} />
         </ChipRow>
       </Card>
 
@@ -348,7 +418,7 @@ export default function ExpenseForm() {
           {events.slice(0, 12).map((ev) => (
             <Chip
               key={ev.id}
-              label={ev.name}
+              label={`${ev.icon ? ev.icon + ' ' : ''}${ev.name}`}
               selected={eventId === ev.id}
               onPress={() => {
                 setEventTouched(true);
@@ -357,13 +427,16 @@ export default function ExpenseForm() {
             />
           ))}
         </ChipRow>
-        {eventId ? (
+        {event ? (
           <Muted>
             {(() => {
-              const ev = store.get('events', eventId);
-              if (!ev) return '';
-              const where = day < ev.start_date ? 'antes del viaje (reserva)' : day > ev.end_date ? 'después del viaje (pago posterior)' : 'durante el viaje';
-              return `${formatRange(ev.start_date, ev.end_date)} · este gasto cuenta como ${where}`;
+              const where =
+                day < event.start_date
+                  ? 'antes del viaje (reserva)'
+                  : day > event.end_date
+                    ? 'después del viaje (pago posterior)'
+                    : 'durante el viaje';
+              return `${formatRange(event.start_date, event.end_date)} · este gasto cuenta como ${where}`;
             })()}
           </Muted>
         ) : null}
@@ -371,43 +444,31 @@ export default function ExpenseForm() {
 
       <Card>
         <Label>Lugar</Label>
-        {locStatus === 'loading' ? <Muted style={{ marginBottom: 8 }}>Obteniendo ubicación…</Muted> : null}
-        {locStatus === 'failed' ? (
-          <Muted style={{ marginBottom: 8 }}>No se pudo obtener la ubicación. Puedes escribirla.</Muted>
-        ) : null}
-        <Row>
-          <View style={{ flex: 1 }}>
-            <Field
-              placeholder="Ciudad"
-              value={place.city ?? ''}
-              onChangeText={(t) => setPlace({ ...place, city: t })}
-            />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Field
-              placeholder="País"
-              value={place.country ?? ''}
-              onChangeText={(t) => setPlace({ ...place, country: t, country_code: null })}
-            />
-          </View>
-        </Row>
-        {!isNew || !store.settings.autoLocation ? (
-          <Button
-            small
-            kind="secondary"
-            title="Usar mi ubicación actual"
-            onPress={() => {
-              setLocStatus('loading');
-              currentPlace().then((p) => {
-                if (p) {
-                  setPlace(p);
-                  setLocStatus('done');
-                } else setLocStatus('failed');
-              });
-            }}
-          />
+        <Pressable
+          onPress={() => setPlaceOpen(true)}
+          accessibilityRole="button"
+          style={[styles.input, { flexDirection: 'row', alignItems: 'center', gap: 8 }]}
+        >
+          <Text style={{ fontSize: 18 }}>{flagOf(place.country_code)}</Text>
+          <Text style={{ flex: 1, fontSize: 16, color: placeText ? colors.text : colors.muted }}>
+            {placeText || (locStatus === 'loading' ? 'Obteniendo ubicación…' : 'Elegir lugar')}
+          </Text>
+          {placeText ? (
+            <Pressable
+              hitSlop={10}
+              onPress={() =>
+                setPlace({ city: null, region: null, country: null, country_code: null, latitude: null, longitude: null })
+              }
+            >
+              <Text style={{ color: colors.muted }}>✕</Text>
+            </Pressable>
+          ) : null}
+        </Pressable>
+        {locStatus === 'failed' && !placeText ? (
+          <Muted style={{ marginTop: 6 }}>No se pudo obtener la ubicación. Elige el lugar a mano.</Muted>
         ) : null}
       </Card>
+      <PlacePicker visible={placeOpen} onClose={() => setPlaceOpen(false)} onPick={(p) => setPlace(placeToExpense(p))} />
 
       {error ? <Text style={{ color: colors.danger, marginBottom: 12 }}>{error}</Text> : null}
       <Button title="Guardar" onPress={save} disabled={signed == null} />

@@ -18,6 +18,8 @@ export interface Settings {
   userId: string | null;
   /** Caché de tipos de cambio: "YYYY-MM-DD:USD:CAD" -> tasa. */
   fxCache: Record<string, number>;
+  /** Versión del juego de categorías por defecto aplicada. */
+  categoriesVersion?: number;
 }
 
 const DEFAULT_SETTINGS: Settings = {

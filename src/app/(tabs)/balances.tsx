@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
-import { BarRow, Card, Chip, ChipRow, colors, Label, Muted, Row, Screen, styles } from '../../components/ui';
+import { Text, View } from 'react-native';
+import { DateField } from '../../components/DateField';
+import { BarRow, Card, Chip, ChipRow, colors, Label, Muted, Row, Screen } from '../../components/ui';
 import { computeBalance, DIMENSION_LABELS, totalsByCurrency, type BalanceFilter, type Dimension } from '../../lib/balances';
 import { addDays, isValidDay, localDay } from '../../lib/dates';
 import { store, useStoreVersion } from '../../lib/db';
@@ -52,7 +53,7 @@ export default function BalancesScreen() {
   const base = store.settings.baseCurrency;
 
   const events = store.all('events').sort((a, b) => b.start_date.localeCompare(a.start_date));
-  const categories = store.all('categories').sort((a, b) => a.sort_order - b.sort_order);
+  const categories = store.all('categories').filter((c) => !c.archived).sort((a, b) => a.sort_order - b.sort_order);
 
   const result = useMemo(() => {
     // Con un evento elegido se muestran todos sus gastos, sin filtro de fechas,
@@ -85,9 +86,9 @@ export default function BalancesScreen() {
           ))}
         </ChipRow>
         {period === 'custom' && !eventId ? (
-          <Row style={{ marginBottom: 12 }}>
-            <TextInput value={from} onChangeText={setFrom} placeholder="Desde AAAA-MM-DD" style={[styles.input, { flex: 1 }]} />
-            <TextInput value={to} onChangeText={setTo} placeholder="Hasta AAAA-MM-DD" style={[styles.input, { flex: 1 }]} />
+          <Row style={{ marginBottom: 12, alignItems: 'flex-start' }}>
+            <DateField label="Desde" value={from} onChange={setFrom} max={to} />
+            <DateField label="Hasta" value={to} onChange={setTo} min={from} />
           </Row>
         ) : null}
         {events.length ? (
@@ -122,6 +123,11 @@ export default function BalancesScreen() {
           {plural(result.count, 'gasto', 'gastos')}
           {avgDays != null ? ` · media ${formatMoney(avgDays, base)} por día con gastos` : ''}
         </Muted>
+        {result.income ? (
+          <Text style={{ color: colors.ok, marginTop: 4 }}>
+            Ingresos: +{formatMoney(result.income, base)} · balance {formatMoney(result.income - result.total, base)}
+          </Text>
+        ) : null}
         {result.unconverted ? (
           <Text style={{ color: colors.warn, marginTop: 4 }}>
             {plural(result.unconverted, 'gasto', 'gastos')} en otra moneda aún sin tipo de cambio, fuera del total. Se convertirán al

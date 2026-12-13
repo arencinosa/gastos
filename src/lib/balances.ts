@@ -44,6 +44,8 @@ export interface BalanceResult {
   count: number;
   /** Gastos excluidos por no tener aún tipo de cambio. */
   unconverted: number;
+  /** Ingresos del periodo (categorías de tipo ingreso), aparte de los gastos. */
+  income: number;
   rows: BalanceRow[];
 }
 
@@ -110,29 +112,50 @@ function keyFor(e: Expense, dim: Dimension, l: Lookups): { key: string; label: s
   }
 }
 
-export function computeBalance(expenses: Expense[], dim: Dimension, l: Lookups, f: BalanceFilter = {}): BalanceResult {
+export function isIncome(e: Expense, l: Lookups): boolean {
+  const c = e.category_id ? l.categories.get(e.category_id) : undefined;
+  return c?.kind === 'income';
+}
+
+/**
+ * Agrupa los gastos. Los ingresos se suman aparte salvo que se filtre por una
+ * categoría de ingreso. valueOf permite usar otra moneda (la de un evento).
+ */
+export function computeBalance(
+  expenses: Expense[],
+  dim: Dimension,
+  l: Lookups,
+  f: BalanceFilter = {},
+  valueOf: (e: Expense) => number | null | undefined = (e) => e.amount_base,
+): BalanceResult {
   const rows = new Map<string, BalanceRow>();
   let total = 0;
   let count = 0;
   let unconverted = 0;
+  let income = 0;
   for (const e of filterExpenses(expenses, f)) {
-    if (e.amount_base == null) {
+    const value = valueOf(e);
+    if (value == null) {
       unconverted++;
+      continue;
+    }
+    if (!f.categoryId && isIncome(e, l)) {
+      income += value;
       continue;
     }
     const k = keyFor(e, dim, l);
     const row = rows.get(k.key) ?? { ...k, total: 0, count: 0 };
-    row.total += e.amount_base;
+    row.total += value;
     row.count++;
     rows.set(k.key, row);
-    total += e.amount_base;
+    total += value;
     count++;
   }
   const out = [...rows.values()].map((r) => ({ ...r, total: round2(r.total) }));
   if (dim === 'day' || dim === 'month') out.sort((a, b) => b.key.localeCompare(a.key));
   else if (dim === 'event_phase') out.sort((a, b) => a.key.localeCompare(b.key));
   else out.sort((a, b) => b.total - a.total);
-  return { total: round2(total), count, unconverted, rows: out };
+  return { total: round2(total), count, unconverted, income: round2(income), rows: out };
 }
 
 /** Total por moneda original (útil cuando faltan tipos de cambio). */

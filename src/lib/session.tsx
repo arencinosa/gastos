@@ -14,7 +14,8 @@ import {
   type UserKeysRecord,
 } from './crypto';
 import { newId, store } from './db';
-import { DEFAULT_CATEGORIES } from './defaults';
+import { seedCategoriesIfEmpty as seed, upgradeCategories } from './categories';
+import { setActiveKey } from './keyring';
 import { deleteAccountKey, loadAccountKey, saveAccountKey } from './keystore';
 import { supabase } from './supabase';
 import { fillMissingRates, syncAll, type KeyFor } from './sync';
@@ -54,10 +55,7 @@ export function useSession(): SessionCtx {
   return c;
 }
 
-function seedCategoriesIfEmpty() {
-  if (store.all('categories', true).length) return;
-  for (const c of DEFAULT_CATEGORIES) store.insert('categories', { id: newId(), archived: false, ...c });
-}
+const seedCategoriesIfEmpty = () => seed(store, newId);
 
 const SYNC_INTERVAL_MS = 5 * 60 * 1000;
 const SYNC_DEBOUNCE_MS = 3000;
@@ -138,6 +136,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       await store.load();
       if (!supabase) {
         seedCategoriesIfEmpty();
+        upgradeCategories(store, newId);
         if (!cancelled) setReady(true);
         void syncNow();
         return;
@@ -215,6 +214,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const dataKey = dataKeyFrom(accountKey);
     // Fase 1: solo filas personales. En la fase 2 se añaden las claves de grupo.
     keyFor.current = (row) => (row.group_id ? null : dataKey);
+    setActiveKey(userId, dataKey);
     (async () => {
       if (store.settings.userId && store.settings.userId !== userId) await store.reset();
       if (store.settings.userId !== userId || store.all('categories', true).some((c) => !c.owner_id))
@@ -226,9 +226,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const { data } = await supabase.from('profiles').select('base_currency').eq('id', userId).maybeSingle();
       if (data?.base_currency) store.setSettings({ baseCurrency: data.base_currency });
       await syncNow();
+      // tras descargar las categorías de la cuenta, se actualiza el juego por defecto
+      if (store.settings.userId === userId && store.all('categories').length && upgradeCategories(store, newId))
+        await syncNow();
     })().catch((e) => setSyncError(String(e)));
     return () => {
       keyFor.current = () => null;
+      setActiveKey(null, null);
     };
   }, [userId, accountKey, syncNow]);
 

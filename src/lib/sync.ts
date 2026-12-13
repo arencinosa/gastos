@@ -99,24 +99,49 @@ export async function pull(sb: SupabaseClient, store: LocalStore, keyFor: KeyFor
   return n;
 }
 
-/** Completa la conversión de los gastos registrados sin conexión. */
+async function rateFor(store: LocalStore, day: string, from: string, to: string): Promise<number | null> {
+  const key = fxKey(day, from, to);
+  const cached = store.settings.fxCache[key];
+  if (cached != null) return cached;
+  try {
+    const rate = await fetchRate(day, from, to);
+    store.setSettings({ fxCache: { ...store.settings.fxCache, [key]: rate } });
+    return rate;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Completa la conversión de los gastos registrados sin conexión: a la moneda
+ * principal y, si el gasto está en un evento con moneda propia, a la del evento.
+ */
 export async function fillMissingRates(store: LocalStore): Promise<number> {
   let n = 0;
   for (const e of store.all('expenses')) {
-    if (e.amount_base != null) continue;
     const day = localDay(e.spent_at);
-    const key = fxKey(day, e.currency, e.base_currency);
-    let rate = store.settings.fxCache[key];
-    if (rate == null) {
-      try {
-        rate = await fetchRate(day, e.currency, e.base_currency);
-      } catch {
-        continue;
+    const patch: Partial<typeof e> = {};
+    if (e.amount_base == null) {
+      const rate = await rateFor(store, day, e.currency, e.base_currency);
+      if (rate != null) {
+        patch.fx_rate = rate;
+        patch.amount_base = toBase(e.amount, e.currency, e.base_currency, rate);
       }
-      store.setSettings({ fxCache: { ...store.settings.fxCache, [key]: rate } });
     }
-    store.update('expenses', e.id, { fx_rate: rate, amount_base: toBase(e.amount, e.currency, e.base_currency, rate) });
-    n++;
+    const ev = store.get('events', e.event_id);
+    const cur = ev && !ev.deleted_at ? ev.base_currency : null;
+    if (cur && cur !== e.currency && cur !== e.base_currency && (e.event_currency !== cur || e.amount_event == null)) {
+      const rate = await rateFor(store, day, e.currency, cur);
+      if (rate != null) {
+        patch.event_currency = cur;
+        patch.event_fx_rate = rate;
+        patch.amount_event = toBase(e.amount, e.currency, cur, rate);
+      }
+    }
+    if (Object.keys(patch).length) {
+      store.update('expenses', e.id, patch);
+      n++;
+    }
   }
   return n;
 }

@@ -21,6 +21,7 @@ export default function ExpensesScreen() {
     const matches = (e: Expense) => {
       if (!term) return true;
       const hay = [
+        e.name,
         store.get('merchants', e.merchant_id)?.name,
         store.get('categories', e.category_id)?.name,
         store.get('events', e.event_id)?.name,
@@ -42,8 +43,9 @@ export default function ExpensesScreen() {
     const month = localMonth(new Date());
     let monthTotal = 0;
     let todayTotal = 0;
+    const isIncome = (e: Expense) => store.get('categories', e.category_id)?.kind === 'income';
     for (const e of all) {
-      if (e.amount_base == null) continue;
+      if (e.amount_base == null || isIncome(e)) continue;
       if (localMonth(e.spent_at) === month) monthTotal += e.amount_base;
       if (localDay(e.spent_at) === today) todayTotal += e.amount_base;
     }
@@ -52,7 +54,7 @@ export default function ExpensesScreen() {
       todayTotal: round2(todayTotal),
       sections: [...byDay.entries()].map(([day, data]) => ({
         day,
-        total: round2(data.reduce((s, e) => s + (e.amount_base ?? 0), 0)),
+        total: round2(data.reduce((s, e) => s + (isIncome(e) ? 0 : (e.amount_base ?? 0)), 0)),
         data,
       })),
     };
@@ -80,7 +82,7 @@ export default function ExpensesScreen() {
             </View>
             <SyncBadge />
             <TextInput
-              placeholder="Buscar comercio, categoría, evento, ciudad…"
+              placeholder="Buscar nombre, comercio, categoría, evento, ciudad…"
               placeholderTextColor={colors.muted}
               value={q}
               onChangeText={setQ}

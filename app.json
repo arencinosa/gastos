@@ -46,10 +46,23 @@
           "locationWhenInUsePermission": "Gastos usa tu ubicación para anotar el país y la ciudad de cada gasto."
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      "@react-native-community/datetimepicker",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Gastos usa tus fotos para añadir una imagen a tus eventos.",
+          "cameraPermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false
+    },
+    "extra": {
+      "eas": {
+        "projectId": "c55fdc77-a9a2-4774-86a4-c2a5f58b87fd"
+      }
     }
   }
 }

@@ -10,8 +10,15 @@ export function ExpenseRow({ e, showEvent = true }: { e: Expense; showEvent?: bo
   const cat = store.get('categories', e.category_id);
   const mer = store.get('merchants', e.merchant_id);
   const ev = showEvent ? store.get('events', e.event_id) : undefined;
-  const title = mer?.name ?? cat?.name ?? 'Gasto';
-  const details = [localTime(e.spent_at), mer ? cat?.name : null, e.city, ev && !ev.deleted_at ? `🧳 ${ev.name}` : null]
+  const title = e.name || mer?.name || cat?.name || 'Gasto';
+  const income = cat?.kind === 'income';
+  const details = [
+    localTime(e.spent_at),
+    mer && mer.name !== title ? mer.name : null,
+    cat && cat.name !== title ? cat.name : null,
+    e.city,
+    ev && !ev.deleted_at ? `${ev.icon ?? '🧳'} ${ev.name}` : null,
+  ]
     .filter(Boolean)
     .join(' · ');
   return (
@@ -47,7 +54,8 @@ export function ExpenseRow({ e, showEvent = true }: { e: Expense; showEvent?: bo
         </Text>
       </View>
       <View style={{ alignItems: 'flex-end' }}>
-        <Text style={{ fontSize: 15, fontWeight: '700', color: e.amount < 0 ? colors.ok : colors.text }}>
+        <Text style={{ fontSize: 15, fontWeight: '700', color: e.amount < 0 || income ? colors.ok : colors.text }}>
+          {income ? '+' : ''}
           {formatMoney(e.amount, e.currency)}
         </Text>
         {e.currency !== e.base_currency ? (

@@ -5,14 +5,21 @@ App para registrar los gastos del día a día y de los viajes, en Android, iOS y
 
 ## Fase 1: qué incluye
 
-- **Registro rápido**: importe, moneda, categoría, comercio (con autocompletado y categoría aprendida por comercio),
+- **Registro rápido**: nombre del gasto (lo principal en las listas, con autocompletado), importe, moneda
+  (selector con banderas), categoría, comercio (con autocompletado y categoría aprendida por comercio),
   fecha, evento, lugar y nota. Reembolsos como importes negativos.
 - **Ubicación automática**: país y ciudad desde el GPS, editables.
 - **Varias monedas**: cada gasto guarda la moneda original y su conversión a la moneda principal (CAD por defecto)
   con el tipo de cambio de la fecha del gasto ([Frankfurter](https://frankfurter.dev), datos del BCE). Si no hay
   conexión, la conversión se completa al recuperarla. El tipo de cambio se puede corregir a mano.
-- **Categorías** predefinidas y editables (nombre, icono, color, orden, archivar).
-- **Eventos / viajes** con fecha de inicio y fin. Cada gasto se asigna de forma explícita, así entran reservas
+- **Categorías** predefinidas con íconos (restaurantes, cafés, bebidas, mercado, shopping, transporte, vuelos,
+  alojamiento, turismo, actividades, entretenimiento, lavandería, cargos e impuestos, tasa de cambio, otros) y
+  de **ingresos** (salario, regalo, otros), que no cuentan como gasto. Todas editables.
+- **Selectores**: calendario del sistema para fechas y horas, búsqueda de lugares (OpenStreetMap) o ubicación
+  actual.
+- **Eventos / viajes** con ícono, foto (cifrada), lugares (países, regiones y ciudades, con sugerencias a partir
+  de los gastos), resumen de duración y moneda principal propia: se propone al añadir gastos y el total del
+  evento se calcula en ella. Fecha de inicio y fin. Cada gasto se asigna de forma explícita, así entran reservas
   previas y pagos posteriores; la app sugiere el evento cuando la fecha cae dentro del viaje. Cada evento muestra
   el gasto antes, durante y después, por categoría y por ciudad.
 - **Balances** por día, mes, evento, categoría, país, ciudad y comercio, filtrables por periodo, evento y categoría.
@@ -53,8 +60,9 @@ npm run web            # o: npx expo start  (y abrir en Expo Go / emulador)
 
 1. Crea un proyecto en [supabase.com](https://supabase.com/dashboard).
 2. En **SQL Editor**, ejecuta en orden los archivos de `supabase/migrations/`:
-   `20261212000000_init.sql` y `20261212010000_e2ee.sql` (o, con la CLI de Supabase: `supabase link` y
-   `supabase db push`). El segundo borra los datos sin cifrar que hubiera en las tablas de gastos.
+   `20261212000000_init.sql`, `20261212010000_e2ee.sql` y `20261213000000_photos.sql` (o, con la CLI de
+   Supabase: `supabase link` y `supabase db push`). El segundo borra los datos sin cifrar que hubiera en las
+   tablas de gastos; el tercero crea el almacenamiento privado de fotos cifradas.
 3. La URL y la clave *publishable* del proyecto ya están en `src/lib/supabase.ts`. Para otro proyecto, ponlas
    en `.env` (ver `.env.example`).
 4. En **Authentication → URL Configuration**, añade la URL donde publiques la web.

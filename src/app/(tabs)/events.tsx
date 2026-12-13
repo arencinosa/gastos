@@ -4,7 +4,8 @@ import { Fab } from '../../components/Fab';
 import { Card, colors, Muted, Screen, SectionTitle } from '../../components/ui';
 import { formatRange, localDay } from '../../lib/dates';
 import { store, useStoreVersion } from '../../lib/db';
-import { eventStatus, type EventStatus } from '../../lib/events';
+import { eventAmount, eventCurrency, eventStatus, type EventStatus } from '../../lib/events';
+import { flagOf } from '../../lib/places';
 import { formatMoney, plural, round2 } from '../../lib/money';
 
 const STATUS_LABEL: Record<EventStatus, string> = { active: 'En curso', upcoming: 'Próximos', past: 'Pasados' };
@@ -15,11 +16,12 @@ export default function EventsScreen() {
   const base = store.settings.baseCurrency;
   const totals = new Map<string, { total: number; count: number }>();
   for (const e of store.all('expenses')) {
-    if (!e.event_id) continue;
-    const t = totals.get(e.event_id) ?? { total: 0, count: 0 };
-    t.total += e.amount_base ?? 0;
+    const ev = store.get('events', e.event_id);
+    if (!ev || store.get('categories', e.category_id)?.kind === 'income') continue;
+    const t = totals.get(ev.id) ?? { total: 0, count: 0 };
+    t.total += eventAmount(e, ev) ?? 0;
     t.count++;
-    totals.set(e.event_id, t);
+    totals.set(ev.id, t);
   }
   const events = store.all('events').sort((a, b) => b.start_date.localeCompare(a.start_date));
   const groups: EventStatus[] = ['active', 'upcoming', 'past'];
@@ -44,13 +46,19 @@ export default function EventsScreen() {
                   <Pressable key={ev.id} onPress={() => router.push(`/event/${ev.id}`)}>
                     <Card>
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                        <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text, flex: 1 }}>{ev.name}</Text>
+                        <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text, flex: 1 }}>
+                          {ev.icon ? `${ev.icon} ` : ''}
+                          {ev.name}
+                        </Text>
                         <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text }}>
-                          {formatMoney(round2(t?.total ?? 0), base)}
+                          {formatMoney(round2(t?.total ?? 0), eventCurrency(ev, base))}
                         </Text>
                       </View>
                       <Muted>
                         {formatRange(ev.start_date, ev.end_date)} · {plural(t?.count ?? 0, 'gasto', 'gastos')}
+                        {(ev.places ?? []).length
+                          ? ` · ${(ev.places ?? []).map((p) => `${flagOf(p.country_code)} ${p.name}`).join(', ')}`
+                          : ''}
                       </Muted>
                     </Card>
                   </Pressable>

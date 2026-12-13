@@ -3,7 +3,7 @@ import type { Lookups } from './balances';
 import type { Expense } from './types';
 
 export const CSV_HEADERS = [
-  'fecha', 'hora', 'importe', 'moneda', 'tipo_cambio', 'importe_base', 'moneda_base',
+  'fecha', 'hora', 'nombre', 'importe', 'moneda', 'tipo_cambio', 'importe_base', 'moneda_base',
   'categoria', 'comercio', 'evento', 'pais', 'ciudad', 'latitud', 'longitud', 'nota', 'origen', 'id',
 ];
 
@@ -22,6 +22,7 @@ export function expensesToCsv(expenses: Expense[], l: Lookups): string {
       [
         localDay(e.spent_at),
         localTime(e.spent_at),
+        e.name,
         e.amount.toFixed(2),
         e.currency,
         e.fx_rate ?? '',

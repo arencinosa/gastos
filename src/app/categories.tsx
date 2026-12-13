@@ -37,7 +37,7 @@ export default function CategoriesScreen() {
     <Screen>
       <Muted style={{ marginBottom: 12 }}>
         Las categorías archivadas no aparecen al registrar gastos, pero se mantienen en los gastos antiguos y en los
-        balances.
+        balances. Las de tipo «Ingreso» (salario, regalos…) no cuentan como gasto.
       </Muted>
       {cats.map((c, i) => (
         <CategoryRow key={c.id} c={c} first={i === 0} last={i === cats.length - 1} onMove={(d) => move(c, d)} />
@@ -98,6 +98,12 @@ function CategoryRow({ c, first, last, onMove }: { c: Category; first: boolean; 
       <Row style={{ marginTop: 8 }}>
         <Button small kind="secondary" title="↑" onPress={() => onMove(-1)} disabled={first} />
         <Button small kind="secondary" title="↓" onPress={() => onMove(1)} disabled={last} />
+        <Button
+          small
+          kind="secondary"
+          title={c.kind === 'income' ? 'Ingreso' : 'Gasto'}
+          onPress={() => store.update('categories', c.id, { kind: c.kind === 'income' ? 'expense' : 'income' })}
+        />
         <Button
           small
           kind="secondary"
