@@ -1,18 +1,21 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { SectionList, Text, TextInput, View } from 'react-native';
+import { RefreshControl, SectionList, Text, TextInput, View } from 'react-native';
 import { ExpenseRow } from '../../components/ExpenseRow';
 import { Fab } from '../../components/Fab';
 import { SyncBadge } from '../../components/SyncBadge';
 import { colors, styles } from '../../components/ui';
 import { formatDay, localDay, localMonth } from '../../lib/dates';
 import { store, useStoreVersion } from '../../lib/db';
+import { useSession } from '../../lib/session';
 import { formatMoney, round2 } from '../../lib/money';
 import type { Expense } from '../../lib/types';
 
 export default function ExpensesScreen() {
   const v = useStoreVersion();
   const [q, setQ] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
+  const { syncNow } = useSession();
   const base = store.settings.baseCurrency;
 
   const { sections, monthTotal, todayTotal } = useMemo(() => {
@@ -103,6 +106,16 @@ export default function ExpensesScreen() {
           </Text>
         }
         stickySectionHeadersEnabled={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={async () => {
+              setRefreshing(true);
+              await syncNow();
+              setRefreshing(false);
+            }}
+          />
+        }
       />
       <Fab a11y="Nuevo gasto" onPress={() => router.push('/expense/new')} />
     </View>

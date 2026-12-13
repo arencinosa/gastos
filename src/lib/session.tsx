@@ -58,7 +58,7 @@ export function useSession(): SessionCtx {
 
 const seedCategoriesIfEmpty = () => seed(store, newId);
 
-const SYNC_INTERVAL_MS = 5 * 60 * 1000;
+const SYNC_INTERVAL_MS = 2 * 60 * 1000;
 const SYNC_DEBOUNCE_MS = 3000;
 
 function translateAuthError(m: string): string {
@@ -259,7 +259,26 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       timer = setTimeout(() => void syncNow(), SYNC_DEBOUNCE_MS);
     });
     const interval = setInterval(() => void syncNow(), SYNC_INTERVAL_MS);
+    // Avisos en tiempo real de cambios hechos en otros dispositivos.
+    let rtTimer: ReturnType<typeof setTimeout> | null = null;
+    const poke = () => {
+      if (rtTimer) clearTimeout(rtTimer);
+      rtTimer = setTimeout(() => void syncNow(), 800);
+    };
+    const channel =
+      supabase && userId
+        ? (['categories', 'merchants', 'events', 'expenses'] as const)
+            .reduce(
+              (ch, table) =>
+                ch.on('postgres_changes', { event: '*', schema: 'public', table, filter: `owner_id=eq.${userId}` }, poke),
+              supabase.channel(`gastos-${userId}`),
+            )
+            .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${userId}` }, poke)
+            .subscribe()
+        : null;
     return () => {
+      if (rtTimer) clearTimeout(rtTimer);
+      if (channel) void supabase?.removeChannel(channel);
       netSub();
       appSub.remove();
       unsub();
