@@ -1,0 +1,173 @@
+import { useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import Svg, { Circle, Path } from 'react-native-svg';
+import { computeBalance, type BalanceFilter, type BalanceRow, type Dimension, type Lookups } from '../lib/balances';
+import { formatMoney } from '../lib/money';
+import { flagOf } from '../lib/places';
+import type { Expense } from '../lib/types';
+import { Chip, ChipRow, colors, SectionTitle } from './ui';
+
+/** Orden fijo de colores para las porciones que no traen el suyo. */
+const PALETTE = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
+const OTHER = '#9CA3AF';
+const MAX_SLICES = 7;
+
+export interface AnalysisOption {
+  dim: Dimension;
+  label: string;
+}
+
+interface Slice {
+  row: BalanceRow;
+  color: string;
+  fraction: number;
+  other?: boolean;
+}
+
+function slicesOf(rows: BalanceRow[], total: number, dim: Dimension): Slice[] {
+  const positive = rows.filter((r) => r.total > 0);
+  // los periodos se leen en orden cronológico
+  if (dim === 'day' || dim === 'week' || dim === 'month') positive.sort((a, b) => a.key.localeCompare(b.key));
+  const head = positive.slice(0, positive.length > MAX_SLICES + 1 ? MAX_SLICES : MAX_SLICES + 1);
+  const rest = positive.slice(head.length);
+  const out: Slice[] = head.map((row, i) => ({
+    row,
+    color: PALETTE[i % PALETTE.length],
+    fraction: total ? row.total / total : 0,
+  }));
+  if (rest.length) {
+    const sum = rest.reduce((s, r) => s + r.total, 0);
+    out.push({
+      row: { key: '__other', label: `Otros (${rest.length})`, total: sum, count: rest.reduce((s, r) => s + r.count, 0) },
+      color: OTHER,
+      fraction: total ? sum / total : 0,
+      other: true,
+    });
+  }
+  return out;
+}
+
+function arc(cx: number, cy: number, r: number, start: number, end: number): string {
+  const p = (a: number) => [cx + r * Math.sin(a), cy - r * Math.cos(a)];
+  const [x1, y1] = p(start);
+  const [x2, y2] = p(end);
+  return `M ${x1} ${y1} A ${r} ${r} 0 ${end - start > Math.PI ? 1 : 0} 1 ${x2} ${y2}`;
+}
+
+function Donut({ slices, size = 168, total, currency }: { slices: Slice[]; size?: number; total: number; currency: string }) {
+  const stroke = 26;
+  const r = (size - stroke) / 2;
+  const c = size / 2;
+  const gap = slices.length > 1 ? 0.025 : 0; // pequeño hueco entre porciones
+  let a = 0;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <Svg width={size} height={size} style={{ position: 'absolute' }}>
+        {slices.length === 1 ? (
+          <Circle cx={c} cy={c} r={r} stroke={slices[0].color} strokeWidth={stroke} fill="none" />
+        ) : (
+          slices.map((s) => {
+            const start = a;
+            a += s.fraction * Math.PI * 2;
+            const end = Math.max(start + 0.001, a - gap);
+            return <Path key={s.row.key} d={arc(c, c, r, start, end)} stroke={s.color} strokeWidth={stroke} fill="none" />;
+          })
+        )}
+      </Svg>
+      <Text style={{ fontSize: 12, color: colors.muted }}>Total</Text>
+      <Text style={{ fontSize: 15, fontWeight: '800', color: colors.text }} numberOfLines={1} adjustsFontSizeToFit>
+        {formatMoney(total, currency)}
+      </Text>
+    </View>
+  );
+}
+
+/**
+ * Análisis comparativo: gráfico circular con su leyenda (importe y porcentaje)
+ * para la dimensión elegida. Tocar una fila abre su desglose.
+ */
+export function Analysis({
+  expenses,
+  lookups,
+  options,
+  currency,
+  filter = {},
+  valueOf,
+  onOpen,
+}: {
+  expenses: Expense[];
+  lookups: Lookups;
+  options: AnalysisOption[];
+  currency: string;
+  filter?: BalanceFilter;
+  valueOf?: (e: Expense) => number | null | undefined;
+  onOpen?: (dim: Dimension, key: string, label: string) => void;
+}) {
+  const [dim, setDim] = useState<Dimension>(options[0].dim);
+  const result = computeBalance(expenses, dim, lookups, filter, valueOf);
+  const slices = slicesOf(result.rows, result.total, dim);
+  const label = (s: Slice) =>
+    dim === 'country' && !s.other ? `${flagOf(s.row.key.length === 2 ? s.row.key : null)} ${s.row.label}` : `${s.row.icon ? s.row.icon + ' ' : ''}${s.row.label}`;
+  return (
+    <View>
+      <SectionTitle>Análisis</SectionTitle>
+      <ChipRow>
+        {options.map((o) => (
+          <Chip key={o.dim} label={o.label} selected={dim === o.dim} onPress={() => setDim(o.dim)} />
+        ))}
+      </ChipRow>
+      {!slices.length ? (
+        <Text style={{ color: colors.muted }}>Aún no hay gastos que comparar.</Text>
+      ) : (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16, alignItems: 'center', marginTop: 4 }}>
+          <Donut slices={slices} total={result.total} currency={currency} />
+          <View style={{ flex: 1, minWidth: 200 }}>
+            {slices.map((s) => (
+              <Pressable
+                key={s.row.key}
+                disabled={!onOpen || s.other}
+                onPress={() => onOpen?.(dim, s.row.key, s.row.label)}
+                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', paddingVertical: 6, gap: 8, opacity: pressed ? 0.6 : 1 })}
+              >
+                <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: s.color }} />
+                <Text style={{ flex: 1, color: colors.text, fontSize: 14 }} numberOfLines={1}>
+                  {label(s)}
+                </Text>
+                <Text style={{ color: colors.muted, fontSize: 13, width: 42, textAlign: 'right' }}>
+                  {Math.round(s.fraction * 100)}%
+                </Text>
+                <Text style={{ color: colors.text, fontSize: 14, fontWeight: '600', minWidth: 80, textAlign: 'right' }}>
+                  {formatMoney(s.row.total, currency)}
+                  {onOpen && !s.other ? <Text style={{ color: colors.muted }}>{' ›'}</Text> : null}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      )}
+    </View>
+  );
+}
+
+/** Cifra destacada en una tarjeta pequeña. */
+export function StatTile({ label, value, sub }: { label: string; value: string; sub?: string }) {
+  return (
+    <View
+      style={{
+        flexGrow: 1,
+        flexBasis: 100,
+        backgroundColor: colors.card,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: colors.border,
+        padding: 14,
+      }}
+    >
+      <Text style={{ fontSize: 12, color: colors.muted }}>{label}</Text>
+      <Text style={{ fontSize: 22, fontWeight: '800', color: colors.text, marginTop: 2 }} numberOfLines={1} adjustsFontSizeToFit>
+        {value}
+      </Text>
+      {sub ? <Text style={{ fontSize: 12, color: colors.muted, marginTop: 2 }}>{sub}</Text> : null}
+    </View>
+  );
+}

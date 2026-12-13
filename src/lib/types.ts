@@ -8,8 +8,12 @@ export interface SyncRow {
   deleted_at: string | null;
 }
 
+export type CategoryKind = 'expense' | 'income';
+
 export interface Category extends SyncRow {
   name: string;
+  /** Ingresos (salario, regalos...) no cuentan como gasto en los balances. */
+  kind?: CategoryKind;
   icon: string | null;
   color: string | null;
   sort_order: number;
@@ -22,17 +26,36 @@ export interface Merchant extends SyncRow {
   default_category_id: string | null;
 }
 
+/** Un lugar: país, región o ciudad. */
+export interface Place {
+  kind: 'country' | 'region' | 'city';
+  name: string;
+  city: string | null;
+  region: string | null;
+  country: string | null;
+  country_code: string | null;
+  latitude: number | null;
+  longitude: number | null;
+}
+
 export interface TripEvent extends SyncRow {
   name: string;
   start_date: string; // YYYY-MM-DD
   end_date: string; // YYYY-MM-DD
+  /** Moneda principal del viaje: se propone al añadir gastos y se usa para el total. */
   base_currency: string | null;
   note: string | null;
+  icon?: string | null;
+  /** Foto cifrada en Supabase Storage. */
+  photo_id?: string | null;
+  places?: Place[];
 }
 
 export type ExpenseSource = 'manual' | 'receipt' | 'email' | 'bank' | 'import';
 
 export interface Expense extends SyncRow {
+  /** Nombre del gasto: lo principal al mostrarlo. */
+  name?: string | null;
   paid_by: string | null;
   event_id: string | null;
   category_id: string | null;
@@ -42,6 +65,10 @@ export interface Expense extends SyncRow {
   base_currency: string;
   fx_rate: number | null;
   amount_base: number | null;
+  /** Importe en la moneda del evento asignado, si tiene una distinta. */
+  event_currency?: string | null;
+  event_fx_rate?: number | null;
+  amount_event?: number | null;
   spent_at: string; // ISO con zona
   country_code: string | null;
   country: string | null;
@@ -51,6 +78,10 @@ export interface Expense extends SyncRow {
   longitude: number | null;
   note: string | null;
   source: ExpenseSource;
+  /** Repartir el importe a partes iguales en N días seguidos desde spent_at (p. ej. alojamiento). */
+  spread_days?: number | null;
+  /** No contar en el promedio diario (p. ej. vuelos o reservas grandes). */
+  exclude_from_average?: boolean | null;
 }
 
 export interface Tables {

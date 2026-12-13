@@ -1,18 +1,22 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { SectionList, Text, TextInput, View } from 'react-native';
+import { RefreshControl, SectionList, Text, TextInput, View } from 'react-native';
 import { ExpenseRow } from '../../components/ExpenseRow';
 import { Fab } from '../../components/Fab';
 import { SyncBadge } from '../../components/SyncBadge';
 import { colors, styles } from '../../components/ui';
 import { formatDay, localDay, localMonth } from '../../lib/dates';
 import { store, useStoreVersion } from '../../lib/db';
+import { useSession } from '../../lib/session';
 import { formatMoney, round2 } from '../../lib/money';
+import { expandSpread } from '../../lib/spread';
 import type { Expense } from '../../lib/types';
 
 export default function ExpensesScreen() {
   const v = useStoreVersion();
   const [q, setQ] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
+  const { syncNow } = useSession();
   const base = store.settings.baseCurrency;
 
   const { sections, monthTotal, todayTotal } = useMemo(() => {
@@ -21,6 +25,7 @@ export default function ExpensesScreen() {
     const matches = (e: Expense) => {
       if (!term) return true;
       const hay = [
+        e.name,
         store.get('merchants', e.merchant_id)?.name,
         store.get('categories', e.category_id)?.name,
         store.get('events', e.event_id)?.name,
@@ -42,8 +47,10 @@ export default function ExpensesScreen() {
     const month = localMonth(new Date());
     let monthTotal = 0;
     let todayTotal = 0;
-    for (const e of all) {
-      if (e.amount_base == null) continue;
+    const isIncome = (e: Expense) => store.get('categories', e.category_id)?.kind === 'income';
+    // los gastos repartidos cuentan una parte en cada día
+    for (const e of expandSpread(all)) {
+      if (e.amount_base == null || isIncome(e)) continue;
       if (localMonth(e.spent_at) === month) monthTotal += e.amount_base;
       if (localDay(e.spent_at) === today) todayTotal += e.amount_base;
     }
@@ -52,7 +59,7 @@ export default function ExpensesScreen() {
       todayTotal: round2(todayTotal),
       sections: [...byDay.entries()].map(([day, data]) => ({
         day,
-        total: round2(data.reduce((s, e) => s + (e.amount_base ?? 0), 0)),
+        total: round2(data.reduce((s, e) => s + (isIncome(e) ? 0 : (e.amount_base ?? 0)), 0)),
         data,
       })),
     };
@@ -73,14 +80,16 @@ export default function ExpensesScreen() {
                 <Text style={styles.muted}>Hoy</Text>
                 <Text style={{ fontSize: 20, fontWeight: '700', color: colors.text }}>{formatMoney(todayTotal, base)}</Text>
               </View>
+              <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 }}>
+                <SyncBadge />
+              </View>
               <View style={{ alignItems: 'flex-end' }}>
                 <Text style={styles.muted}>Este mes</Text>
                 <Text style={{ fontSize: 20, fontWeight: '700', color: colors.text }}>{formatMoney(monthTotal, base)}</Text>
               </View>
             </View>
-            <SyncBadge />
             <TextInput
-              placeholder="Buscar comercio, categoría, evento, ciudad…"
+              placeholder="Buscar nombre, comercio, categoría, evento, ciudad…"
               placeholderTextColor={colors.muted}
               value={q}
               onChangeText={setQ}
@@ -101,6 +110,16 @@ export default function ExpensesScreen() {
           </Text>
         }
         stickySectionHeadersEnabled={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={async () => {
+              setRefreshing(true);
+              await syncNow();
+              setRefreshing(false);
+            }}
+          />
+        }
       />
       <Fab a11y="Nuevo gasto" onPress={() => router.push('/expense/new')} />
     </View>

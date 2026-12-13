@@ -14,9 +14,11 @@ import {
   type UserKeysRecord,
 } from './crypto';
 import { newId, store } from './db';
-import { DEFAULT_CATEGORIES } from './defaults';
+import { seedCategoriesIfEmpty as seed, upgradeCategories } from './categories';
+import { setActiveKey } from './keyring';
 import { deleteAccountKey, loadAccountKey, saveAccountKey } from './keystore';
 import { supabase } from './supabase';
+import { syncPrefs } from './prefs';
 import { fillMissingRates, syncAll, type KeyFor } from './sync';
 
 export type SyncState = 'idle' | 'syncing' | 'error' | 'offline' | 'local';
@@ -54,12 +56,9 @@ export function useSession(): SessionCtx {
   return c;
 }
 
-function seedCategoriesIfEmpty() {
-  if (store.all('categories', true).length) return;
-  for (const c of DEFAULT_CATEGORIES) store.insert('categories', { id: newId(), archived: false, ...c });
-}
+const seedCategoriesIfEmpty = () => seed(store, newId);
 
-const SYNC_INTERVAL_MS = 5 * 60 * 1000;
+const SYNC_INTERVAL_MS = 2 * 60 * 1000;
 const SYNC_DEBOUNCE_MS = 3000;
 
 function translateAuthError(m: string): string {
@@ -119,6 +118,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       do {
         again.current = false;
         await syncAll(supabase, store, keyFor.current);
+        const k = keyFor.current({ group_id: null });
+        if (k) await syncPrefs(supabase, store, store.settings.userId, k);
       } while (again.current);
       setSyncState('idle');
       setSyncError(null);
@@ -138,6 +139,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       await store.load();
       if (!supabase) {
         seedCategoriesIfEmpty();
+        upgradeCategories(store, newId);
         if (!cancelled) setReady(true);
         void syncNow();
         return;
@@ -215,6 +217,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const dataKey = dataKeyFrom(accountKey);
     // Fase 1: solo filas personales. En la fase 2 se añaden las claves de grupo.
     keyFor.current = (row) => (row.group_id ? null : dataKey);
+    setActiveKey(userId, dataKey);
     (async () => {
       if (store.settings.userId && store.settings.userId !== userId) await store.reset();
       if (store.settings.userId !== userId || store.all('categories', true).some((c) => !c.owner_id))
@@ -226,9 +229,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const { data } = await supabase.from('profiles').select('base_currency').eq('id', userId).maybeSingle();
       if (data?.base_currency) store.setSettings({ baseCurrency: data.base_currency });
       await syncNow();
+      // tras descargar las categorías de la cuenta, se actualiza el juego por defecto
+      if (store.settings.userId === userId && store.all('categories').length && upgradeCategories(store, newId))
+        await syncNow();
     })().catch((e) => setSyncError(String(e)));
     return () => {
       keyFor.current = () => null;
+      setActiveKey(null, null);
     };
   }, [userId, accountKey, syncNow]);
 
@@ -247,12 +254,31 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     });
     let timer: ReturnType<typeof setTimeout> | null = null;
     const unsub = store.subscribe(() => {
-      if (!supabase || !store.pendingCount() || syncing.current) return;
+      if (!supabase || (!store.pendingCount() && !store.settings.prefsDirty) || syncing.current) return;
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => void syncNow(), SYNC_DEBOUNCE_MS);
     });
     const interval = setInterval(() => void syncNow(), SYNC_INTERVAL_MS);
+    // Avisos en tiempo real de cambios hechos en otros dispositivos.
+    let rtTimer: ReturnType<typeof setTimeout> | null = null;
+    const poke = () => {
+      if (rtTimer) clearTimeout(rtTimer);
+      rtTimer = setTimeout(() => void syncNow(), 800);
+    };
+    const channel =
+      supabase && userId
+        ? (['categories', 'merchants', 'events', 'expenses'] as const)
+            .reduce(
+              (ch, table) =>
+                ch.on('postgres_changes', { event: '*', schema: 'public', table, filter: `owner_id=eq.${userId}` }, poke),
+              supabase.channel(`gastos-${userId}`),
+            )
+            .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${userId}` }, poke)
+            .subscribe()
+        : null;
     return () => {
+      if (rtTimer) clearTimeout(rtTimer);
+      if (channel) void supabase?.removeChannel(channel);
       netSub();
       appSub.remove();
       unsub();

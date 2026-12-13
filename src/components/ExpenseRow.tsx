@@ -1,19 +1,37 @@
 import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import { localTime } from '../lib/dates';
+import { DEFAULT_LIST_FIELDS, type ListField } from '../lib/listFields';
+import { flagFor } from '../lib/places';
 import { store } from '../lib/db';
 import { formatMoney } from '../lib/money';
+import { spreadDays } from '../lib/spread';
 import type { Expense } from '../lib/types';
 import { colors } from './ui';
 
 export function ExpenseRow({ e, showEvent = true }: { e: Expense; showEvent?: boolean }) {
   const cat = store.get('categories', e.category_id);
   const mer = store.get('merchants', e.merchant_id);
-  const ev = showEvent ? store.get('events', e.event_id) : undefined;
-  const title = mer?.name ?? cat?.name ?? 'Gasto';
-  const details = [localTime(e.spent_at), mer ? cat?.name : null, e.city, ev && !ev.deleted_at ? `🧳 ${ev.name}` : null]
+  const ev = store.get('events', e.event_id);
+  const title = e.name || mer?.name || cat?.name || 'Gasto';
+  const income = cat?.kind === 'income';
+  const fields = store.settings.listFields ?? DEFAULT_LIST_FIELDS;
+  const place = [e.city, e.city ? null : e.region, e.country && !e.city ? e.country : null].filter(Boolean).join(', ');
+  const parts: Record<ListField, string | null> = {
+    note: e.note,
+    place: place ? `${flagFor(e.country_code, e.country)} ${place}` : null,
+    category: cat && cat.name !== title ? `${cat.icon ? cat.icon + ' ' : ''}${cat.name}` : null,
+    merchant: mer && mer.name !== title ? mer.name : null,
+    event: showEvent && ev && !ev.deleted_at ? `${ev.icon ?? '🧳'} ${ev.name}` : null,
+    time: localTime(e.spent_at),
+    currency: null,
+  };
+  const n = spreadDays(e);
+  const flags = [n > 1 ? `↔ ${n} días` : null, e.exclude_from_average ? 'fuera del promedio' : null];
+  const details = [...flags, ...fields.map((f) => parts[f])]
     .filter(Boolean)
     .join(' · ');
+  const showConverted = fields.includes('currency') && e.currency !== e.base_currency;
   return (
     <Pressable
       onPress={() => router.push(`/expense/${e.id}`)}
@@ -41,16 +59,16 @@ export function ExpenseRow({ e, showEvent = true }: { e: Expense; showEvent?: bo
         <Text style={{ fontSize: 15, color: colors.text, fontWeight: '600' }} numberOfLines={1}>
           {title}
         </Text>
-        <Text style={{ fontSize: 12, color: colors.muted }} numberOfLines={1}>
+        <Text style={{ fontSize: 12, color: colors.muted }} numberOfLines={2}>
           {details}
-          {e.note ? ` · ${e.note}` : ''}
         </Text>
       </View>
       <View style={{ alignItems: 'flex-end' }}>
-        <Text style={{ fontSize: 15, fontWeight: '700', color: e.amount < 0 ? colors.ok : colors.text }}>
+        <Text style={{ fontSize: 15, fontWeight: '700', color: e.amount < 0 || income ? colors.ok : colors.text }}>
+          {income ? '+' : ''}
           {formatMoney(e.amount, e.currency)}
         </Text>
-        {e.currency !== e.base_currency ? (
+        {showConverted ? (
           <Text style={{ fontSize: 12, color: e.amount_base == null ? colors.warn : colors.muted }}>
             {e.amount_base == null ? 'sin convertir' : `≈ ${formatMoney(e.amount_base, e.base_currency)}`}
           </Text>

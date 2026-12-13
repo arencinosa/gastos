@@ -1,0 +1,141 @@
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, Text, TextInput } from 'react-native';
+import { currentPlace } from '../lib/location';
+import { flagOf, PLACE_KIND_LABEL, searchPlaces } from '../lib/places';
+import type { Place } from '../lib/types';
+import { Sheet } from './Sheet';
+import { colors, Muted, styles } from './ui';
+
+export function placeFromGeo(g: NonNullable<Awaited<ReturnType<typeof currentPlace>>>): Place {
+  return {
+    kind: g.city ? 'city' : g.region ? 'region' : 'country',
+    name: g.city ?? g.region ?? g.country ?? 'Ubicación actual',
+    city: g.city,
+    region: g.region,
+    country: g.country,
+    country_code: g.country_code,
+    latitude: g.latitude,
+    longitude: g.longitude,
+  };
+}
+
+/** Selector de lugares: búsqueda por nombre o ubicación actual. */
+export function PlacePicker({
+  visible,
+  onClose,
+  onPick,
+  title = 'Lugar',
+}: {
+  visible: boolean;
+  onClose: () => void;
+  onPick: (p: Place) => void;
+  title?: string;
+}) {
+  const [q, setQ] = useState('');
+  const [results, setResults] = useState<Place[]>([]);
+  const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle');
+  const [errorText, setErrorText] = useState<string | null>(null);
+  const [locating, setLocating] = useState(false);
+
+  useEffect(() => {
+    if (q.trim().length < 2) return;
+    let cancelled = false;
+    const t = setTimeout(() => {
+      setStatus('loading');
+      searchPlaces(q)
+        .then((r) => {
+          if (cancelled) return;
+          setResults(r);
+          setStatus('idle');
+        })
+        .catch((e: unknown) => {
+          if (cancelled) return;
+          setErrorText(e instanceof Error ? e.message : String(e));
+          setStatus('error');
+        });
+    }, 500);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [q]);
+
+  const pick = (p: Place) => {
+    onPick(p);
+    setQ('');
+    setResults([]);
+    onClose();
+  };
+
+  return (
+    <Sheet
+      visible={visible}
+      title={title}
+      onClose={onClose}
+      header={
+        <TextInput
+          value={q}
+          onChangeText={setQ}
+          placeholder="Buscar ciudad, región o país"
+          placeholderTextColor={colors.muted}
+          autoFocus
+          style={[styles.input, { marginBottom: 4 }]}
+        />
+      }
+    >
+      <Pressable
+        onPress={async () => {
+          setLocating(true);
+          const g = await currentPlace();
+          setLocating(false);
+          if (g) pick(placeFromGeo(g));
+          else {
+            setErrorText('No se pudo obtener tu ubicación (¿permiso de ubicación?).');
+            setStatus('error');
+          }
+        }}
+        style={{ paddingVertical: 12, flexDirection: 'row', gap: 10, alignItems: 'center' }}
+      >
+        <Text style={{ fontSize: 20 }}>📍</Text>
+        <Text style={{ color: colors.primary, fontSize: 16 }}>Usar mi ubicación actual</Text>
+        {locating ? <ActivityIndicator /> : null}
+      </Pressable>
+      {status === 'loading' ? <ActivityIndicator style={{ marginVertical: 12 }} /> : null}
+      {status === 'error' ? (
+        <Muted>
+          No se pudo buscar. Comprueba la conexión.{errorText ? ` (${errorText})` : ''}
+        </Muted>
+      ) : null}
+      {q.trim().length >= 2
+        ? results.map((p, i) => (
+            <Pressable
+              key={`${p.kind}-${p.name}-${p.country_code}-${i}`}
+              onPress={() => pick(p)}
+              style={({ pressed }) => ({
+                paddingVertical: 10,
+                flexDirection: 'row',
+                gap: 10,
+                alignItems: 'center',
+                opacity: pressed ? 0.6 : 1,
+              })}
+            >
+              <Text style={{ fontSize: 22 }}>{flagOf(p.country_code)}</Text>
+              <Text style={{ flex: 1, color: colors.text, fontSize: 16 }}>
+                {p.name}
+                <Text style={{ color: colors.muted, fontSize: 13 }}>
+                  {'  '}
+                  {[PLACE_KIND_LABEL[p.kind], p.kind !== 'region' ? p.region : null, p.kind !== 'country' ? p.country : null]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </Text>
+              </Text>
+            </Pressable>
+          ))
+        : null}
+      {q.trim().length >= 2 && status === 'idle' && !results.length ? <Muted>Sin resultados.</Muted> : null}
+      <Muted style={{ marginTop: 16, fontSize: 12 }}>
+        Búsqueda con OpenStreetMap. Solo se envía el texto que escribes.
+      </Muted>
+    </Sheet>
+  );
+}

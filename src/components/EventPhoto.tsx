@@ -1,0 +1,25 @@
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Image, View } from 'react-native';
+import { loadPhoto } from '../lib/photos';
+import { colors } from './ui';
+
+/** Foto de un evento: se descarga y descifra en el dispositivo. */
+export function EventPhoto({ photoId, ownerId, height = 180 }: { photoId: string; ownerId: string; height?: number }) {
+  const [uri, setUri] = useState<{ id: string; uri: string | null } | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    loadPhoto(photoId, ownerId).then((u) => !cancelled && setUri({ id: photoId, uri: u }));
+    return () => {
+      cancelled = true;
+    };
+  }, [photoId, ownerId]);
+  const current = uri?.id === photoId ? uri : null;
+  if (!current)
+    return (
+      <View style={{ height, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.border, borderRadius: 12 }}>
+        <ActivityIndicator />
+      </View>
+    );
+  if (!current.uri) return null;
+  return <Image source={{ uri: current.uri }} style={{ width: '100%', height, borderRadius: 12 }} resizeMode="cover" />;
+}

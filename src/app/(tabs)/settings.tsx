@@ -1,20 +1,22 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Switch, Text, TextInput, View } from 'react-native';
-import { Button, Card, Chip, ChipRow, colors, Label, Muted, Row, Screen, styles } from '../../components/ui';
+import { CurrencyPicker } from '../../components/CurrencyPicker';
+import { Switch, Text, View } from 'react-native';
+import { Button, Card, colors, Label, Muted, Row, Screen } from '../../components/ui';
 import { expensesToCsv } from '../../lib/csv';
 import { localDay } from '../../lib/dates';
 import { store, useStoreVersion } from '../../lib/db';
 import { shareTextFile } from '../../lib/exportFile';
-import { COMMON_CURRENCIES } from '../../lib/money';
+import { DEFAULT_LIST_FIELDS, LIST_FIELD_LABELS, listFieldOrder, moveField, toggleField, type ListField } from '../../lib/listFields';
+import { setSyncedPrefs } from '../../lib/prefs';
 import { useSession } from '../../lib/session';
 
 export default function SettingsScreen() {
   useStoreVersion();
   const { session, localOnly, syncState, lastSyncAt, syncError, syncNow, signOut, setBaseCurrency } = useSession();
-  const [other, setOther] = useState('');
   const base = store.settings.baseCurrency;
   const pending = store.pendingCount();
+  const fields = store.settings.listFields ?? DEFAULT_LIST_FIELDS;
+  const setFields = (listFields: ListField[]) => setSyncedPrefs(store, { listFields });
 
   const exportAll = () => {
     const lookups = { categories: store.map('categories'), merchants: store.map('merchants'), events: store.map('events') };
@@ -59,22 +61,7 @@ export default function SettingsScreen() {
           Los balances se muestran en esta moneda. Los gastos ya registrados conservan la conversión con la que se
           guardaron.
         </Muted>
-        <ChipRow>
-          {Array.from(new Set([...COMMON_CURRENCIES, base])).map((c) => (
-            <Chip key={c} label={c} selected={base === c} onPress={() => void setBaseCurrency(c)} />
-          ))}
-          <TextInput
-            value={other}
-            onChangeText={(t) => {
-              const up = t.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3);
-              setOther(up);
-              if (up.length === 3) void setBaseCurrency(up);
-            }}
-            placeholder="Otra"
-            placeholderTextColor={colors.muted}
-            style={[styles.input, { paddingVertical: 6, width: 70, fontSize: 14 }]}
-          />
-        </ChipRow>
+        <CurrencyPicker value={base} onChange={(c) => c && void setBaseCurrency(c)} suggested={[base, 'CAD', 'USD', 'EUR']} />
       </Card>
 
       <Card>
@@ -88,6 +75,31 @@ export default function SettingsScreen() {
             onValueChange={(autoLocation) => store.setSettings({ autoLocation })}
           />
         </Row>
+      </Card>
+
+      <Card>
+        <Label>Lista de gastos</Label>
+        <Muted style={{ marginBottom: 8 }}>
+          Qué se muestra bajo el nombre de cada gasto, y en qué orden. Se aplica en todos tus dispositivos.
+        </Muted>
+        {listFieldOrder(fields).map(({ field, on }, i) => (
+          <Row key={field} style={{ paddingVertical: 4 }}>
+            <Switch value={on} onValueChange={() => setFields(toggleField(fields, field))} />
+            <Text style={{ flex: 1, color: on ? colors.text : colors.muted }}>{LIST_FIELD_LABELS[field]}</Text>
+            {on ? (
+              <>
+                <Button small kind="secondary" title="↑" disabled={i === 0} onPress={() => setFields(moveField(fields, field, -1))} />
+                <Button
+                  small
+                  kind="secondary"
+                  title="↓"
+                  disabled={i === fields.length - 1}
+                  onPress={() => setFields(moveField(fields, field, 1))}
+                />
+              </>
+            ) : null}
+          </Row>
+        ))}
       </Card>
 
       <Card>

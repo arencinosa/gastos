@@ -1,9 +1,12 @@
-import { localDay, localMonth, formatDay, formatMonth } from './dates';
+import { resolveCountryCode } from './countries';
+import { addDays, localDay, localMonth, formatDay, formatMonth } from './dates';
 import { round2 } from './money';
+import { expandSpread } from './spread';
 import type { Category, Expense, Merchant, TripEvent } from './types';
 
 export type Dimension =
   | 'day'
+  | 'week'
   | 'month'
   | 'event'
   | 'category'
@@ -14,6 +17,7 @@ export type Dimension =
 
 export const DIMENSION_LABELS: Record<Dimension, string> = {
   day: 'Día',
+  week: 'Semana',
   month: 'Mes',
   event: 'Evento',
   category: 'Categoría',
@@ -44,6 +48,10 @@ export interface BalanceResult {
   count: number;
   /** Gastos excluidos por no tener aún tipo de cambio. */
   unconverted: number;
+  /** Ingresos del periodo (categorías de tipo ingreso), aparte de los gastos. */
+  income: number;
+  /** Parte del total que no cuenta para el promedio diario. */
+  excluded: number;
   rows: BalanceRow[];
 }
 
@@ -66,11 +74,19 @@ export function filterExpenses(expenses: Expense[], f: BalanceFilter): Expense[]
   });
 }
 
-function keyFor(e: Expense, dim: Dimension, l: Lookups): { key: string; label: string; icon?: string | null; color?: string | null } {
+export function dimensionKey(e: Expense, dim: Dimension, l: Lookups): { key: string; label: string; icon?: string | null; color?: string | null } {
   switch (dim) {
     case 'day': {
       const d = localDay(e.spent_at);
       return { key: d, label: formatDay(d) };
+    }
+    case 'week': {
+      // semanas de lunes a domingo
+      const d = localDay(e.spent_at);
+      const [y, m, dd] = d.split('-').map(Number);
+      const dow = (new Date(y, m - 1, dd).getDay() + 6) % 7;
+      const monday = addDays(d, -dow);
+      return { key: monday, label: `Semana del ${formatDay(monday)}` };
     }
     case 'month': {
       const m = localMonth(e.spent_at);
@@ -86,14 +102,16 @@ function keyFor(e: Expense, dim: Dimension, l: Lookups): { key: string; label: s
         ? { key: c.id, label: c.name, icon: c.icon, color: c.color }
         : { key: '', label: 'Sin categoría' };
     }
-    case 'country':
-      return e.country
-        ? { key: e.country_code ?? e.country, label: e.country }
-        : { key: '', label: 'Sin país' };
-    case 'city':
+    case 'country': {
+      const code = resolveCountryCode(e.country_code, e.country);
+      return e.country ? { key: code ?? e.country, label: e.country } : { key: '', label: 'Sin país' };
+    }
+    case 'city': {
+      const code = resolveCountryCode(e.country_code, e.country);
       return e.city
-        ? { key: `${e.city}|${e.country_code ?? ''}`, label: e.country ? `${e.city}, ${e.country}` : e.city }
+        ? { key: `${e.city}|${code ?? e.country ?? ''}`, label: e.country ? `${e.city}, ${e.country}` : e.city }
         : { key: '', label: 'Sin ciudad' };
+    }
     case 'merchant': {
       const m = e.merchant_id ? l.merchants.get(e.merchant_id) : undefined;
       // se agrupa por nombre normalizado para unir variantes del mismo comercio
@@ -110,29 +128,71 @@ function keyFor(e: Expense, dim: Dimension, l: Lookups): { key: string; label: s
   }
 }
 
-export function computeBalance(expenses: Expense[], dim: Dimension, l: Lookups, f: BalanceFilter = {}): BalanceResult {
+export function isIncome(e: Expense, l: Lookups): boolean {
+  const c = e.category_id ? l.categories.get(e.category_id) : undefined;
+  return c?.kind === 'income';
+}
+
+/**
+ * Agrupa los gastos. Los repartidos en varios días cuentan una parte en cada
+ * día (también al filtrar por fechas). Los ingresos se suman aparte salvo que se filtre por una
+ * categoría de ingreso. valueOf permite usar otra moneda (la de un evento).
+ */
+export function computeBalance(
+  expenses: Expense[],
+  dim: Dimension,
+  l: Lookups,
+  f: BalanceFilter = {},
+  valueOf: (e: Expense) => number | null | undefined = (e) => e.amount_base,
+): BalanceResult {
   const rows = new Map<string, BalanceRow>();
   let total = 0;
   let count = 0;
   let unconverted = 0;
-  for (const e of filterExpenses(expenses, f)) {
-    if (e.amount_base == null) {
-      unconverted++;
+  let income = 0;
+  let excluded = 0;
+  const seen = new Set<string>();
+  const seenInRow = new Set<string>();
+  for (const e of filterExpenses(expandSpread(expenses), f)) {
+    const value = valueOf(e);
+    if (value == null) {
+      if (!seen.has(`?${e.id}`)) unconverted++;
+      seen.add(`?${e.id}`);
       continue;
     }
-    const k = keyFor(e, dim, l);
+    if (!f.categoryId && isIncome(e, l)) {
+      income += value;
+      continue;
+    }
+    const k = dimensionKey(e, dim, l);
     const row = rows.get(k.key) ?? { ...k, total: 0, count: 0 };
-    row.total += e.amount_base;
+    row.total += value;
     row.count++;
     rows.set(k.key, row);
-    total += e.amount_base;
-    count++;
+    total += value;
+    if (e.exclude_from_average) excluded += value;
+    // un gasto repartido cuenta una sola vez, en el total y en cada fila
+    if (!seen.has(e.id)) {
+      seen.add(e.id);
+      count++;
+    }
+    const rowKey = `${k.key}\u0000${e.id}`;
+    if (seenInRow.has(rowKey)) row.count--;
+    seenInRow.add(rowKey);
   }
   const out = [...rows.values()].map((r) => ({ ...r, total: round2(r.total) }));
-  if (dim === 'day' || dim === 'month') out.sort((a, b) => b.key.localeCompare(a.key));
+  if (dim === 'day' || dim === 'week' || dim === 'month') out.sort((a, b) => b.key.localeCompare(a.key));
   else if (dim === 'event_phase') out.sort((a, b) => a.key.localeCompare(b.key));
   else out.sort((a, b) => b.total - a.total);
-  return { total: round2(total), count, unconverted, rows: out };
+  return { total: round2(total), count, unconverted, income: round2(income), excluded: round2(excluded), rows: out };
+}
+
+/**
+ * Promedio por día: lo que cuenta para el promedio dividido entre los días.
+ * days es el número de días del periodo (o los transcurridos si sigue en curso).
+ */
+export function dailyAverage(r: Pick<BalanceResult, 'total' | 'excluded'>, days: number): number {
+  return days > 0 ? round2((r.total - r.excluded) / days) : 0;
 }
 
 /** Total por moneda original (útil cuando faltan tipos de cambio). */

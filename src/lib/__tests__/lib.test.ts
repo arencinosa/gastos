@@ -107,9 +107,9 @@ describe('csv', () => {
     const csv = expensesToCsv([exp('x1', { note: 'cena, "rica"\nsí' })], {
       categories: new Map(), merchants: new Map(), events: new Map(),
     });
-    expect(csv.startsWith('﻿fecha,hora,importe')).toBe(true);
+    expect(csv.startsWith('﻿fecha,hora,nombre,importe')).toBe(true);
     expect(csv).toContain('"cena, ""rica""\nsí"');
-    expect(csv.split('\r\n')[1].startsWith('2026-03-10,11:00,10.00,CAD,1,10.00,CAD')).toBe(true);
+    expect(csv.split('\r\n')[1].startsWith('2026-03-10,11:00,,10.00,CAD,1,10.00,CAD')).toBe(true);
   });
 });
 

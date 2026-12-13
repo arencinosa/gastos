@@ -1,8 +1,11 @@
+import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
-import { BarRow, Card, Chip, ChipRow, colors, Label, Muted, Row, Screen, styles } from '../../components/ui';
-import { computeBalance, DIMENSION_LABELS, totalsByCurrency, type BalanceFilter, type Dimension } from '../../lib/balances';
+import { Text, View } from 'react-native';
+import { DateField } from '../../components/DateField';
+import { BarRow, Card, Chip, ChipRow, colors, Label, Muted, Row, Screen } from '../../components/ui';
+import { computeBalance, dailyAverage, DIMENSION_LABELS, totalsByCurrency, type BalanceFilter, type Dimension } from '../../lib/balances';
 import { addDays, isValidDay, localDay } from '../../lib/dates';
+import { daysBetween } from '../../lib/spread';
 import { store, useStoreVersion } from '../../lib/db';
 import { formatMoney, plural } from '../../lib/money';
 
@@ -17,7 +20,7 @@ const PERIODS: { key: Period; label: string }[] = [
   { key: 'custom', label: 'Fechas…' },
 ];
 
-const DIMENSIONS: Dimension[] = ['category', 'day', 'month', 'event', 'country', 'city', 'merchant'];
+const DIMENSIONS: Dimension[] = ['category', 'day', 'week', 'month', 'event', 'country', 'city', 'merchant'];
 
 function periodRange(p: Period, from: string, to: string): Pick<BalanceFilter, 'from' | 'to'> {
   const now = new Date();
@@ -52,20 +55,24 @@ export default function BalancesScreen() {
   const base = store.settings.baseCurrency;
 
   const events = store.all('events').sort((a, b) => b.start_date.localeCompare(a.start_date));
-  const categories = store.all('categories').sort((a, b) => a.sort_order - b.sort_order);
+  const categories = store.all('categories').filter((c) => !c.archived).sort((a, b) => a.sort_order - b.sort_order);
 
-  const result = useMemo(() => {
+  const { result, range } = useMemo(() => {
     // Con un evento elegido se muestran todos sus gastos, sin filtro de fechas,
     // para incluir reservas previas y pagos posteriores.
     const range = eventId ? {} : periodRange(period, from, to);
     const filter: BalanceFilter = { ...range, eventId, categoryId };
     const lookups = { categories: store.map('categories'), merchants: store.map('merchants'), events: store.map('events') };
-    return computeBalance(store.all('expenses'), dim, lookups, filter);
+    return { result: computeBalance(store.all('expenses'), dim, lookups, filter), range };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v, period, from, to, eventId, categoryId, dim]);
 
   const max = Math.max(0, ...result.rows.map((r) => Math.abs(r.total)));
-  const avgDays = dim === 'day' && result.rows.length ? result.total / result.rows.length : null;
+  // promedio por día del periodo (sin los gastos excluidos), contando hasta hoy
+  const today = localDay(new Date());
+  const rangeEnd = range.to && range.to < today ? range.to : today;
+  const periodDays = range.from && range.from <= rangeEnd ? daysBetween(range.from, rangeEnd) : 0;
+  const average = periodDays ? dailyAverage(result, periodDays) : null;
 
   return (
     <Screen>
@@ -85,9 +92,9 @@ export default function BalancesScreen() {
           ))}
         </ChipRow>
         {period === 'custom' && !eventId ? (
-          <Row style={{ marginBottom: 12 }}>
-            <TextInput value={from} onChangeText={setFrom} placeholder="Desde AAAA-MM-DD" style={[styles.input, { flex: 1 }]} />
-            <TextInput value={to} onChangeText={setTo} placeholder="Hasta AAAA-MM-DD" style={[styles.input, { flex: 1 }]} />
+          <Row style={{ marginBottom: 12, alignItems: 'flex-start' }}>
+            <DateField label="Desde" value={from} onChange={setFrom} max={to} />
+            <DateField label="Hasta" value={to} onChange={setTo} min={from} />
           </Row>
         ) : null}
         {events.length ? (
@@ -120,8 +127,14 @@ export default function BalancesScreen() {
         <Text style={{ fontSize: 28, fontWeight: '800', color: colors.text }}>{formatMoney(result.total, base)}</Text>
         <Muted>
           {plural(result.count, 'gasto', 'gastos')}
-          {avgDays != null ? ` · media ${formatMoney(avgDays, base)} por día con gastos` : ''}
+          {average != null ? ` · promedio ${formatMoney(average, base)} por día (${plural(periodDays, 'día', 'días')})` : ''}
+          {average != null && result.excluded ? `, sin ${formatMoney(result.excluded, base)} excluidos` : ''}
         </Muted>
+        {result.income ? (
+          <Text style={{ color: colors.ok, marginTop: 4 }}>
+            Ingresos: +{formatMoney(result.income, base)} · balance {formatMoney(result.income - result.total, base)}
+          </Text>
+        ) : null}
         {result.unconverted ? (
           <Text style={{ color: colors.warn, marginTop: 4 }}>
             {plural(result.unconverted, 'gasto', 'gastos')} en otra moneda aún sin tipo de cambio, fuera del total. Se convertirán al
@@ -145,6 +158,21 @@ export default function BalancesScreen() {
             value={formatMoney(r.total, base)}
             color={r.color}
             fraction={max ? Math.abs(r.total) / max : 0}
+            onPress={() => {
+              const range = eventId ? {} : periodRange(period, from, to);
+              router.push({
+                pathname: '/breakdown',
+                params: {
+                  dim,
+                  key: r.key,
+                  label: r.label,
+                  ...(eventId ? { event: eventId } : {}),
+                  ...(categoryId ? { category: categoryId } : {}),
+                  ...(range.from ? { from: range.from } : {}),
+                  ...(range.to ? { to: range.to } : {}),
+                },
+              });
+            }}
             sub={`${plural(r.count, 'gasto', 'gastos')} · ${result.total ? Math.round((r.total / result.total) * 100) : 0} %`}
           />
         ))}

@@ -1,14 +1,232 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Image, Pressable, Text, TextInput, View } from 'react-native';
+import { CurrencyPicker } from '../../components/CurrencyPicker';
+import { DateField } from '../../components/DateField';
+import { EventPhoto } from '../../components/EventPhoto';
 import { ExpenseRow } from '../../components/ExpenseRow';
-import { BarRow, Button, Card, colors, Field, Muted, Row, Screen, SectionTitle } from '../../components/ui';
-import { computeBalance } from '../../lib/balances';
+import { PlacePicker } from '../../components/PlacePicker';
+import { BarRow, Button, Card, Chip, ChipRow, colors, Field, Label, Muted, Row, Screen, SectionTitle, styles } from '../../components/ui';
+import { computeBalance, dailyAverage } from '../../lib/balances';
+import { daysBetween } from '../../lib/spread';
+import { Analysis, StatTile } from '../../components/Analysis';
+import { currencyForCountry, currencyLabel } from '../../lib/currencies';
 import { expensesToCsv } from '../../lib/csv';
-import { addDays, formatRange, isValidDay, localDay } from '../../lib/dates';
+import { addDays, formatDay, formatRange, isValidDay, localDay } from '../../lib/dates';
 import { newId, store, useStoreVersion } from '../../lib/db';
+import { EMOJI_SUGGESTIONS } from '../../lib/defaults';
+import { durationSummary, eventAmount, eventStatus, eventCurrency, placeKey, placeLabel, placesFromExpenses } from '../../lib/events';
 import { shareTextFile } from '../../lib/exportFile';
-import { formatMoney, plural } from '../../lib/money';
+import { formatMoney, plural, round2 } from '../../lib/money';
+import { deletePhoto, pickPhoto, savePhoto } from '../../lib/photos';
+import { flagFor } from '../../lib/places';
+import { fillMissingRates } from '../../lib/sync';
+import type { Place, TripEvent } from '../../lib/types';
+
+function PlaceChips({ places, onRemove }: { places: Place[]; onRemove?: (p: Place) => void }) {
+  if (!places.length) return null;
+  return (
+    <ChipRow>
+      {places.map((p) => (
+        <Chip
+          key={placeKey(p)}
+          label={`${flagFor(p.country_code, p.country)} ${placeLabel(p)}${onRemove ? '  ✕' : ''}`}
+          onPress={onRemove ? () => onRemove(p) : undefined}
+        />
+      ))}
+    </ChipRow>
+  );
+}
+
+function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => void }) {
+  const today = localDay(new Date());
+  const [name, setName] = useState(ev?.name ?? '');
+  const [icon, setIcon] = useState(ev?.icon ?? '');
+  const [start, setStart] = useState(ev?.start_date ?? today);
+  const [end, setEnd] = useState(ev?.end_date ?? addDays(today, 7));
+  const [currency, setCurrency] = useState<string | null>(ev?.base_currency ?? null);
+  const [currencyTouched, setCurrencyTouched] = useState(!!ev);
+  const [places, setPlaces] = useState<Place[]>(ev?.places ?? []);
+  const [placeOpen, setPlaceOpen] = useState(false);
+  const [note, setNote] = useState(ev?.note ?? '');
+  const [photo, setPhoto] = useState<{ id: string | null; b64: string | null }>({ id: ev?.photo_id ?? null, b64: null });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const base = store.settings.baseCurrency;
+  const duration = isValidDay(start) && isValidDay(end) && end >= start ? durationSummary(start, end) : '';
+
+  const addPlace = (p: Place) => {
+    if (places.some((x) => placeKey(x) === placeKey(p))) return;
+    setPlaces([...places, p]);
+    // la moneda del primer país se propone como moneda del evento
+    if (!currencyTouched && !currency) {
+      const c = currencyForCountry(p.country_code);
+      if (c && c !== base) setCurrency(c);
+    }
+  };
+
+  const save = async () => {
+    if (!name.trim()) return setError('Ponle un nombre al evento.');
+    if (!isValidDay(start) || !isValidDay(end)) return setError('Elige las fechas.');
+    if (end < start) return setError('La fecha de fin no puede ser anterior a la de inicio.');
+    setBusy(true);
+    let photoId = photo.id;
+    try {
+      if (photo.b64) {
+        photoId = newId();
+        await savePhoto(photoId, photo.b64);
+        if (ev?.photo_id && ev.owner_id) void deletePhoto(ev.photo_id, ev.owner_id).catch(() => undefined);
+      } else if (!photo.id && ev?.photo_id && ev.owner_id) {
+        void deletePhoto(ev.photo_id, ev.owner_id).catch(() => undefined);
+      }
+    } catch (e) {
+      setBusy(false);
+      return setError(e instanceof Error ? e.message : String(e));
+    }
+    const data = {
+      name: name.trim(),
+      icon: icon.trim() || null,
+      start_date: start,
+      end_date: end,
+      base_currency: currency,
+      places,
+      photo_id: photoId,
+      note: note.trim() || null,
+    };
+    let id: string;
+    if (ev) {
+      store.update('events', ev.id, data);
+      id = ev.id;
+    } else id = store.insert('events', { id: newId(), ...data }).id;
+    void fillMissingRates(store).catch(() => undefined);
+    setBusy(false);
+    onDone(id);
+  };
+
+  return (
+    <>
+      <Card>
+        <Row style={{ alignItems: 'flex-start' }}>
+          <View style={{ width: 64 }}>
+            <Label>Ícono</Label>
+            <TextInput
+              value={icon}
+              onChangeText={(t) => setIcon([...t].slice(-2).join(''))}
+              placeholder="🧳"
+              style={[styles.input, { textAlign: 'center', fontSize: 22, paddingVertical: 6 }]}
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Field label="Nombre" value={name} onChangeText={setName} placeholder="Ej. Europa 2026" autoFocus={!ev} />
+          </View>
+        </Row>
+        <ChipRow>
+          {EMOJI_SUGGESTIONS.map((e) => (
+            <Pressable key={e} onPress={() => setIcon(e)} hitSlop={4}>
+              <Text style={{ fontSize: 22, opacity: icon === e ? 1 : 0.6 }}>{e}</Text>
+            </Pressable>
+          ))}
+        </ChipRow>
+        <Row style={{ alignItems: 'flex-start' }}>
+          <DateField
+            label="Empieza"
+            value={start}
+            onChange={(v) => {
+              setStart(v);
+              if (end < v) setEnd(v);
+            }}
+          />
+          <DateField label="Termina" value={end} onChange={setEnd} min={start} />
+        </Row>
+        {duration ? <Text style={{ color: colors.text, marginBottom: 12, fontWeight: '600' }}>⏱ {duration}</Text> : null}
+        <Muted style={{ marginBottom: 12 }}>
+          Las fechas sirven para sugerir el evento al registrar un gasto. También puedes asignarle gastos de antes
+          (reservas) o de después (pagos pendientes).
+        </Muted>
+      </Card>
+
+      <Card>
+        <Label>Dónde</Label>
+        <PlaceChips places={places} onRemove={(p) => setPlaces(places.filter((x) => placeKey(x) !== placeKey(p)))} />
+        <Button small kind="secondary" title="+ Añadir país, región o ciudad" onPress={() => setPlaceOpen(true)} />
+        {ev ? (
+          (() => {
+            const extra = placesFromExpenses({ ...ev, places }, store.all('expenses'));
+            return extra.length ? (
+              <View style={{ marginTop: 12 }}>
+                <Muted style={{ marginBottom: 6 }}>En tus gastos de este evento aparecen también:</Muted>
+                <ChipRow>
+                  {extra.map((p) => (
+                    <Chip key={placeKey(p)} label={`+ ${flagFor(p.country_code, p.country)} ${placeLabel(p)}`} onPress={() => addPlace(p)} />
+                  ))}
+                </ChipRow>
+              </View>
+            ) : null;
+          })()
+        ) : null}
+      </Card>
+      <PlacePicker visible={placeOpen} onClose={() => setPlaceOpen(false)} onPick={addPlace} title="Añadir lugar" />
+
+      <Card>
+        <Label>Moneda principal del evento</Label>
+        <CurrencyPicker
+          value={currency}
+          onChange={(c) => {
+            setCurrency(c);
+            setCurrencyTouched(true);
+          }}
+          allowNone
+          noneLabel={`La de siempre (${base})`}
+          suggested={[currency, ...places.map((p) => currencyForCountry(p.country_code)), base, 'USD', 'EUR']}
+        />
+        <Muted style={{ marginTop: 8 }}>
+          Se propone al añadir gastos al evento y es la moneda en la que se calcula su total.
+        </Muted>
+      </Card>
+
+      <Card>
+        <Label>Foto</Label>
+        {photo.b64 ? (
+          <View style={{ marginBottom: 8 }}>
+            {/* vista previa de la foto nueva, aún sin subir */}
+            <View style={{ height: 160, borderRadius: 12, overflow: 'hidden' }}>
+              <PreviewImage b64={photo.b64} />
+            </View>
+          </View>
+        ) : photo.id && ev?.owner_id ? (
+          <View style={{ marginBottom: 8 }}>
+            <EventPhoto photoId={photo.id} ownerId={ev.owner_id} height={160} />
+          </View>
+        ) : null}
+        <Row>
+          <Button
+            small
+            kind="secondary"
+            title={photo.id || photo.b64 ? 'Cambiar foto' : 'Elegir foto'}
+            onPress={async () => {
+              const b64 = await pickPhoto();
+              if (b64) setPhoto({ id: null, b64 });
+            }}
+          />
+          {photo.id || photo.b64 ? (
+            <Button small kind="secondary" title="Quitar" onPress={() => setPhoto({ id: null, b64: null })} />
+          ) : null}
+        </Row>
+        <Muted style={{ marginTop: 8 }}>La foto se cifra en tu dispositivo antes de subirla.</Muted>
+      </Card>
+
+      <Card>
+        <Field label="Nota" value={note} onChangeText={setNote} placeholder="Opcional" />
+        {error ? <Text style={{ color: colors.danger, marginBottom: 12 }}>{error}</Text> : null}
+        <Button title={busy ? 'Guardando…' : 'Guardar'} onPress={() => void save()} disabled={busy} />
+      </Card>
+    </>
+  );
+}
+
+function PreviewImage({ b64 }: { b64: string }) {
+  return <Image source={{ uri: `data:image/jpeg;base64,${b64}` }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />;
+}
 
 export default function EventScreen() {
   useStoreVersion();
@@ -16,12 +234,6 @@ export default function EventScreen() {
   const isNew = id === 'new';
   const ev = isNew ? undefined : store.get('events', id);
   const [editing, setEditing] = useState(isNew);
-  const today = localDay(new Date());
-  const [name, setName] = useState(ev?.name ?? '');
-  const [start, setStart] = useState(ev?.start_date ?? today);
-  const [end, setEnd] = useState(ev?.end_date ?? addDays(today, 7));
-  const [note, setNote] = useState(ev?.note ?? '');
-  const [error, setError] = useState<string | null>(null);
 
   if (!isNew && !ev)
     return (
@@ -30,84 +242,75 @@ export default function EventScreen() {
       </Screen>
     );
 
-  const save = () => {
-    if (!name.trim()) return setError('Ponle un nombre al evento.');
-    if (!isValidDay(start) || !isValidDay(end)) return setError('Las fechas deben tener el formato AAAA-MM-DD.');
-    if (end < start) return setError('La fecha de fin no puede ser anterior a la de inicio.');
-    const data = { name: name.trim(), start_date: start, end_date: end, note: note.trim() || null };
-    if (ev) {
-      store.update('events', ev.id, data);
-      setEditing(false);
-    } else {
-      const created = store.insert('events', { id: newId(), base_currency: null, ...data });
-      router.replace(`/event/${created.id}`);
-    }
-  };
-
   if (editing || !ev)
     return (
       <Screen>
         <Stack.Screen options={{ title: ev ? 'Editar evento' : 'Nuevo evento' }} />
-        <Card>
-          <Field label="Nombre" value={name} onChangeText={setName} placeholder="Ej. Viaje a Cuba" autoFocus={isNew} />
-          <Row>
-            <View style={{ flex: 1 }}>
-              <Field label="Empieza" value={start} onChangeText={setStart} placeholder="AAAA-MM-DD" />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Field label="Termina" value={end} onChangeText={setEnd} placeholder="AAAA-MM-DD" />
-            </View>
-          </Row>
-          <Field label="Nota" value={note} onChangeText={setNote} placeholder="Opcional" />
-          <Muted style={{ marginBottom: 12 }}>
-            Las fechas sirven para sugerir el evento al registrar un gasto. Puedes asignarle también gastos de antes
-            (reservas) o de después (pagos pendientes).
-          </Muted>
-          {error ? <Text style={{ color: colors.danger, marginBottom: 12 }}>{error}</Text> : null}
-          <Button title="Guardar" onPress={save} />
-          {ev ? (
-            <View style={{ marginTop: 8 }}>
-              <Button kind="secondary" title="Cancelar" onPress={() => setEditing(false)} />
-            </View>
-          ) : null}
-        </Card>
+        <EventForm
+          ev={ev}
+          onDone={(newId) => {
+            if (ev) setEditing(false);
+            else router.replace(`/event/${newId}`);
+          }}
+        />
         {ev ? (
-          <Button
-            kind="danger"
-            title="Eliminar evento"
-            onPress={() => {
-              // los gastos se conservan, solo pierden la asignación
-              for (const e of store.all('expenses').filter((x) => x.event_id === ev.id))
-                store.update('expenses', e.id, { event_id: null });
-              store.remove('events', ev.id);
-              router.back();
-            }}
-          />
+          <>
+            <Button kind="secondary" title="Cancelar" onPress={() => setEditing(false)} />
+            <View style={{ height: 12 }} />
+            <Button
+              kind="danger"
+              title="Eliminar evento"
+              onPress={() => {
+                // los gastos se conservan, solo pierden la asignación
+                for (const e of store.all('expenses').filter((x) => x.event_id === ev.id))
+                  store.update('expenses', e.id, { event_id: null });
+                store.remove('events', ev.id);
+                router.back();
+              }}
+            />
+          </>
         ) : null}
       </Screen>
     );
 
-  const base = store.settings.baseCurrency;
+  const cur = eventCurrency(ev, store.settings.baseCurrency);
+  const value = (e: Parameters<typeof eventAmount>[0]) => eventAmount(e, ev);
   const expenses = store.all('expenses').filter((e) => e.event_id === ev.id);
   const lookups = { categories: store.map('categories'), merchants: store.map('merchants'), events: store.map('events') };
-  const phases = computeBalance(expenses, 'event_phase', lookups);
-  const byCat = computeBalance(expenses, 'category', lookups);
-  const byCity = computeBalance(expenses, 'city', lookups);
-  const days = Math.round((Date.parse(ev.end_date) - Date.parse(ev.start_date)) / 86400000) + 1;
-  const during = phases.rows.find((r) => r.key === '1')?.total ?? 0;
+  const all = computeBalance(expenses, 'event_phase', lookups, {}, value);
+  const today = localDay(new Date());
+  const status = eventStatus(ev, today);
+  // promedio: solo los días del viaje (hasta hoy si sigue en curso)
+  const avgTo = status === 'active' ? today : ev.end_date;
+  const totalDays = daysBetween(ev.start_date, ev.end_date);
+  const avgDays = status === 'upcoming' ? 0 : daysBetween(ev.start_date, avgTo);
+  const during = computeBalance(expenses, 'day', lookups, { from: ev.start_date, to: avgTo }, value);
+  const average = dailyAverage(during, avgDays);
+  const perDay = computeBalance(expenses, 'day', lookups, { from: ev.start_date, to: ev.end_date }, value);
+  const dayRows = [...perDay.rows].sort((a, b) => a.key.localeCompare(b.key));
+  const maxDay = Math.max(0, ...dayRows.map((r) => r.total));
+  const outside = round2(all.total - perDay.total);
+  const todayRow = perDay.rows.find((r) => r.key === today);
+  const topDay = dayRows.reduce<(typeof dayRows)[number] | null>((m, r) => (!m || r.total > m.total ? r : m), null);
+  const suggestions = placesFromExpenses(ev, expenses);
+  const open = (dim: string, key: string, label: string) =>
+    router.push({ pathname: '/breakdown', params: { dim, key, label, event: ev.id } });
 
   return (
     <Screen>
-      <Stack.Screen options={{ title: ev.name }} />
+      <Stack.Screen options={{ title: `${ev.icon ? ev.icon + ' ' : ''}${ev.name}` }} />
+      {ev.photo_id && ev.owner_id ? (
+        <View style={{ marginBottom: 12 }}>
+          <EventPhoto photoId={ev.photo_id} ownerId={ev.owner_id} />
+        </View>
+      ) : null}
       <Card>
-        <Text style={{ fontSize: 26, fontWeight: '800', color: colors.text }}>{formatMoney(phases.total, base)}</Text>
         <Muted>
-          {formatRange(ev.start_date, ev.end_date)} · {days} días · {plural(expenses.length, 'gasto', 'gastos')} · media durante el viaje{' '}
-          {formatMoney(during / days, base)}/día
+          {formatRange(ev.start_date, ev.end_date)} · {durationSummary(ev.start_date, ev.end_date)} · {currencyLabel(cur)}
         </Muted>
-        {phases.unconverted ? (
+        {all.unconverted ? (
           <Text style={{ color: colors.warn, marginTop: 4 }}>
-            {plural(phases.unconverted, 'gasto', 'gastos')} aún sin convertir a {base}.
+            {plural(all.unconverted, 'gasto', 'gastos')} aún sin convertir a {cur}.
           </Text>
         ) : null}
         {ev.note ? <Text style={{ marginTop: 6, color: colors.text }}>{ev.note}</Text> : null}
@@ -128,42 +331,87 @@ export default function EventScreen() {
         </Row>
       </Card>
 
-      {phases.rows.length ? (
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 12, width: '100%', maxWidth: 720 }}>
+        <StatTile label="Total" value={formatMoney(all.total, cur)} sub={plural(all.count, 'gasto', 'gastos')} />
+        <StatTile
+          label="Promedio por día"
+          value={status === 'upcoming' ? '—' : formatMoney(average, cur)}
+          sub={
+            status === 'upcoming'
+              ? `Empieza en ${daysBetween(today, ev.start_date) - 1} días`
+              : [
+                  status === 'active' ? `${avgDays} de ${totalDays} días` : `${totalDays} días`,
+                  during.excluded ? `sin ${formatMoney(during.excluded, cur)} excluidos` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
+          }
+        />
+        {status === 'active' ? (
+          <StatTile label="Hoy" value={formatMoney(todayRow?.total ?? 0, cur)} sub={plural(todayRow?.count ?? 0, 'gasto', 'gastos')} />
+        ) : topDay ? (
+          <StatTile label="Día de más gasto" value={formatMoney(topDay.total, cur)} sub={formatDay(topDay.key)} />
+        ) : null}
+      </View>
+
+      {(ev.places ?? []).length || suggestions.length ? (
         <Card>
-          <SectionTitle>Antes, durante y después</SectionTitle>
-          {phases.rows.map((r) => (
-            <BarRow
-              key={r.key}
-              label={r.label}
-              value={formatMoney(r.total, base)}
-              fraction={phases.total ? r.total / Math.max(...phases.rows.map((x) => x.total)) : 0}
-              sub={plural(r.count, 'gasto', 'gastos')}
-            />
-          ))}
+          <SectionTitle>Dónde</SectionTitle>
+          <PlaceChips places={ev.places ?? []} />
+          {suggestions.length ? (
+            <>
+              <Muted style={{ marginBottom: 6 }}>Según tus gastos, añade también:</Muted>
+              <ChipRow>
+                {suggestions.map((p) => (
+                  <Chip
+                    key={placeKey(p)}
+                    label={`+ ${flagFor(p.country_code, p.country)} ${placeLabel(p)}`}
+                    onPress={() => store.update('events', ev.id, { places: [...(ev.places ?? []), p] })}
+                  />
+                ))}
+              </ChipRow>
+            </>
+          ) : null}
         </Card>
       ) : null}
 
-      {byCat.rows.length ? (
+      {dayRows.length ? (
         <Card>
-          <SectionTitle>Por categoría</SectionTitle>
-          {byCat.rows.map((r) => (
+          <SectionTitle>Por día</SectionTitle>
+          {dayRows.map((r) => (
             <BarRow
               key={r.key}
-              label={`${r.icon ?? ''} ${r.label}`.trim()}
-              value={formatMoney(r.total, base)}
-              color={r.color}
-              fraction={r.total / (byCat.rows[0]?.total || 1)}
+              label={`${formatDay(r.key)}${r.key === today ? ' · hoy' : ''}`}
+              value={formatMoney(r.total, cur)}
+              fraction={maxDay ? r.total / maxDay : 0}
+              onPress={() => open('day', r.key, formatDay(r.key))}
             />
           ))}
+          {outside ? (
+            <Muted>
+              Además, {formatMoney(outside, cur)} antes o después del viaje (reservas y pagos posteriores).
+            </Muted>
+          ) : null}
         </Card>
       ) : null}
 
-      {byCity.rows.length > 1 ? (
+      {all.rows.length ? (
         <Card>
-          <SectionTitle>Por ciudad</SectionTitle>
-          {byCity.rows.map((r) => (
-            <BarRow key={r.key} label={r.label} value={formatMoney(r.total, base)} fraction={r.total / (byCity.rows[0]?.total || 1)} />
-          ))}
+          <Analysis
+            expenses={expenses}
+            lookups={lookups}
+            currency={cur}
+            valueOf={value}
+            options={[
+              { dim: 'category', label: 'Categoría' },
+              { dim: 'country', label: 'País' },
+              { dim: 'city', label: 'Ciudad' },
+              { dim: 'event_phase', label: 'Antes/durante/después' },
+              { dim: 'week', label: 'Semana' },
+              { dim: 'merchant', label: 'Comercio' },
+            ]}
+            onOpen={(dim, key, label) => open(dim, key, label)}
+          />
         </Card>
       ) : null}
 

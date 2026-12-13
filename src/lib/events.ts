@@ -1,4 +1,5 @@
-import type { TripEvent } from './types';
+import { resolveCountryCode } from './countries';
+import type { Expense, Place, TripEvent } from './types';
 
 /**
  * Evento sugerido para un gasto: el que contiene el día del gasto.
@@ -20,4 +21,67 @@ export function eventStatus(e: TripEvent, today: string): EventStatus {
   if (today < e.start_date) return 'upcoming';
   if (today > e.end_date) return 'past';
   return 'active';
+}
+
+/** Importe de un gasto en la moneda del evento (o en la principal si el evento no tiene). */
+export function eventAmount(e: Expense, ev: TripEvent): number | null {
+  const cur = ev.base_currency;
+  if (!cur || cur === e.base_currency) return e.amount_base;
+  if (e.currency === cur) return e.amount;
+  if (e.event_currency === cur && e.amount_event != null) return e.amount_event;
+  return null;
+}
+
+export function eventCurrency(ev: TripEvent, fallback: string): string {
+  return ev.base_currency || fallback;
+}
+
+/** "16 días (15 noches) · 2 semanas y 2 días" */
+export function durationSummary(start: string, end: string): string {
+  const days = Math.round((Date.parse(end) - Date.parse(start)) / 86400000) + 1;
+  if (!Number.isFinite(days) || days < 1) return '';
+  const nights = days - 1;
+  const parts = [`${days} ${days === 1 ? 'día' : 'días'}`];
+  if (nights > 0) parts[0] += ` (${nights} ${nights === 1 ? 'noche' : 'noches'})`;
+  if (days >= 7) {
+    const w = Math.floor(days / 7);
+    const r = days % 7;
+    parts.push(`${w} ${w === 1 ? 'semana' : 'semanas'}${r ? ` y ${r} ${r === 1 ? 'día' : 'días'}` : ''}`);
+  }
+  return parts.join(' · ');
+}
+
+/** Lugares de los gastos de un evento que aún no están en su lista. */
+export function placesFromExpenses(ev: TripEvent, expenses: Expense[]): Place[] {
+  const have = new Set((ev.places ?? []).map((p) => placeKey(p)));
+  const out = new Map<string, Place>();
+  for (const e of expenses) {
+    if (e.deleted_at || e.event_id !== ev.id) continue;
+    const code = resolveCountryCode(e.country_code, e.country);
+    if (e.country) {
+      const country: Place = {
+        kind: 'country', name: e.country, city: null, region: null, country: e.country,
+        country_code: code, latitude: null, longitude: null,
+      };
+      if (!have.has(placeKey(country))) out.set(placeKey(country), country);
+    }
+    if (e.city) {
+      const city: Place = {
+        kind: 'city', name: e.city, city: e.city, region: e.region, country: e.country,
+        country_code: code, latitude: e.latitude, longitude: e.longitude,
+      };
+      if (!have.has(placeKey(city))) out.set(placeKey(city), city);
+    }
+  }
+  return [...out.values()];
+}
+
+export function placeKey(p: Place): string {
+  const country = resolveCountryCode(p.country_code, p.country) ?? p.country ?? '';
+  return `${p.kind}|${p.name.toLowerCase()}|${country.toLowerCase()}`;
+}
+
+export function placeLabel(p: Place): string {
+  if (p.kind === 'country') return p.name;
+  return [p.name, p.country].filter(Boolean).join(', ');
 }

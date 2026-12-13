@@ -99,6 +99,20 @@ export function open(key: Uint8Array, sealed: string, aad: string): Uint8Array {
   return xchacha20poly1305(key, raw.subarray(0, 24), enc(aad)).decrypt(raw.subarray(24));
 }
 
+/** Cifrado binario (para fotos): nonce || texto cifrado. */
+export function sealBytes(key: Uint8Array, plaintext: Uint8Array, aad: string): Uint8Array {
+  const nonce = randomBytes(24);
+  const ct = xchacha20poly1305(key, nonce, enc(aad)).encrypt(plaintext);
+  const out = new Uint8Array(nonce.length + ct.length);
+  out.set(nonce);
+  out.set(ct, nonce.length);
+  return out;
+}
+
+export function openBytes(key: Uint8Array, sealed: Uint8Array, aad: string): Uint8Array {
+  return xchacha20poly1305(key, sealed.subarray(0, 24), enc(aad)).decrypt(sealed.subarray(24));
+}
+
 export function sealJson(key: Uint8Array, value: unknown, aad: string): string {
   return seal(key, enc(JSON.stringify(value)), aad);
 }
