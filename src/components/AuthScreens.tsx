@@ -35,6 +35,15 @@ export function LoginScreen() {
   const [password2, setPassword2] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; error: boolean } | null>(null);
+  // un aviso solo vale para el intento que lo produjo
+  const switchMode = (m: typeof mode) => {
+    setMsg(null);
+    setMode(m);
+  };
+  const edit = (set: (v: string) => void) => (v: string) => {
+    set(v);
+    if (msg?.error) setMsg(null);
+  };
 
   const submit = async () => {
     setMsg(null);
@@ -55,11 +64,11 @@ export function LoginScreen() {
 
   const minLen = mode === 'signup' ? 10 : 1;
   return (
-    <Shell title={t('Gastos')} subtitle={PRIVACY()}>
+    <Shell title="Gastos" subtitle={PRIVACY()}>
       <Field
         label={t('Correo')}
         value={email}
-        onChangeText={setEmail}
+        onChangeText={edit(setEmail)}
         autoCapitalize="none"
         autoComplete="email"
         keyboardType="email-address"
@@ -69,7 +78,7 @@ export function LoginScreen() {
         <Field
           label={t('Contraseña')}
           value={password}
-          onChangeText={setPassword}
+          onChangeText={edit(setPassword)}
           secureTextEntry
           autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
           onSubmitEditing={mode === 'signin' ? submit : undefined}
@@ -77,7 +86,7 @@ export function LoginScreen() {
       ) : null}
       {mode === 'signup' ? (
         <>
-          <Field label={t('Repite la contraseña')} value={password2} onChangeText={setPassword2} secureTextEntry />
+          <Field label={t('Repite la contraseña')} value={password2} onChangeText={edit(setPassword2)} secureTextEntry />
           <Muted style={{ marginBottom: 12 }}>{t('Al menos 10 caracteres. Tu contraseña es la llave de tus datos: si la olvidas, solo podrás recuperarlos con el código de recuperación que verás a continuación.')}</Muted>
         </>
       ) : null}
@@ -96,14 +105,13 @@ export function LoginScreen() {
         kind="secondary"
         title={mode === 'signin' ? t('¿No tienes cuenta? Crear una') : t('Ya tengo cuenta')}
         onPress={() => {
-          setMsg(null);
-          setMode(mode === 'signin' ? 'signup' : 'signin');
+          switchMode(mode === 'signin' ? 'signup' : 'signin');
         }}
       />
       {mode === 'signin' ? (
         <>
           <View style={{ height: 8 }} />
-          <Button kind="secondary" title={t('Olvidé mi contraseña')} onPress={() => setMode('forgot')} />
+          <Button kind="secondary" title={t('Olvidé mi contraseña')} onPress={() => switchMode('forgot')} />
         </>
       ) : null}
     </Shell>
@@ -118,7 +126,7 @@ export function UnlockScreen() {
   const [error, setError] = useState<string | null>(null);
   if (keyState === 'loading')
     return (
-      <Shell title={t('Gastos')}>
+      <Shell title="Gastos">
         <Muted>{t('Preparando tus datos cifrados…')}</Muted>
       </Shell>
     );
