@@ -117,6 +117,42 @@ export interface Expense extends SyncRow {
   spread_days?: number | null;
   /** No contar en el promedio diario (p. ej. vuelos o reservas grandes). */
   exclude_from_average?: boolean | null;
+  /** Fase 5: movimiento bancario al que corresponde ("cuenta:referencia"), para no importarlo dos veces. */
+  bank_ref?: string | null;
+}
+
+/** Banco o emisor de la tarjeta (fase 5). */
+export type BankInstitution = 'rbc' | 'bnc' | 'mbna' | 'cibc' | 'desjardins' | 'scotiabank' | 'rbc_us' | 'other';
+
+/** Cuenta bancaria o tarjeta de la que se importan extractos (fase 5). */
+export interface BankAccount extends SyncRow {
+  name: string;
+  institution: BankInstitution;
+  kind: 'bank' | 'credit';
+  currency: string;
+  /** Últimos dígitos, solo para reconocerla. */
+  last4?: string | null;
+  /** Movimientos descartados (pagos de tarjeta, traspasos...), para no volver a proponerlos. */
+  ignored_refs?: string[];
+  last_import_at?: string | null;
+  /** Fecha del movimiento más reciente importado. */
+  last_txn_date?: string | null;
+}
+
+/**
+ * Regla de categorización (fase 5): si la descripción del banco contiene el
+ * patrón, el movimiento recibe esa categoría y nombre, o se ignora.
+ */
+export interface BankRule extends SyncRow {
+  /** Palabras normalizadas que debe contener la descripción, p. ej. "tim hortons". */
+  pattern: string;
+  action: 'categorize' | 'ignore';
+  category_id: string | null;
+  /** Nombre del gasto y del comercio (si no, se deriva de la descripción). */
+  name?: string | null;
+  /** Aprendida de una corrección (true) o creada a mano. */
+  learned: boolean;
+  hits: number;
 }
 
 export interface Tables {
@@ -124,9 +160,17 @@ export interface Tables {
   merchants: Merchant;
   events: TripEvent;
   expenses: Expense;
+  bank_accounts: BankAccount;
+  bank_rules: BankRule;
 }
 
 export type TableName = keyof Tables;
 
 /** Orden de subida: respeta las claves foráneas. */
-export const TABLES: TableName[] = ['categories', 'merchants', 'events', 'expenses'];
+export const TABLES: TableName[] = ['categories', 'merchants', 'events', 'expenses', 'bank_accounts', 'bank_rules'];
+
+/**
+ * Tablas añadidas después del esquema inicial: si el servidor aún no tiene la
+ * migración, se sincroniza el resto y estas esperan en el dispositivo.
+ */
+export const OPTIONAL_TABLES: TableName[] = ['bank_accounts', 'bank_rules'];

@@ -59,6 +59,7 @@ Cada funcionalidad tiene su propio documento:
 | [Sincronización y modo sin conexión](docs/features/sincronizacion.md) | Local primero, avisos en tiempo real, modo sin cuenta |
 | [Privacidad y cuenta](docs/features/privacidad-y-cuenta.md) | Cifrado de extremo a extremo, código de recuperación |
 | [Exportar a CSV](docs/features/exportar-csv.md) | Todos los gastos o los de un evento, compatible con Excel |
+| [Bancos y tarjetas](docs/features/bancos-y-tarjetas.md) | Importar extractos CSV/OFX de RBC, BNC, MBNA, CIBC, Desjardins y Scotiabank, conciliarlos con los gastos ya registrados y categorizarlos con reglas que aprenden |
 
 En desarrollo, en pull requests abiertos (se documentarán aquí al fusionarse):
 [límites por evento y avisos](https://github.com/arencinosa/gastos/pull/4),
