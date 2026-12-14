@@ -1,6 +1,7 @@
 import { computeBalance, dailyAverage, filterExpenses, isIncome, scopeValue, type BalanceRow, type Lookups, type Scope } from './balances';
-import { addDays, localDay, localMonth } from './dates';
-import { round2 } from './money';
+import { addDays, formatMonth, formatShortDay, localDay, localMonth } from './dates';
+import { lang, t } from './i18n';
+import { formatMoney, plural, round2 } from './money';
 import type { Expense } from './types';
 
 /**
@@ -113,4 +114,63 @@ export function laterMonth(a: string | null | undefined, b: string | null | unde
   if (!a) return b ?? undefined;
   if (!b) return a;
   return a > b ? a : b;
+}
+
+/**
+ * Informe en texto plano, para enviarlo por correo desde el propio
+ * dispositivo (el servidor no puede leer los gastos, así que no lo envía él).
+ */
+export function reportText(r: MonthlyReport, base: string): { subject: string; body: string } {
+  const money = (n: number) => formatMoney(n, base);
+  const pct = (n: number) => `${Math.round(n * 100)}${lang() === 'en' ? '%' : ' %'}`;
+  const lines = [t('Informe de {month}', { month: formatMonth(r.month) }), ''];
+  lines.push(`${t('Gastado')}: ${money(r.total)} (${plural(r.count, 'gasto', 'gastos')})`);
+  lines.push(`${t('Promedio diario')}: ${money(r.dailyAvg)}`);
+  if (r.change != null && r.prevTotal != null)
+    lines.push(`${t('Frente al mes anterior')}: ${r.change > 0 ? '+' : ''}${pct(r.change)} (${money(r.prevTotal)})`);
+  if (r.income > 0) lines.push(`${t('Ingresos')}: ${money(r.income)}`);
+  const list = (title: string, rows: MonthlyReport['categories'], max: number) => {
+    if (!rows.length) return;
+    lines.push('', title);
+    for (const row of rows.slice(0, max))
+      lines.push(`- ${row.icon ? row.icon + ' ' : ''}${row.label}: ${money(row.total)}${r.total > 0 ? ` (${pct(row.total / r.total)})` : ''}`);
+  };
+  list(t('Por categoría'), r.categories, 10);
+  list(t('Comercios principales'), r.merchants, 5);
+  list(t('Eventos'), r.events, 5);
+  if (r.biggest) {
+    const e = r.biggest.expense;
+    const name = e.name || e.merchant_name || t('Gasto');
+    lines.push('', `${t('Gasto más grande')}: ${name}, ${money(r.biggest.value)} (${formatShortDay(localDay(e.spent_at))})`);
+  }
+  if (r.unconverted) lines.push('', t('{n} gastos sin tipo de cambio no están en el total.', { n: r.unconverted }));
+  lines.push('', t('Tus gastos personales y tu parte de los compartidos. Se calcula en este dispositivo.'));
+  return { subject: t('Tu informe de {month}', { month: formatMonth(r.month) }), body: lines.join('\n') };
+}
+
+export interface ReportMonth {
+  month: string;
+  total: number;
+  count: number;
+  /** Variación frente al mes anterior; null si ese mes no tuvo gastos. */
+  change: number | null;
+}
+
+/**
+ * Histórico de informes: cada mes con gastos, del más reciente al más antiguo.
+ * Se calcula al momento con los datos del dispositivo, así que siempre está
+ * al día aunque se editen gastos antiguos.
+ */
+export function reportHistory(expenses: Expense[], lookups: Lookups, scope: Scope, base: string): ReportMonth[] {
+  const rows = computeBalance(expenses, 'month', lookups, { scope }, scopeValue(scope, base)).rows;
+  const byMonth = new Map(rows.map((r) => [r.key, r]));
+  return rows.map((r) => {
+    const prev = byMonth.get(shiftMonth(r.key, -1));
+    return {
+      month: r.key,
+      total: r.total,
+      count: r.count,
+      change: prev && prev.total > 0 ? (r.total - prev.total) / prev.total : null,
+    };
+  });
 }

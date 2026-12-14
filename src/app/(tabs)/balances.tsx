@@ -94,13 +94,13 @@ export default function BalancesScreen() {
   return (
     <Screen>
       <Pressable
-        onPress={() => router.push('/report')}
+        onPress={() => router.push('/reports')}
         accessibilityRole="button"
         style={({ pressed }) => [styles.card, { flexDirection: 'row', alignItems: 'center', gap: 10, opacity: pressed ? 0.7 : 1 }]}
       >
         <Text style={{ fontSize: 20 }}>🗓️</Text>
-        <Text style={{ flex: 1, color: colors.text, fontWeight: '600' }}>{t('Informe mensual')}</Text>
-        <Text style={{ color: colors.primary }}>{t('Ver el informe del mes pasado')} ›</Text>
+        <Text style={{ flex: 1, color: colors.text, fontWeight: '600' }}>{t('Informes mensuales')}</Text>
+        <Text style={{ color: colors.primary }}>{t('Ver todos')} ›</Text>
       </Pressable>
       <Card>
         {groups.length ? (

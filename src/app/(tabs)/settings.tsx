@@ -190,8 +190,24 @@ export default function SettingsScreen() {
             }}
           />
         </Row>
+        {!localOnly && store.settings.monthlyReport !== false ? (
+          <Row style={{ justifyContent: 'space-between', marginTop: 12 }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: colors.text }}>{t('Enviarlo también por correo')}</Text>
+              <Muted>
+                {t('A {email}, una vez al mes. El servidor recibe solo el resumen en texto para enviarlo y no lo guarda.', {
+                  email: session?.user.email ?? '',
+                })}
+              </Muted>
+            </View>
+            <Switch
+              value={store.settings.monthlyReportEmail !== false}
+              onValueChange={(on) => store.setSettings({ monthlyReportEmail: on })}
+            />
+          </Row>
+        ) : null}
         <View style={{ marginTop: 8 }}>
-          <Button small kind="secondary" title={t('Ver el informe del mes pasado')} onPress={() => router.push('/report')} />
+          <Button small kind="secondary" title={t('Ver todos los informes')} onPress={() => router.push('/reports')} />
         </View>
       </Card>
 

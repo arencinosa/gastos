@@ -9,7 +9,9 @@ import { store, useStoreVersion } from '../lib/db';
 import { lang, t } from '../lib/i18n';
 import { formatMoney, plural } from '../lib/money';
 import { shiftMonth } from '../lib/monthlyReport';
-import { myMonthlyReport } from '../lib/reportWatch';
+import { emailReport, myMonthlyReport } from '../lib/reportWatch';
+import { useSession } from '../lib/session';
+import { useState } from 'react';
 
 /** Informe de un mes (por defecto, el anterior): tus gastos y tu parte de los compartidos. */
 export default function ReportScreen() {
@@ -21,6 +23,8 @@ export default function ReportScreen() {
   const r = myMonthlyReport(month);
   const scope: Scope = { kind: 'me', userId: store.settings.userId };
   const go = (n: number) => router.setParams({ month: shiftMonth(month, n) });
+  const { session } = useSession();
+  const [mailError, setMailError] = useState(false);
   const pct = r.change == null ? null : Math.round(r.change * 100);
 
   return (
@@ -80,6 +84,19 @@ export default function ReportScreen() {
             </Card>
           ) : null}
 
+          <View style={{ marginBottom: 12 }}>
+            <Button
+              kind="secondary"
+              title={t('✉️ Enviar por correo')}
+              onPress={async () => setMailError(!(await emailReport(r, base, session?.user.email)))}
+            />
+            <Muted style={{ marginTop: 6 }}>
+              {mailError
+                ? t('No se pudo abrir la app de correo de este dispositivo.')
+                : t('Abre tu app de correo con el informe ya escrito. Sale desde tu correo, sin pasar por el servidor de la app.')}
+            </Muted>
+          </View>
+
           {r.unconverted ? (
             <Muted style={{ marginBottom: 12 }}>
               {t('{n} gastos sin tipo de cambio no están en el total.', { n: r.unconverted })}
@@ -88,7 +105,8 @@ export default function ReportScreen() {
         </>
       )}
 
-      <Muted>{t('Tus gastos personales y tu parte de los compartidos. Se calcula en este dispositivo.')}</Muted>
+      <Button kind="secondary" title={t('Ver todos los informes')} onPress={() => router.push('/reports')} />
+      <Muted style={{ marginTop: 12 }}>{t('Tus gastos personales y tu parte de los compartidos. Se calcula en este dispositivo.')}</Muted>
     </Screen>
   );
 }

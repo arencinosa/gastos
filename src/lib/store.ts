@@ -62,6 +62,10 @@ export interface Settings {
   alertsReadyFor?: string | null;
   /** Informe mensual automático al empezar cada mes (por defecto sí); propio de cada dispositivo. */
   monthlyReport?: boolean;
+  /** Enviar también el informe mensual al correo de la cuenta (por defecto sí, con cuenta). */
+  monthlyReportEmail?: boolean;
+  /** Último mes cuyo informe ya se envió por correo desde este dispositivo (o desde otro). */
+  monthlyReportEmailed?: string;
   /** Último mes (YYYY-MM) cuyo informe ya se ofreció; se une entre dispositivos. */
   monthlyReportShown?: string;
   /** Fotos y recibos guardados sin conexión, pendientes de subir. */

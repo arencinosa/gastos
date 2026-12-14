@@ -1,14 +1,14 @@
 import { router } from 'expo-router';
 import { useEffect } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Linking } from 'react-native';
 import { showInAppAlert } from './budgetWatch';
 import { formatMonth, localDay } from './dates';
 import { store } from './db';
 import { t } from './i18n';
 import { formatMoney } from './money';
-import { buildMonthlyReport, dueReportMonth, monthHasExpenses, type MonthlyReport } from './monthlyReport';
+import { buildMonthlyReport, dueReportMonth, monthHasExpenses, reportText, shiftMonth, type MonthlyReport } from './monthlyReport';
 import { notify, onNotificationOpen } from './notify';
-import { hasBackend } from './supabase';
+import { hasBackend, supabase } from './supabase';
 
 const openReport = (month: string) => router.push({ pathname: '/report', params: { month } });
 
@@ -40,6 +40,42 @@ export function reportSummary(r: MonthlyReport, base: string): { title: string; 
   return { title: t('Tu informe de {month}', { month: formatMonth(r.month) }), body };
 }
 
+/** Abre la app de correo con el informe ya escrito; el envío lo hace la persona. */
+export async function emailReport(r: MonthlyReport, base: string, to?: string | null): Promise<boolean> {
+  const { subject, body } = reportText(r, base);
+  const url = `mailto:${to ? encodeURIComponent(to) : ''}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  try {
+    await Linking.openURL(url);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Meses cuyo envío ya se intentó en esta sesión de la app (si falla, se reintenta al volver a abrirla). */
+const emailTried = new Set<string>();
+
+/**
+ * Envía el informe del mes anterior al correo de la cuenta, una vez por mes,
+ * con la función send-report de Supabase. El servidor no puede leer los
+ * gastos, así que el texto se redacta aquí y se le pasa ya escrito.
+ */
+export async function sendReportEmail(today: string): Promise<void> {
+  if (!supabase || !store.settings.userId || store.settings.monthlyReportEmail === false) return;
+  const month = shiftMonth(today.slice(0, 7), -1);
+  const done = store.settings.monthlyReportEmailed;
+  if ((done && done >= month) || emailTried.has(month)) return;
+  if (!monthHasExpenses(store.all('expenses'), month)) return;
+  const report = myMonthlyReport(month);
+  if (!report.count) return;
+  emailTried.add(month);
+  const { subject, body } = reportText(report, store.settings.baseCurrency);
+  const { data, error } = await supabase.functions.invoke('send-report', { body: { month, subject, text: body } });
+  const status = (data as { status?: string } | null)?.status;
+  // «already_sent»: otro dispositivo se adelantó
+  if (!error && (status === 'sent' || status === 'already_sent')) store.setSettings({ monthlyReportEmailed: month });
+}
+
 let running = false;
 
 /** Ofrece el informe del mes anterior la primera vez que se abre la app en el mes nuevo. */
@@ -51,6 +87,7 @@ export async function checkMonthlyReport(now = new Date()): Promise<void> {
   running = true;
   try {
     const today = localDay(now);
+    void sendReportEmail(today).catch(() => undefined);
     const month = dueReportMonth(today, store.settings.monthlyReportShown, (m) => monthHasExpenses(store.all('expenses'), m));
     if (!month) return;
     const report = myMonthlyReport(month);

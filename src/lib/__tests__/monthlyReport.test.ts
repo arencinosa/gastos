@@ -108,3 +108,38 @@ describe('informe mensual', () => {
     expect(web.settings.monthlyReportShown).toBe('2026-11');
   });
 });
+
+describe('informe por correo', () => {
+  it('texto con total, comparación, categorías y gasto más grande', async () => {
+    const { reportText } = await import('../monthlyReport');
+    const expenses = [
+      exp('a', { category_id: 'food', name: 'Cena', amount_base: 40, spent_at: at('2026-11-03') }),
+      exp('b', { category_id: 'fly', name: 'Vuelo', amount_base: 160, spent_at: at('2026-11-20') }),
+      exp('c', { category_id: 'food', amount_base: 100, spent_at: at('2026-10-10') }),
+    ];
+    const r = buildMonthlyReport(expenses, lookups(), '2026-11', me, 'CAD', '2026-12-14');
+    const { subject, body } = reportText(r, 'CAD');
+    expect(subject).toBe('Tu informe de noviembre 2026');
+    expect(body).toContain('Gastado: 200,00 $ (2 gastos)');
+    expect(body).toContain('Frente al mes anterior: +100 % (100,00 $)');
+    expect(body).toContain('- Vuelos: 160,00 $ (80 %)');
+    expect(body).toContain('Gasto más grande: Vuelo, 160,00 $');
+  });
+});
+
+describe('histórico de informes', () => {
+  it('todos los meses con gastos, del más reciente al más antiguo, con su variación', async () => {
+    const { reportHistory } = await import('../monthlyReport');
+    const expenses = [
+      exp('a', { amount_base: 100, spent_at: at('2026-09-03') }),
+      exp('b', { amount_base: 50, spent_at: at('2026-11-03') }),
+      exp('c', { amount_base: 150, spent_at: at('2026-12-03') }),
+      exp('d', { category_id: 'pay', amount_base: 900, spent_at: at('2026-10-01') }),
+    ];
+    expect(reportHistory(expenses, lookups(), me, 'CAD')).toEqual([
+      { month: '2026-12', total: 150, count: 1, change: 2 },
+      { month: '2026-11', total: 50, count: 1, change: null },
+      { month: '2026-09', total: 100, count: 1, change: null },
+    ]);
+  });
+});
