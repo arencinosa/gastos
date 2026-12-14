@@ -4,9 +4,22 @@ import { round2 } from './money';
 import { daysBetween, expandSpread, splitAmount } from './spread';
 import type { EventBudget, Expense, TripEvent } from './types';
 
-/** Umbrales de aviso, en porcentaje del límite. */
-export const ALERT_LEVELS = [80, 100] as const;
-export type AlertLevel = (typeof ALERT_LEVELS)[number];
+/** Umbrales de aviso por defecto, en porcentaje del límite. */
+export const ALERT_LEVELS: readonly number[] = [80, 100];
+/** Umbral más alto que se puede elegir (p. ej. 150 % para avisar al pasarse mucho). */
+export const MAX_ALERT_LEVEL = 500;
+
+/**
+ * Umbrales elegidos, limpios: enteros entre 1 y MAX_ALERT_LEVEL, sin repetir y
+ * de menor a mayor. Sin ninguno válido, los de por defecto.
+ */
+export function alertLevels(list: readonly unknown[] | null | undefined): number[] {
+  const ok = (list ?? [])
+    .map((n) => Math.round(Number(n)))
+    .filter((n) => Number.isFinite(n) && n >= 1 && n <= MAX_ALERT_LEVEL);
+  const out = [...new Set(ok)].sort((a, b) => a - b);
+  return out.length ? out : [...ALERT_LEVELS];
+}
 
 export interface DayBudget {
   day: string;
@@ -122,12 +135,12 @@ export function pacePerDay(s: BudgetStatus, today: string): number | null {
   return round2(Math.max(0, s.pool - used) / left.length);
 }
 
-/** Nivel alcanzado (80 o 100) para lo gastado frente al límite, o null. */
-export function levelFor(spent: number, limit: number): AlertLevel | null {
-  if (limit <= 0) return spent > 0 ? 100 : null;
+/** Umbral más alto alcanzado (de levels) para lo gastado frente al límite, o null. */
+export function levelFor(spent: number, limit: number, levels: readonly number[] = ALERT_LEVELS): number | null {
+  if (limit <= 0) return spent > 0 && levels.length ? Math.max(...levels) : null;
   const pct = (spent / limit) * 100;
-  let out: AlertLevel | null = null;
-  for (const l of ALERT_LEVELS) if (pct >= l - 1e-9) out = l;
+  let out: number | null = null;
+  for (const l of levels) if (pct >= l - 1e-9 && (out == null || l > out)) out = l;
   return out;
 }
 
@@ -136,7 +149,7 @@ export interface BudgetAlert {
   key: string;
   eventId: string;
   scope: 'total' | 'day';
-  level: AlertLevel;
+  level: number;
   title: string;
   body: string;
 }
@@ -145,10 +158,16 @@ export interface BudgetAlert {
  * Avisos que tocan ahora para un evento: el total del evento y el límite de
  * hoy, cada uno con el nivel más alto alcanzado.
  */
-export function budgetAlerts(ev: TripEvent, s: BudgetStatus, today: string, fmt: (n: number) => string): BudgetAlert[] {
+export function budgetAlerts(
+  ev: TripEvent,
+  s: BudgetStatus,
+  today: string,
+  fmt: (n: number) => string,
+  levels: readonly number[] = ALERT_LEVELS,
+): BudgetAlert[] {
   const out: BudgetAlert[] = [];
   const name = `${ev.icon ? ev.icon + ' ' : ''}${ev.name}`;
-  const total = levelFor(s.spent, s.limit);
+  const total = levelFor(s.spent, s.limit, levels);
   if (total)
     out.push({
       key: `${ev.id}:total:${s.limit}:${total}`,
@@ -162,7 +181,7 @@ export function budgetAlerts(ev: TripEvent, s: BudgetStatus, today: string, fmt:
           : t('Llevas {x} de {y}. Quedan {z}.', { x: fmt(s.spent), y: fmt(s.limit), z: fmt(s.remaining) }),
     });
   const day = s.days.find((d) => d.day === today);
-  const dayLevel = day ? levelFor(day.spent, day.limit) : null;
+  const dayLevel = day ? levelFor(day.spent, day.limit, levels) : null;
   if (day && dayLevel)
     out.push({
       key: `${ev.id}:${today}:${day.limit}:${dayLevel}`,
@@ -188,8 +207,9 @@ export function levelTone(spent: number, limit: number): 'ok' | 'warn' | 'over' 
 }
 
 /**
- * Avisos nuevos: los que no se han mostrado ya. Un nivel alcanzado cuenta
- * también como mostrados los inferiores, para no avisar del 80 % después del 100 %.
+ * Avisos nuevos: los que no se han mostrado ya. Solo se avisa del umbral más
+ * alto alcanzado, y cuenta también como mostrados los inferiores, para no
+ * avisar del 80 % después del 100 %.
  * Solo se miran los eventos que no han terminado.
  */
 export function newAlerts(
@@ -198,21 +218,22 @@ export function newAlerts(
   sent: Record<string, string>,
   today: string,
   fmt: (ev: TripEvent) => (n: number) => string,
+  levels: readonly number[] = ALERT_LEVELS,
 ): BudgetAlert[] {
   const out: BudgetAlert[] = [];
   for (const ev of events) {
     if (ev.deleted_at || ev.end_date < today || !budgetOf(ev)) continue;
     const s = statusOf(ev);
     if (!s) continue;
-    for (const a of budgetAlerts(ev, s, today, fmt(ev))) if (!sent[a.key]) out.push(a);
+    for (const a of budgetAlerts(ev, s, today, fmt(ev), levels)) if (!sent[a.key]) out.push(a);
   }
   return out;
 }
 
 /** Claves a guardar como mostradas para un aviso (su nivel y los inferiores). */
-export function sentKeys(a: BudgetAlert): string[] {
+export function sentKeys(a: BudgetAlert, levels: readonly number[] = ALERT_LEVELS): string[] {
   const prefix = a.key.slice(0, a.key.lastIndexOf(':') + 1);
-  return ALERT_LEVELS.filter((l) => l <= a.level).map((l) => prefix + l);
+  return [...new Set([...levels.filter((l) => l < a.level), a.level])].map((l) => prefix + l);
 }
 
 /** Olvida los avisos de hace más de 60 días. */

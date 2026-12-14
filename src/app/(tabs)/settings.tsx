@@ -12,6 +12,7 @@ import { store, useStoreVersion } from '../../lib/db';
 import { shareTextFile } from '../../lib/exportFile';
 import { effectiveListFields, LIST_FIELD_LABELS, LIST_FIELDS_VERSION, listFieldOrder, moveField, toggleField, type ListField } from '../../lib/listFields';
 import { setSyncedPrefs } from '../../lib/prefs';
+import { alertLevels, ALERT_LEVELS, MAX_ALERT_LEVEL } from '../../lib/budget';
 import { setDisplayName } from '../../lib/groups';
 import { useSession } from '../../lib/session';
 import { supabase } from '../../lib/supabase';
@@ -117,7 +118,7 @@ export default function SettingsScreen() {
         <Row style={{ justifyContent: 'space-between' }}>
           <View style={{ flex: 1 }}>
             <Label>{t('Avisos de límites')}</Label>
-            <Muted>{t('Notifica al llegar al 80 % y al 100 % del límite de un evento o de un día. Se calcula en este dispositivo.')}</Muted>
+            <Muted>{t('Notifica al llegar a cada umbral del límite de un evento o de un día. Se calcula en este dispositivo.')}</Muted>
           </View>
           <Switch
             value={store.settings.budgetAlerts !== false}
@@ -130,6 +131,7 @@ export default function SettingsScreen() {
         {store.settings.budgetAlerts !== false ? (
           <>
             <NotifyPermissionPrompt compact />
+            <AlertLevelsEditor />
             <View style={{ marginTop: 8 }}>
               <Button
                 small
@@ -231,6 +233,53 @@ function DisplayName({ userId }: { userId: string | null }) {
       ) : null}
       {status ? <Muted>{status}</Muted> : null}
       <Muted>{t('Este nombre no se cifra: lo ve el servidor, igual que tu correo.')}</Muted>
+    </View>
+  );
+}
+
+/** Umbrales de los avisos de límites: se quitan tocándolos y se añaden escribiendo el %. */
+function AlertLevelsEditor() {
+  const levels = alertLevels(store.settings.budgetAlertLevels);
+  const [draft, setDraft] = useState('');
+  const save = (list: number[]) => setSyncedPrefs(store, { budgetAlertLevels: alertLevels(list) });
+  const value = Number(draft.replace(',', '.'));
+  const valid = draft.trim() !== '' && Number.isFinite(value) && value >= 1 && value <= MAX_ALERT_LEVEL && !levels.includes(Math.round(value));
+  const add = () => {
+    if (!valid) return;
+    save([...levels, value]);
+    setDraft('');
+  };
+  const isDefault = levels.join() === ALERT_LEVELS.join();
+  return (
+    <View style={{ marginTop: 12 }}>
+      <Label>{t('Avisar al llegar al')}</Label>
+      <ChipRow>
+        {levels.map((l) => (
+          <Chip
+            key={l}
+            selected
+            label={levels.length > 1 ? `${l} % ✕` : `${l} %`}
+            onPress={levels.length > 1 ? () => save(levels.filter((x) => x !== l)) : undefined}
+          />
+        ))}
+      </ChipRow>
+      <Muted style={{ marginTop: 4 }}>
+        {t('Toca uno para quitarlo. Puedes poner los que quieras, también por encima del 100 % (p. ej. 120). Se aplica en todos tus dispositivos.')}
+      </Muted>
+      <Row style={{ marginTop: 8, alignItems: 'flex-start' }}>
+        <View style={{ flex: 1 }}>
+          <Field
+            value={draft}
+            onChangeText={setDraft}
+            onSubmitEditing={add}
+            keyboardType="number-pad"
+            placeholder={t('Otro umbral, en %')}
+            accessibilityLabel={t('Otro umbral, en %')}
+          />
+        </View>
+        <Button small title={t('Añadir')} disabled={!valid} onPress={add} />
+      </Row>
+      {!isDefault ? <Button small kind="secondary" title={t('Volver a 80 % y 100 %')} onPress={() => save([...ALERT_LEVELS])} /> : null}
     </View>
   );
 }

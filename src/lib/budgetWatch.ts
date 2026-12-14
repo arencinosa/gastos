@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect } from 'react';
-import { budgetStatus, mergeSent, newAlerts, sentKeys, type BudgetStatus } from './budget';
+import { alertLevels, budgetStatus, mergeSent, newAlerts, sentKeys, type BudgetStatus } from './budget';
 import { localDay } from './dates';
 import { store } from './db';
 import { eventAmount, eventCurrency } from './events';
@@ -53,12 +53,14 @@ export async function checkBudgets(): Promise<void> {
     const today = localDay(new Date());
     const sent = store.settings.budgetAlertsShown ?? {};
     const base = store.settings.baseCurrency;
-    const alerts = newAlerts(store.all('events'), eventBudgetStatus, sent, today, (ev) => (n) => formatMoney(n, eventCurrency(ev, base)));
+    const levels = alertLevels(store.settings.budgetAlertLevels);
+    const fmt = (ev: TripEvent) => (n: number) => formatMoney(n, eventCurrency(ev, base));
+    const alerts = newAlerts(store.all('events'), eventBudgetStatus, sent, today, fmt, levels);
     if (!alerts.length) return;
     // se guardan como mostrados antes de avisar: si la app se cierra a medias
     // (p. ej. con la petición de permiso abierta) no se repiten al volver.
     const next: Record<string, string> = {};
-    for (const a of alerts) for (const k of sentKeys(a)) next[k] = today;
+    for (const a of alerts) for (const k of sentKeys(a, levels)) next[k] = today;
     store.setSettings({ budgetAlertsShown: mergeSent(store.settings.budgetAlertsShown ?? {}, next, today) });
     await store.flush();
     for (const a of alerts) {

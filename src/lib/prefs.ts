@@ -14,6 +14,8 @@ export interface SyncedPrefs {
   listFieldsVersion?: number;
   listSort?: ListSort;
   language?: LangPref;
+  /** Umbrales de los avisos de límites, en %. */
+  budgetAlertLevels?: number[];
   /** Avisos de límites ya mostrados (clave -> fecha), unidos entre dispositivos. */
   alertsShown?: Record<string, string>;
 }
@@ -55,8 +57,8 @@ export async function syncPrefs(sb: SupabaseClient, store: LocalStore, userId: s
   }
   const shownChanged = !sameKeys(shown, pruneSent(remoteShown, today));
   if (localWins || (shownChanged && !unreadable)) {
-    const { listFields, listFieldsVersion, listSort, language } = store.settings;
-    const prefs: SyncedPrefs = { listFields, listFieldsVersion, listSort, language, alertsShown: shown };
+    const { listFields, listFieldsVersion, listSort, language, budgetAlertLevels } = store.settings;
+    const prefs: SyncedPrefs = { listFields, listFieldsVersion, listSort, language, budgetAlertLevels, alertsShown: shown };
     const at = localWins ? localAt : (store.settings.prefsUpdatedAt ?? remoteAt);
     const { error: upErr } = await sb
       .from('profiles')

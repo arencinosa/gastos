@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { budgetAlerts, budgetStatus, dailyLimits, levelFor, newAlerts, pacePerDay, pruneSent, sentKeys } from '../budget';
+import { alertLevels, budgetAlerts, budgetStatus, dailyLimits, levelFor, newAlerts, pacePerDay, pruneSent, sentKeys } from '../budget';
 import type { TripEvent } from '../types';
 import { ev, exp } from './helpers';
 
@@ -97,13 +97,39 @@ describe('avisos', () => {
     const statusOf = (x: TripEvent) => budgetStatus(x, expenses, value);
     const first = newAlerts([t], statusOf, {}, '2026-03-11', () => fmt);
     expect(first.map((a) => [a.scope, a.level])).toEqual([['day', 80]]);
-    const sent = Object.fromEntries(first.flatMap(sentKeys).map((k) => [k, '2026-03-11']));
+    const sent = Object.fromEntries(first.flatMap((a) => sentKeys(a)).map((k) => [k, '2026-03-11']));
     expect(newAlerts([t], statusOf, sent, '2026-03-11', () => fmt)).toEqual([]);
     // al pasar el 100 % llega un aviso nuevo, y ya no el del 80 %
     expenses.push(exp('b', { event_id: 'e1', amount_base: 10, spent_at: at('2026-03-11') }));
     const second = newAlerts([t], statusOf, sent, '2026-03-11', () => fmt);
     expect(second.map((a) => [a.scope, a.level])).toEqual([['day', 100]]);
     expect(sentKeys(second[0])).toEqual([second[0].key.replace(/100$/, '80'), second[0].key]);
+  });
+
+  it('umbrales elegidos: uno solo, varios o por encima del 100 %', () => {
+    expect(alertLevels(undefined)).toEqual([80, 100]);
+    expect(alertLevels([])).toEqual([80, 100]);
+    expect(alertLevels([100, 50, 50, 0, 9999, 74.6, 'x'])).toEqual([50, 75, 100]);
+    expect(levelFor(60, 100, [50, 75, 100, 120])).toBe(50);
+    expect(levelFor(125, 100, [50, 75, 100, 120])).toBe(120);
+    expect(levelFor(99, 100, [100])).toBeNull();
+    expect(levelFor(5, 0, [50, 90])).toBe(90);
+
+    const levels = [50, 90, 120];
+    const t = trip({ total: 4000 });
+    const expenses = [exp('a', { event_id: 'e1', amount_base: 2100, spent_at: at('2026-02-01') })];
+    const statusOf = (x: TripEvent) => budgetStatus(x, expenses, value);
+    const first = newAlerts([t], statusOf, {}, '2026-03-11', () => fmt, levels);
+    expect(first.map((a) => [a.scope, a.level])).toEqual([['total', 50]]);
+    const sent = Object.fromEntries(first.flatMap((a) => sentKeys(a, levels)).map((k) => [k, '2026-03-11']));
+    expect(newAlerts([t], statusOf, sent, '2026-03-11', () => fmt, levels)).toEqual([]);
+    // al pasar el 120 % se avisa una vez, sin repetir el 90 % que se saltó
+    expenses.push(exp('b', { event_id: 'e1', amount_base: 3000, spent_at: at('2026-02-01') }));
+    const second = newAlerts([t], statusOf, sent, '2026-03-11', () => fmt, levels);
+    expect(second.map((a) => a.level)).toEqual([120]);
+    expect(second[0].title).toContain('127 %');
+    for (const k of sentKeys(second[0], levels)) sent[k] = '2026-03-11';
+    expect(newAlerts([t], statusOf, sent, '2026-03-11', () => fmt, levels)).toEqual([]);
   });
 
   it('cambiar el límite permite volver a avisar', () => {
