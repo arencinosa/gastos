@@ -49,15 +49,18 @@ Cada funcionalidad tiene su propio documento:
 
 | Funcionalidad | Resumen |
 | --- | --- |
-| [Registro de gastos](docs/features/registro-de-gastos.md) | Alta rápida con autocompletado, comercios, lugar automático, reembolsos, gastos repartidos en varios días y fuera del promedio |
+| [Registro de gastos](docs/features/registro-de-gastos.md) | Alta rápida con autocompletado, comercios, lugar automático, reembolsos, gastos repartidos en varios días y fuera del promedio, papelera para recuperar borrados |
 | [Gastos recurrentes](docs/features/gastos-recurrentes.md) | Alquiler, suscripciones y cuotas que se anotan solos cada semana, mes o año, con pausa, fecha de fin y cambios a las próximas repeticiones |
 | [Captura de recibos](docs/features/recibos.md) | Foto, PDF o correo leídos en el dispositivo, recibo cifrado junto al gasto, comercios normalizados y duplicados |
 | [Varias monedas](docs/features/monedas.md) | Moneda original y conversión a la principal con el tipo de cambio de la fecha |
+| [Etiquetas](docs/features/etiquetas.md) | Etiquetas libres como `#deducible`, para filtrar la lista, buscar y exportar |
 | [Categorías](docs/features/categorias.md) | Categorías de gasto e ingreso con íconos, editables y aprendidas por comercio |
 | [Lista de gastos](docs/features/lista-de-gastos.md) | Inicio con búsqueda, resumen, orden por fecha, grupo, evento, categoría o importe, y datos visibles configurables (también los del grupo) |
 | [Eventos y viajes](docs/features/eventos.md) | Viajes con fechas, foto, lugares, moneda propia, tarjetas de resumen y análisis |
-| [Límites y avisos](docs/features/limites-y-avisos.md) | Límite por evento con límite diario automático y ajustable, ritmo y avisos al 80 % y 100 % |
+| [Límites y avisos](docs/features/limites-y-avisos.md) | Límite por evento con límite diario automático y ajustable, ritmo, presupuesto mensual por categoría y avisos en umbrales configurables |
 | [Balances](docs/features/balances.md) | Resúmenes por día, semana, mes, evento, categoría, país, ciudad y comercio, con desglose |
+| [Informe mensual](docs/features/informe-mensual.md) | Resumen automático al empezar cada mes, histórico de todos los meses y envío por correo |
+| [Objetivos de ahorro](docs/features/objetivos-de-ahorro.md) | Metas con fecha límite opcional, aportes y retiradas, progreso, cuánto apartar al mes y si vas al ritmo |
 | [Grupos y gastos compartidos](docs/features/grupos.md) | Invitaciones, quién pagó, repartos, saldos, mínimo de transferencias y avisos de gastos nuevos |
 | [Navegación](docs/features/navegacion.md) | Menú siempre a mano (barra lateral o abajo, con nombres o solo íconos) y flecha de volver también tras recargar |
 | [Sincronización y modo sin conexión](docs/features/sincronizacion.md) | Local primero, avisos en tiempo real, modo sin cuenta |
@@ -173,7 +176,9 @@ un APK de Android.
 1. Crea `.env` con el proyecto de Supabase de producción (o déjalo sin `.env` para usar el de
    `src/lib/supabase.ts`) y, si hay web publicada, `EXPO_PUBLIC_WEB_URL`.
 2. Aplica en ese proyecto las migraciones nuevas (`npx supabase db push`) **antes** de publicar la versión que las
-   necesita.
+   necesita, y publica las funciones de `supabase/functions/` (`npx supabase functions deploy`). El envío del
+   informe mensual por correo necesita además el secreto `RESEND_API_KEY` (ver
+   [Informe mensual](docs/features/informe-mensual.md#puesta-en-marcha-del-envío-automático)).
 3. Comprueba que la confirmación por correo esté activada y que la URL de la web esté en **Authentication → URL
    Configuration**.
 4. Sube `version` en `app.json` si quieres distinguir la versión.

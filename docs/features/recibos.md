@@ -36,7 +36,8 @@ Todo se lee **en el dispositivo**, gratis y sin cuentas: el recibo no sale de tu
 
 - La foto, el PDF o el texto del correo se guarda **cifrado** con la misma clave que el gasto (la del
   [grupo](grupos.md) si es compartido), en el almacenamiento de fotos. Si el gasto cambia de grupo, se vuelve a
-  cifrar; si se borra, se borra también.
+  cifrar. Si el gasto se borra, el recibo se queda con él en la
+  [papelera](registro-de-gastos.md#papelera) y se borra cuando el gasto se borra para siempre.
 - Se abre con **Ver recibo**. En la [lista](lista-de-gastos.md), los gastos con recibo llevan 🧾.
 - Sin conexión se guarda en el dispositivo y se sube en la siguiente [sincronización](sincronizacion.md).
 - No necesita migración: los campos nuevos viajan cifrados dentro del gasto.

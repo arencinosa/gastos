@@ -11,9 +11,10 @@ CRLF, para que Excel lo abra bien con acentos.
 ## Columnas
 
 `fecha`, `hora`, `nombre`, `importe`, `moneda`, `tipo_cambio`, `importe_base`, `moneda_base`, `categoria`,
-`comercio`, `evento`, `pais`, `ciudad`, `latitud`, `longitud`, `nota`, `repartir_dias`, `fuera_del_promedio`,
+`comercio`, `evento`, `pais`, `ciudad`, `latitud`, `longitud`, `nota`, `etiquetas`, `repartir_dias`, `fuera_del_promedio`,
 `origen`, `grupo`, `pagado_por`, `mi_parte_base`, `id`.
 
+- `etiquetas`: separadas por espacios, sin `#`. Ver [Etiquetas](etiquetas.md).
 - `repartir_dias` y `fuera_del_promedio`: ver [Registro de gastos](registro-de-gastos.md).
 - `grupo`, `pagado_por` y `mi_parte_base`: ver [Grupos](grupos.md). En los gastos personales, `mi_parte_base` es
   el importe en la moneda principal.
