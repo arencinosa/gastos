@@ -9,7 +9,8 @@ La pestaña **Gastos** es la pantalla de inicio.
 - **Análisis** del mes en curso, debajo del resumen: gráfico circular por categoría, comercio, evento, semana o
   país, con importe y porcentaje (tus gastos y tu parte de los compartidos). Tocar una fila abre su desglose.
   «Este mes ▾» la pliega; el estado se guarda en cada dispositivo.
-- **Búsqueda** por nombre, comercio, categoría, evento o ciudad.
+- **Búsqueda** por nombre, comercio, categoría, evento, ciudad o etiqueta (`#deducible`).
+- **Filtro por etiqueta** bajo el orden. Ver [Etiquetas](etiquetas.md).
 - Gastos agrupados por día (o por grupo, evento, categoría o importe: ver [Ordenar](#ordenar)). Al tocar uno se
   abre para editarlo.
 - **Deslizar hacia abajo** sincroniza al momento.
@@ -42,11 +43,11 @@ lista se aplica a todos los gastos, personales y compartidos. La preferencia se 
 | 👤 Tu parte | Solo en gastos compartidos |
 | ↔ Días repartidos | Solo si el gasto se reparte en varios días |
 | ⊘ Fuera del promedio diario | Solo si no cuenta en el promedio |
-| Nota, lugar (con bandera), categoría, comercio, evento, hora, importe en otra moneda | Si el gasto lo tiene |
+| Nota, etiquetas, lugar (con bandera), categoría, comercio, evento, hora, importe en otra moneda | Si el gasto lo tiene |
 
 Por defecto se muestra todo menos la hora, con los datos del grupo y los íconos primero. Quien ya había elegido su
 lista antes de que los datos del grupo fueran configurables los ve delante de su lista, como antes, hasta que la
-cambie.
+cambie. Del mismo modo, quien la eligió antes de que hubiera etiquetas las ve tras la nota.
 
 ## Íconos
 

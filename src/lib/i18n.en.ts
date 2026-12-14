@@ -64,7 +64,7 @@ export const EN: Record<string, string> = {
   "Balances": "Balances",
   "Borrar": "Delete",
   "Buscar ciudad, región o país": "Search city, region or country",
-  "Buscar nombre, comercio, categoría, evento, ciudad…": "Search name, merchant, category, event, city…",
+  "Buscar nombre, comercio, categoría, evento, ciudad, #etiqueta…": "Search name, merchant, category, event, city, #tag…",
   "Buscar: euro, EUR, peso…": "Search: euro, EUR, peso…",
   "Búsqueda con OpenStreetMap. Solo se envía el texto que escribes.": "Search by OpenStreetMap. Only the text you type is sent.",
   "Cambiar foto": "Change photo",
@@ -615,4 +615,8 @@ export const EN: Record<string, string> = {
   "Toca uno para quitarlo. Puedes poner los que quieras, también por encima del 100 % (p. ej. 120). Se aplica en todos tus dispositivos.": "Tap one to remove it. Add as many as you like, including above 100% (e.g. 120). Applies on all your devices.",
   "Otro umbral, en %": "Another threshold, in %",
   "Volver a 80 % y 100 %": "Reset to 80% and 100%",
+  "Etiquetas": "Tags",
+  "Etiqueta": "Tag",
+  "Ej. #deducible #trabajo": "E.g. #deductible #work",
+  "#{tag}: {n} · {x}": "#{tag}: {n} · {x}",
 };
