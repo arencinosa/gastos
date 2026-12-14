@@ -14,6 +14,9 @@ import { colors, themed, type Palette } from '../lib/theme';
 
 export { colors };
 
+/** En iOS un Modal solo se muestra en vertical si no se le dicen las demás orientaciones. */
+export const MODAL_ORIENTATIONS = ['portrait', 'landscape-left', 'landscape-right'] as const;
+
 
 export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
   if (!scroll) return <View style={styles.screen}>{children}</View>;

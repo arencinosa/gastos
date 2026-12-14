@@ -9,7 +9,7 @@ import { loadPhoto } from '../lib/photos';
 import { openPdf, pickReceiptDocument, pickReceiptImage, type PickedReceipt } from '../lib/receiptFiles';
 import { decodeText, toReceiptFields, type ReceiptFields, type ReceiptReading } from '../lib/receipts';
 import { parseReceiptText } from '../lib/receiptText';
-import { Button, Card, colors, Label, Muted, Row } from './ui';
+import { Button, Card, colors, Label, MODAL_ORIENTATIONS, Muted, Row } from './ui';
 
 /** Archivo de recibo aún sin guardar (se cifra y sube al guardar el gasto). */
 export interface PendingReceipt {
@@ -203,7 +203,7 @@ export function ReceiptViewer({
     <>
       <Button small kind="secondary" title={loading ? t('Abriendo…') : t('🧾 Ver recibo')} onPress={() => void show()} disabled={loading} />
       {error ? <Text style={{ color: colors.danger, marginTop: 4 }}>{error}</Text> : null}
-      <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
+      <Modal supportedOrientations={[...MODAL_ORIENTATIONS]} visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
         <View style={{ flex: 1, backgroundColor: text ? colors.bg : '#000', paddingTop: Platform.OS === 'ios' ? 50 : 16 }}>
           <Row style={{ justifyContent: 'flex-end', paddingHorizontal: 16, paddingBottom: 8 }}>
             <Button small kind="secondary" title={t('Cerrar')} onPress={() => setOpen(false)} />
