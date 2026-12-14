@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, SectionList, Text, TextInput, View } from 'react-native';
 import { Analysis } from '../../components/Analysis';
-import { BudgetBanner } from '../../components/Budget';
+import { BudgetBanner, CategoryBudgetBanner } from '../../components/Budget';
 import { ExpenseRow } from '../../components/ExpenseRow';
 import { Fab } from '../../components/Fab';
 import { SyncBadge } from '../../components/SyncBadge';
@@ -107,6 +107,7 @@ export default function ExpensesScreen() {
               </View>
             </View>
             <BudgetBanner />
+            <CategoryBudgetBanner />
             <View style={styles.card}>
               <Analysis
                 expenses={store.all('expenses')}
