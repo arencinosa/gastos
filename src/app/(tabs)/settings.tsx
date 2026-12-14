@@ -134,7 +134,7 @@ export default function SettingsScreen() {
         <Row style={{ justifyContent: 'space-between' }}>
           <View style={{ flex: 1 }}>
             <Label>{t('Avisos de límites')}</Label>
-            <Muted>{t('Notifica al llegar a cada umbral del límite de un evento o de un día. Se calcula en este dispositivo.')}</Muted>
+            <Muted>{t('Notifica al llegar a cada umbral del límite de un evento o de un día y del presupuesto mensual de cada categoría. Se calcula en este dispositivo.')}</Muted>
           </View>
           <Switch
             value={store.settings.budgetAlerts !== false}
@@ -206,6 +206,8 @@ export default function SettingsScreen() {
         <Button kind="secondary" title={t('Gastos recurrentes: alquiler, suscripciones…')} onPress={() => router.push('/recurring')} />
         <View style={{ height: 8 }} />
         <Button kind="secondary" title={t('Bancos y tarjetas: importar extractos')} onPress={() => router.push('/bank')} />
+        <View style={{ height: 8 }} />
+        <Button kind="secondary" title={t('Objetivos de ahorro')} onPress={() => router.push('/goals')} />
         <View style={{ height: 8 }} />
         <Button kind="secondary" title={t('Exportar todos los gastos a CSV')} onPress={exportAll} />
         <Muted style={{ marginTop: 8 }}>{t('Para exportar solo un viaje, ábrelo en Eventos y pulsa «Exportar CSV».')}</Muted>

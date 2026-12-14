@@ -18,6 +18,8 @@ export interface Category extends SyncRow {
   color: string | null;
   sort_order: number;
   archived: boolean;
+  /** Presupuesto mensual en la moneda principal; viaja cifrado dentro de la categoría. */
+  budget?: number | null;
 }
 
 export interface Merchant extends SyncRow {
@@ -173,6 +175,28 @@ export interface BankRule extends SyncRow {
   hits: number;
 }
 
+/** Aporte (o retirada, si es negativo) a un objetivo de ahorro, en su moneda. */
+export interface SavingsContribution {
+  id: string;
+  date: string; // YYYY-MM-DD
+  amount: number;
+  note?: string | null;
+}
+
+/** Objetivo de ahorro con su meta y lo aportado hasta ahora. */
+export interface SavingsGoal extends SyncRow {
+  name: string;
+  icon?: string | null;
+  /** Importe a reunir, en currency. */
+  target: number;
+  currency: string;
+  /** Fecha para la que se quiere reunirlo (opcional). */
+  deadline?: string | null;
+  contributions: SavingsContribution[];
+  /** Archivado: conseguido o abandonado, ya no se muestra entre los activos. */
+  archived?: boolean;
+}
+
 /** Cada cuánto se repite un gasto recurrente. */
 export type RecurringFrequency = 'weekly' | 'monthly' | 'yearly';
 
@@ -228,16 +252,17 @@ export interface Tables {
   expenses: Expense;
   bank_accounts: BankAccount;
   bank_rules: BankRule;
+  savings_goals: SavingsGoal;
   recurring: RecurringExpense;
 }
 
 export type TableName = keyof Tables;
 
 /** Orden de subida: respeta las claves foráneas. */
-export const TABLES: TableName[] = ['categories', 'merchants', 'events', 'expenses', 'bank_accounts', 'bank_rules', 'recurring'];
+export const TABLES: TableName[] = ['categories', 'merchants', 'events', 'expenses', 'bank_accounts', 'bank_rules', 'savings_goals', 'recurring'];
 
 /**
  * Tablas añadidas después del esquema inicial: si el servidor aún no tiene la
  * migración, se sincroniza el resto y estas esperan en el dispositivo.
  */
-export const OPTIONAL_TABLES: TableName[] = ['bank_accounts', 'bank_rules', 'recurring'];
+export const OPTIONAL_TABLES: TableName[] = ['bank_accounts', 'bank_rules', 'savings_goals', 'recurring'];

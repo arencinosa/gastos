@@ -10,6 +10,12 @@
 
 Cada categoría tiene ícono y todas se pueden editar o añadir en **Ajustes → Editar categorías**.
 
+## Presupuesto mensual
+
+Cada categoría de gasto puede tener un presupuesto mensual en tu moneda principal, con su progreso del mes, una
+tarjeta en Inicio y avisos en los mismos umbrales que los límites de los eventos. Ver
+[Límites y avisos](limites-y-avisos.md#presupuesto-mensual-por-categoría).
+
 ## Categoría aprendida por comercio
 
 Al elegir un comercio, la app propone la categoría que se usó con él la última vez.
