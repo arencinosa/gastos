@@ -31,7 +31,7 @@ qué se fue el dinero: por día, mes, viaje, categoría, país, ciudad o comerci
 | Backend | [Supabase](https://supabase.com): Postgres con seguridad por fila (RLS), Auth, Storage y Realtime |
 | Cifrado | [`@noble/ciphers`](https://github.com/paulmillr/noble-ciphers) (XChaCha20-Poly1305), [`@noble/hashes`](https://github.com/paulmillr/noble-hashes) (scrypt), [`@noble/curves`](https://github.com/paulmillr/noble-curves) (X25519) |
 | Almacenamiento local | AsyncStorage (móvil) / localStorage (web); claves en Keychain/Keystore con `expo-secure-store` |
-| Servicios externos | [Frankfurter](https://frankfurter.dev) (tipos de cambio del BCE), OpenStreetMap ([Nominatim](https://nominatim.org) y [Photon](https://photon.komoot.io)) para lugares |
+| Servicios externos | [Frankfurter](https://frankfurter.dev) (tipos de cambio del BCE), OpenStreetMap ([Nominatim](https://nominatim.org) y [Photon](https://photon.komoot.io)) para lugares, jsDelivr (Tesseract y pdf.js para leer recibos) |
 | Calidad | Vitest, ESLint (`eslint-config-expo`), `tsc`, GitHub Actions |
 | Distribución | `expo export` para la web, [EAS Build](https://docs.expo.dev/build/introduction/) para el APK |
 
@@ -50,6 +50,7 @@ Cada funcionalidad tiene su propio documento:
 | Funcionalidad | Resumen |
 | --- | --- |
 | [Registro de gastos](docs/features/registro-de-gastos.md) | Alta rápida con autocompletado, comercios, lugar automático, reembolsos, gastos repartidos en varios días y fuera del promedio |
+| [Captura de recibos](docs/features/recibos.md) | Foto, PDF o correo leídos en el dispositivo, recibo cifrado junto al gasto, comercios normalizados y duplicados |
 | [Varias monedas](docs/features/monedas.md) | Moneda original y conversión a la principal con el tipo de cambio de la fecha |
 | [Categorías](docs/features/categorias.md) | Categorías de gasto e ingreso con íconos, editables y aprendidas por comercio |
 | [Lista de gastos](docs/features/lista-de-gastos.md) | Inicio con búsqueda, resumen, orden por fecha, grupo, evento, categoría o importe, y datos visibles configurables (también los del grupo) |

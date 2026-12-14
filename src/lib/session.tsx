@@ -19,6 +19,7 @@ import { refreshGroups } from './groups';
 import { activeKey, groupKey, setActiveKey } from './keyring';
 import { deleteAccountKey, loadAccountKey, saveAccountKey } from './keystore';
 import { recoveryFromUrl, supabase } from './supabase';
+import { flushPendingUploads } from './photos';
 import { syncPrefs } from './prefs';
 import { fillMissingRates, syncAll, type KeyFor } from './sync';
 import { notifyGroupExpenses } from './groupWatch';
@@ -128,6 +129,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         void notifyGroupExpenses(newExpenses, knownGroups).catch(() => undefined);
         const k = keyFor.current({ group_id: null });
         if (k) await syncPrefs(supabase, store, store.settings.userId, k);
+        await flushPendingUploads().catch(() => undefined);
       } while (again.current);
       setSyncState('idle');
       setSyncError(null);
@@ -263,7 +265,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     });
     let timer: ReturnType<typeof setTimeout> | null = null;
     const unsub = store.subscribe(() => {
-      if (!supabase || (!store.pendingCount() && !store.settings.prefsDirty) || syncing.current) return;
+      if (!supabase || (!store.pendingCount() && !store.settings.prefsDirty && !store.settings.pendingUploads?.length) || syncing.current) return;
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => void syncNow(), SYNC_DEBOUNCE_MS);
     });

@@ -126,6 +126,9 @@ export interface Expense extends SyncRow {
   spread_days?: number | null;
   /** No contar en el promedio diario (p. ej. vuelos o reservas grandes). */
   exclude_from_average?: boolean | null;
+  /** Fase 4: recibo (foto o PDF) cifrado en Supabase Storage, con la clave del gasto. */
+  receipt_id?: string | null;
+  receipt_mime?: string | null;
   /** Fase 5: movimiento bancario al que corresponde ("cuenta:referencia"), para no importarlo dos veces. */
   bank_ref?: string | null;
 }

@@ -4,12 +4,13 @@ import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { Platform } from 'react-native';
 import { fromB64, openBytes, sealBytes, toB64 } from './crypto';
+import { store } from './db';
 import { activeKey, groupKey } from './keyring';
 import { supabase } from './supabase';
 import { t } from './i18n';
 
 /**
- * Fotos (de eventos, y más adelante de recibos). Se reducen, se cifran en el
+ * Fotos de eventos y recibos (imagen o PDF). Se reducen, se cifran en el
  * dispositivo y se suben a Supabase Storage como bytes ilegibles.
  * En el dispositivo se guarda una copia descifrada para verlas sin conexión.
  */
@@ -62,24 +63,72 @@ export async function pickPhoto(): Promise<string | null> {
   return small.base64 ?? null;
 }
 
-/** Guarda la foto: copia local y, con cuenta, subida cifrada. */
+/**
+ * Guarda la foto: copia local y, con cuenta, subida cifrada. Si no hay conexión,
+ * la subida queda pendiente y se reintenta al sincronizar (recibos de viaje).
+ */
 export async function savePhoto(id: string, b64: string, groupId?: string | null): Promise<void> {
   await cachePut(id, b64);
   if (!supabase) return; // modo local
   const k = activeKey();
   const key = photoKey(groupId);
   if (!k || !key) throw new Error(groupId ? t('Falta la clave del grupo: sincroniza e inténtalo de nuevo.') : t('Cuenta bloqueada'));
+  try {
+    await upload(k.userId, id, b64, key, groupId);
+  } catch {
+    const pending = (store.settings.pendingUploads ?? []).filter((p) => p.id !== id);
+    store.setSettings({ pendingUploads: [...pending, { id, groupId: groupId ?? null }] });
+  }
+}
+
+async function upload(userId: string, id: string, b64: string, key: Uint8Array, groupId?: string | null): Promise<void> {
   const sealed = sealBytes(key, fromB64(b64), `photo:${id}`);
-  const { error } = await supabase.storage
+  const { error } = await supabase!.storage
     .from(BUCKET)
-    .upload(pathFor(k.userId, id, groupId), sealed, { contentType: 'application/octet-stream', upsert: true });
+    .upload(pathFor(userId, id, groupId), sealed, { contentType: 'application/octet-stream', upsert: true });
   if (error) throw new Error(t('No se pudo subir la foto: {e}', { e: error.message }));
 }
 
-/** URI data: de la foto, descargándola y descifrándola si no está en el dispositivo. */
-export async function loadPhoto(id: string, ownerId: string, groupId?: string | null): Promise<string | null> {
+/** Sube las fotos y recibos que se guardaron sin conexión. */
+export async function flushPendingUploads(): Promise<void> {
+  const pending = store.settings.pendingUploads ?? [];
+  const k = activeKey();
+  if (!supabase || !k || !pending.length) return;
+  const left: typeof pending = [];
+  for (const p of pending) {
+    const b64 = await cacheGet(p.id);
+    const key = photoKey(p.groupId);
+    if (!b64) continue; // ya no está en el dispositivo: no se puede subir
+    if (!key) {
+      left.push(p);
+      continue;
+    }
+    try {
+      await upload(k.userId, p.id, b64, key, p.groupId);
+    } catch {
+      left.push(p);
+    }
+  }
+  const still = new Set(left.map((p) => p.id));
+  // conserva lo que se añadió mientras tanto
+  const added = (store.settings.pendingUploads ?? []).filter((p) => !pending.some((q) => q.id === p.id));
+  const next = [...pending.filter((p) => still.has(p.id)), ...added];
+  // solo si cambió: si no, cada fallo volvería a lanzar la sincronización
+  if (next.length !== (store.settings.pendingUploads ?? []).length) store.setSettings({ pendingUploads: next });
+}
+
+/**
+ * URI data: de la foto (o del recibo en PDF, con mime), descargándola y
+ * descifrándola si no está en el dispositivo.
+ */
+export async function loadPhoto(
+  id: string,
+  ownerId: string,
+  groupId?: string | null,
+  mime = 'image/jpeg',
+): Promise<string | null> {
   const cached = await cacheGet(id);
-  if (cached) return `data:image/jpeg;base64,${cached}`;
+  if (cached) return `data:${mime};base64,${cached}`;
   const key = photoKey(groupId);
   if (!supabase || !key) return null;
   const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(pathFor(ownerId, id, groupId), 60);
@@ -90,7 +139,7 @@ export async function loadPhoto(id: string, ownerId: string, groupId?: string | 
   try {
     const b64 = toB64(openBytes(key, sealed, `photo:${id}`));
     await cachePut(id, b64);
-    return `data:image/jpeg;base64,${b64}`;
+    return `data:${mime};base64,${b64}`;
   } catch {
     return null;
   }
@@ -98,7 +147,7 @@ export async function loadPhoto(id: string, ownerId: string, groupId?: string | 
 
 /** Base64 de una foto ya guardada (para volver a cifrarla al compartir el evento). */
 export async function photoBase64(id: string, ownerId: string, groupId?: string | null): Promise<string | null> {
-  const uri = await loadPhoto(id, ownerId, groupId);
+  const uri = await loadPhoto(id, ownerId, groupId, 'application/octet-stream');
   return uri ? uri.slice(uri.indexOf(',') + 1) : null;
 }
 

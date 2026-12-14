@@ -1,0 +1,203 @@
+import { describe, expect, it } from 'vitest';
+import { cleanLine, findDate, findTime, parseMoney, parseReceiptText, repairAmounts } from '../receiptText';
+import { prettyMerchant } from '../receipts';
+
+const hints = { today: '2026-12-13', baseCurrency: 'CAD', countryCode: 'CA' };
+
+// Lo que devolvió el OCR con una foto real (restaurante en Montreal, papel
+// arrugado sobre fondo oscuro). El "$" se lee a veces como 8 o 5.
+const RESTAURANT_OCR = [
+  `ÿ ALLO!MONCOCO- CON |
+| 5685 CHEMIN COTE DE NEIGES E
+| MONTREAL, QC H3T 1Y8 E.
+| 514 508 4111 1
+4 Cashier: Coralie t =
+| Transaction 1413018 . _
+4 Subtotal 71,40 $ \\
+TPS 5% 3578 ©
+TVQ 9975% 1128 ©
+Total Taxes 10,69 $ T
+Total 82,098 |
+Tip 10,71 $
+À CREDIT CARD SALE 92808 |
+A vISAG7A9 — Ê`,
+  `| ALLÔ!MONCOCO-CDN |
+o 5685 CHEMIN COTE DE NEIGES
+4 MONTREAL, QC H3T 1Y8
+514 508 4111 =
+4 Cashier: Coralie - â
+J Transaction 1413018 -
+§ Subtotal 71,40 $ È
+ÿ Trs 5% 3578 ©
+TVQ 9.975% 7128 ©
+Total Taxes 10,69$ |
+Total 82,09$ |
+Tip 10,71 $
+CREDIT CARD SALE 92,80 $
+VISA 6789 E`,
+  `1 ALLO!MON COCO - CON To
+5685 CHEMIN COTE DE NEIGES TT
+MONTREAL, QC H3T 1Y8 E
+En 1 514 508 4111 = 7
+7 Cashier: Coralie È =
+{Transaction 1413018 |
+| Subtotal 71,40 $ \\
+TVQ 9.975% 7128
+Total Taxes 10,698 ©
+Total 82,008 |
+Tip 10,718 |
+À CREDIT CARD SALE 92808 |
+M vISAGT8O —`,
+];
+
+describe('lectura de recibos por texto', () => {
+  it.each(RESTAURANT_OCR.map((t, i) => [i, t]))('foto real de restaurante con propina (lectura %i)', (_, text) => {
+    const r = parseReceiptText(text, hints);
+    expect(r).toMatchObject({
+      is_receipt: true,
+      total: 92.8,
+      currency: 'CAD',
+      date: null,
+      category: 'Restaurantes',
+      country_code: 'CA',
+      city: 'Montreal',
+    });
+    expect(r.merchant).toMatch(/^ALL[OÔ]!/);
+  });
+
+  it('total más propina cuando no aparece lo cobrado', () => {
+    const r = parseReceiptText('BISTRO X\nSous-total 40,00\nTotal 46,00\nPourboire 7,00\nMerci', hints);
+    expect(r.total).toBe(53);
+  });
+
+  it('la propina ya incluida en el total no se suma dos veces', () => {
+    const r = parseReceiptText('BISTRO X\nSubtotal 40.00\nTip 7.00\nTotal 47.00\nVISA 47.00', hints);
+    expect(r.total).toBe(47);
+  });
+
+  it('el pago en efectivo con cambio no es el total', () => {
+    const r = parseReceiptText('DEPANNEUR\nTotal 12.40\nCash 20.00\nChange 7.60', hints);
+    expect(r.total).toBe(12.4);
+  });
+
+  it('limpia los bordes que deja el OCR', () => {
+    expect(cleanLine('ÿ Subtotal 71,40 $ È')).toBe('Subtotal 71,40 $');
+    expect(cleanLine('| MONTREAL, QC H3T 1Y8 E.')).toBe('MONTREAL, QC H3T 1Y8');
+    expect(cleanLine('MONTREAL, QC')).toBe('MONTREAL, QC');
+    expect(cleanLine('MERCI!')).toBe('MERCI!');
+  });
+
+  it('arregla importes con el "$" mal leído', () => {
+    expect(repairAmounts(['Subtotal 71,40 $', 'TPS 5% 3578', 'Total 82,098', 'Tip 1071$', 'CREDIT CARD SALE 92805', 'VISA 6789'])).toEqual([
+      'Subtotal 71,40 $',
+      'TPS 5% 3,57 $',
+      'Total 82,09 $',
+      'Tip 10,71 $',
+      'CREDIT CARD SALE 92,80 $',
+      'VISA 6789',
+    ]);
+    // sin "$" detrás, los recibos normales no se tocan
+    expect(repairAmounts(['TOTAL 10.06', 'VISA 6785'])).toEqual(['TOTAL 10.06', 'VISA 6785']);
+  });
+
+  it('nombre de comercio con siglas', () => {
+    expect(prettyMerchant('ALLÔ! MON COCO - CDN')).toBe('Allô! Mon Coco - CDN');
+    expect(prettyMerchant('ALLO!MON COCO - CDN')).toBe('Allo! Mon Coco - CDN');
+  });
+
+  it('recibo de café en Montreal (francés)', () => {
+    const r = parseReceiptText(
+      `CAFE OLIMPICO #12
+124 St-Viateur O
+Montreal QC H2V 1Y1
+Tél: 514-495-0746
+10/12/2026   19:42
+Latte            5,25
+Croissant        3,50
+Sous-total       8,75
+TPS              0,44
+TVQ              0,87
+TOTAL           10,06
+VISA            10,06
+MERCI!`,
+      hints,
+    );
+    expect(r).toMatchObject({
+      is_receipt: true,
+      total: 10.06,
+      currency: 'CAD',
+      date: '2026-12-10',
+      time: '19:42',
+      merchant: 'CAFE OLIMPICO #12',
+      category: 'Cafés',
+      country_code: 'CA',
+      city: 'Montreal',
+      is_refund: false,
+    });
+  });
+
+  it('recibo de supermercado en EE. UU. con fecha en inglés y AM/PM', () => {
+    const r = parseReceiptText(
+      `Welcome to
+WHOLE FOODS MARKET
+10 Columbus Cir, New York, NY 10019
+Dec 8, 2026 6:05 PM
+BANANAS          1.29
+SUBTOTAL        54.20
+TAX              2.10
+BALANCE DUE     56.30
+CHANGE           0.00
+Thank you`,
+      { ...hints, countryCode: null },
+    );
+    expect(r).toMatchObject({ total: 56.3, currency: 'USD', date: '2026-12-08', time: '18:05', merchant: 'WHOLE FOODS MARKET', country_code: 'US', city: 'New York', category: 'Mercado' });
+  });
+
+  it('ticket en euros con importe en la línea siguiente y devolución', () => {
+    const r = parseReceiptText(
+      `MERCADONA, S.A.
+C/ Mayor 5, Madrid
+NIF A-46103834
+FACTURA SIMPLIFICADA
+05/12/2026 10:31
+DEVOLUCIÓN
+TOTAL (€)
+1.234,50`,
+      hints,
+    );
+    expect(r).toMatchObject({ total: 1234.5, currency: 'EUR', date: '2026-12-05', merchant: 'MERCADONA, S.A.', country_code: 'ES', is_refund: true });
+  });
+
+  it('correo: el remitente es el comercio', () => {
+    const r = parseReceiptText('Gracias por viajar\nTotal CA$42.50\nMontreal', {
+      ...hints,
+      from: 'Uber Receipts <noreply@uber.com>',
+      subject: 'Tu viaje del martes 8 de diciembre de 2026',
+    });
+    expect(r).toMatchObject({ total: 42.5, currency: 'CAD', merchant: 'Uber', category: 'Transporte', date: '2026-12-08' });
+  });
+
+  it('factura de hotel en PDF', () => {
+    const r = parseReceiptText(
+      'HOTEL LE GERMAIN\n2050 Rue Mansfield\nMontreal QC H3A 1Y9\nFacture / Invoice\nDate: 2026-12-06\nChambre 2 nuits 420.00\nTPS 21.00\nTVQ 41.90\nTOTAL CAD 482.90\nBienvenue',
+      hints,
+    );
+    expect(r).toMatchObject({ total: 482.9, merchant: 'HOTEL LE GERMAIN', date: '2026-12-06', category: 'Alojamiento', city: 'Montreal' });
+  });
+
+  it('sin importe no es un recibo', () => {
+    expect(parseReceiptText('Hola, ¿qué tal?', hints).is_receipt).toBe(false);
+  });
+
+  it('importes, fechas y horas', () => {
+    expect(parseMoney('1 234,56')).toBe(1234.56);
+    expect(parseMoney('1,234.56')).toBe(1234.56);
+    expect(parseMoney('-12.5')).toBeNull();
+    expect(findDate('le 3 déc. 2026', '2026-12-13', true)).toBe('2026-12-03');
+    expect(findDate('2026-11-30', '2026-12-13', false)).toBe('2026-11-30');
+    expect(findDate('12/03/2026', '2026-12-13', false)).toBe('2026-12-03'); // 3 de dic. (el 12 de marzo también vale: gana el orden preferido)
+    expect(findDate('13/12/2026 y 01/01/2030', '2026-12-13', false)).toBe('2026-12-13');
+    expect(findTime('Heure 7h05')).toBe('07:05');
+    expect(findTime('12:15 AM')).toBe('00:15');
+  });
+});

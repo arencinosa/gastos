@@ -4,6 +4,7 @@ import { Pressable, Switch, Text, TextInput, View } from 'react-native';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { DateField } from '../../components/DateField';
 import { PlacePicker, placeFromGeo } from '../../components/PlacePicker';
+import { ReceiptCapture, ReceiptViewer, type PendingReceipt, type ReceiptResult } from '../../components/ReceiptCapture';
 import { draftFromSplit, splitFromDraft, SplitEditor, type SplitDraft } from '../../components/SplitEditor';
 import { Button, Card, Chip, ChipRow, colors, Field, Label, Muted, Row, Screen, styles } from '../../components/ui';
 import { addDays, combineLocal, formatDay, formatRange, isValidDay, isValidTime, localDay, localTime } from '../../lib/dates';
@@ -12,6 +13,8 @@ import { suggestEvent } from '../../lib/events';
 import { fetchRate, fxKey } from '../../lib/fx';
 import { currentPlace } from '../../lib/location';
 import { normalizeMerchant } from '../../lib/merchants';
+import { deletePhoto, photoBase64, savePhoto } from '../../lib/photos';
+import { findDuplicates } from '../../lib/receipts';
 import { amountInput, formatMoney, parseAmount, toBase } from '../../lib/money';
 import { flagFor } from '../../lib/places';
 import { parentHref } from '../../lib/nav';
@@ -43,8 +46,8 @@ const placeToExpense = (p: Place): ExpensePlace => ({
 });
 
 export default function ExpenseForm() {
-  useStoreVersion();
-  const params = useLocalSearchParams<{ id: string; event?: string; group?: string }>();
+  const version = useStoreVersion();
+  const params = useLocalSearchParams<{ id: string; event?: string; group?: string; scan?: string }>();
   const isNew = params.id === 'new';
   const existing = isNew ? undefined : store.get('expenses', params.id);
   const base = existing?.base_currency ?? store.settings.baseCurrency;
@@ -89,6 +92,13 @@ export default function ExpenseForm() {
   const [chosenGroupId, setGroupId] = useState<string | null | undefined>(existing ? existing.group_id : (params.group ?? undefined));
   const [paidBy, setPaidBy] = useState<string | null>(existing?.paid_by ?? me);
   const [splitDraft, setSplitDraft] = useState<SplitDraft | null>(null);
+  // Fase 4: recibo adjunto (el guardado, o uno nuevo pendiente de cifrar y subir).
+  const [receiptId, setReceiptId] = useState<string | null>(existing?.receipt_id ?? null);
+  const [receiptMime, setReceiptMime] = useState<string>(existing?.receipt_mime ?? 'image/jpeg');
+  const [pendingReceipt, setPendingReceipt] = useState<PendingReceipt | null>(null);
+  const [source, setSource] = useState<Expense['source']>(existing?.source ?? 'manual');
+  const [scanned, setScanned] = useState(false);
+  const [busy, setBusy] = useState(false);
   const changeDay = (d: string) => {
     setDay(d);
     setManualRate(null);
@@ -201,14 +211,76 @@ export default function ExpenseForm() {
     if (m?.default_category_id && !categoryId) setCategoryId(m.default_category_id);
   };
 
+  const applyReceipt = ({ fields, file, source: src, note: subject }: ReceiptResult) => {
+    if (file) {
+      setPendingReceipt(file);
+      setReceiptMime(file.mime);
+    }
+    setSource(src);
+    if (subject && !note.trim()) setNote(subject);
+    if (!fields) return;
+    setScanned(true);
+    setError(null);
+    if (!isNew) {
+      // gasto ya guardado: el recibo solo completa lo que falta
+      if (fields.merchant && !merchant.trim()) setMerchant(fields.merchant);
+      if (fields.categoryId && !categoryId) setCategoryId(fields.categoryId);
+      if (fields.name && !name.trim()) setName(fields.name);
+      return;
+    }
+    if (fields.amount != null) setAmount(amountInput(fields.amount));
+    setIsRefund(fields.isRefund);
+    if (fields.currency) {
+      setChosenCurrency(fields.currency);
+      setManualRate(null);
+    }
+    if (fields.day) changeDay(fields.day);
+    if (fields.time) setTime(fields.time);
+    if (fields.merchant) setMerchant(fields.merchant);
+    if (fields.name) setName(fields.name);
+    if (fields.categoryId) setCategoryId(fields.categoryId);
+    if (fields.countryCode || fields.city) {
+      let country: string | null = null;
+      try {
+        country = fields.countryCode ? (new Intl.DisplayNames(['es'], { type: 'region' }).of(fields.countryCode) ?? null) : null;
+      } catch {
+        country = null;
+      }
+      // el lugar del recibo manda sobre el GPS (se puede escanear días después)
+      const sameCountry = place.country_code && fields.countryCode && place.country_code.toUpperCase() === fields.countryCode;
+      setPlace({
+        city: fields.city,
+        region: sameCountry && !fields.city ? place.region : null,
+        country: country ?? (sameCountry ? place.country : null),
+        country_code: fields.countryCode,
+        latitude: null,
+        longitude: null,
+      });
+      setLocStatus('done');
+    }
+  };
+
   const parsedAmount = parseAmount(amount);
   const rate = rateText ? Number(rateText.replace(',', '.')) : null;
   const signed = parsedAmount != null ? (isRefund ? -Math.abs(parsedAmount) : Math.abs(parsedAmount)) : null;
   const baseAmount = signed != null ? toBase(signed, currency, base, rate && rate > 0 ? rate : null) : null;
 
+  // Posibles duplicados (mismo importe, moneda, fechas cercanas y comercio).
+  const duplicates = useMemo(() => {
+    if (signed == null || signed === 0 || !isValidDay(day) || !isValidTime(time) || !/^[A-Z]{3}$/.test(currency)) return [];
+    if (!isNew && !scanned) return [];
+    return findDuplicates(
+      { id: existing?.id, amount: signed, currency, spent_at: combineLocal(day, time), merchant: merchant.trim() || null },
+      store.all('expenses'),
+      (e) => store.get('merchants', e.merchant_id)?.name ?? e.merchant_name ?? null,
+    ).slice(0, 3);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signed, day, time, currency, merchant, isNew, scanned, existing?.id, version]);
+
   const spreadN = Math.min(Math.max(Math.floor(Number(spreadText)) || 1, 1), 366);
   const spreadEnd = isValidDay(day) ? addDays(day, spreadN - 1) : null;
-  const save = () => {
+  const save = async () => {
+    if (busy) return;
     if (signed == null || signed === 0) return setError(t('Escribe un importe válido.'));
     if (!/^[A-Z]{3}$/.test(currency)) return setError(t('Elige una moneda.'));
     if (!isValidDay(day)) return setError(t('Elige una fecha.'));
@@ -223,6 +295,33 @@ export default function ExpenseForm() {
       if (splitError) return setError(splitError);
       if (!paidBy) return setError(t('Indica quién pagó.'));
     }
+
+    // Recibo: se cifra con la clave del gasto (la del grupo si es compartido).
+    const newGroupId = group ? group.id : null;
+    const oldGroupId = existing?.group_id ?? null;
+    let finalReceiptId = receiptId;
+    setBusy(true);
+    try {
+      if (pendingReceipt) {
+        finalReceiptId = newId();
+        await savePhoto(finalReceiptId, pendingReceipt.base64, newGroupId);
+        if (existing?.receipt_id && existing.owner_id)
+          void deletePhoto(existing.receipt_id, existing.owner_id, oldGroupId).catch(() => undefined);
+      } else if (!receiptId && existing?.receipt_id && existing.owner_id) {
+        void deletePhoto(existing.receipt_id, existing.owner_id, oldGroupId).catch(() => undefined);
+      } else if (receiptId && existing?.owner_id && newGroupId !== oldGroupId) {
+        const b64 = await photoBase64(receiptId, existing.owner_id, oldGroupId);
+        if (b64) {
+          finalReceiptId = newId();
+          await savePhoto(finalReceiptId, b64, newGroupId);
+          void deletePhoto(receiptId, existing.owner_id, oldGroupId).catch(() => undefined);
+        }
+      }
+    } catch (e) {
+      setBusy(false);
+      return setError(e instanceof Error ? e.message : String(e));
+    }
+    setBusy(false);
 
     let merchantId: string | null = null;
     const mName = merchant.trim();
@@ -292,7 +391,9 @@ export default function ExpenseForm() {
       ...place,
       country_code: resolveCountryCode(place.country_code, place.country),
       note: note.trim() || null,
-      source: existing?.source ?? 'manual',
+      source,
+      receipt_id: finalReceiptId,
+      receipt_mime: finalReceiptId ? receiptMime : null,
       spread_days: spread && spreadN > 1 ? spreadN : null,
       exclude_from_average: noAverage || null,
       ...sharedFields,
@@ -306,6 +407,8 @@ export default function ExpenseForm() {
 
   const remove = () => {
     if (!existing) return;
+    if (existing.receipt_id && existing.owner_id)
+      void deletePhoto(existing.receipt_id, existing.owner_id, existing.group_id).catch(() => undefined);
     store.remove('expenses', existing.id);
     close(params);
   };
@@ -333,6 +436,18 @@ export default function ExpenseForm() {
   return (
     <Screen>
       <Stack.Screen options={{ title: isNew ? t('Nuevo gasto') : t('Editar gasto') }} />
+      {isNew ? (
+        <ReceiptCapture onRead={applyReceipt} onStart={() => setScanned(false)} autoCamera={params.scan === 'camera'} countryCode={place.country_code} />
+      ) : null}
+      {scanned ? (
+        <Card style={{ backgroundColor: colors.primarySoft }}>
+          <Text style={{ color: colors.text }}>
+            {isNew
+              ? t('🧾 Datos leídos del recibo. Revísalos y pulsa Guardar.')
+              : t('🧾 Recibo adjuntado; completé los datos que faltaban. Pulsa Guardar.')}
+          </Text>
+        </Card>
+      ) : null}
       <Card>
         <Field
           label={t('Nombre')}
@@ -341,7 +456,7 @@ export default function ExpenseForm() {
           onFocus={() => setNameFocused(true)}
           onBlur={() => setTimeout(() => setNameFocused(false), 200)}
           placeholder={t('Ej. Cena en Trastevere, Metro, Hotel en Roma')}
-          autoFocus={isNew}
+          autoFocus={isNew && !params.scan}
           style={{ fontSize: 18 }}
         />
         {nameSuggestions.length ? (
@@ -444,6 +559,31 @@ export default function ExpenseForm() {
           </View>
         ) : null}
         <Field label={t('Nota')} value={note} onChangeText={setNote} placeholder={t('Opcional')} />
+        <Label>{t('Recibo')}</Label>
+        {receiptId || pendingReceipt ? (
+          <Row style={{ flexWrap: 'wrap' }}>
+            <ReceiptViewer
+              receiptId={receiptId}
+              mime={receiptMime}
+              ownerId={existing?.owner_id ?? null}
+              groupId={existing?.group_id ?? null}
+              pending={pendingReceipt}
+            />
+            <Button
+              small
+              kind="secondary"
+              title={t('Quitar')}
+              onPress={() => {
+                setPendingReceipt(null);
+                setReceiptId(null);
+              }}
+            />
+          </Row>
+        ) : !isNew ? (
+          <ReceiptCapture onRead={applyReceipt} onStart={() => setScanned(false)} countryCode={place.country_code} />
+        ) : (
+          <Muted>{t('Sin recibo adjunto.')}</Muted>
+        )}
       </Card>
 
       <Card>
@@ -616,8 +756,27 @@ export default function ExpenseForm() {
       </Card>
       <PlacePicker visible={placeOpen} onClose={() => setPlaceOpen(false)} onPick={(p) => setPlace(placeToExpense(p))} />
 
+      {duplicates.length ? (
+        <Card style={{ borderColor: colors.warn, borderWidth: 1 }}>
+          <Text style={{ color: colors.warn, fontWeight: '600', marginBottom: 4 }}>{t('⚠️ ¿Ya lo registraste?')}</Text>
+          <Muted>
+            {duplicates.length === 1
+              ? t('Hay un gasto parecido (mismo importe y fecha cercana):')
+              : t('Hay gastos parecidos (mismo importe y fecha cercana):')}
+          </Muted>
+          {duplicates.map((d) => (
+            <Pressable key={d.id} onPress={() => router.push(`/expense/${d.id}`)} style={{ paddingVertical: 6 }}>
+              <Text style={{ color: colors.primary }}>
+                {d.name ?? store.get('merchants', d.merchant_id)?.name ?? t('Gasto')} · {formatMoney(d.amount, d.currency)} ·{' '}
+                {formatDay(localDay(d.spent_at))}
+              </Text>
+            </Pressable>
+          ))}
+          <Muted>{t('Si es otro gasto distinto, guárdalo igualmente.')}</Muted>
+        </Card>
+      ) : null}
       {error ? <Text style={{ color: colors.danger, marginBottom: 12 }}>{error}</Text> : null}
-      <Button title={t('Guardar')} onPress={save} disabled={signed == null} />
+      <Button title={busy ? t('Guardando…') : t('Guardar')} onPress={() => void save()} disabled={signed == null || busy} />
       {existing ? (
         <View style={{ marginTop: 12 }}>
           <Button kind="danger" title={t('Eliminar gasto')} onPress={remove} />

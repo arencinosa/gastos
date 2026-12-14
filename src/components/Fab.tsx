@@ -1,7 +1,18 @@
 import { Pressable, Text } from 'react-native';
 import { colors } from './ui';
 
-export function Fab({ onPress, label = '+', a11y }: { onPress: () => void; label?: string; a11y: string }) {
+export function Fab({
+  onPress,
+  label = '+',
+  a11y,
+  secondary,
+}: {
+  onPress: () => void;
+  label?: string;
+  a11y: string;
+  /** Botón pequeño encima del principal (p. ej. escanear recibo). */
+  secondary?: boolean;
+}) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -9,12 +20,12 @@ export function Fab({ onPress, label = '+', a11y }: { onPress: () => void; label
       onPress={onPress}
       style={({ pressed }) => ({
         position: 'absolute',
-        right: 20,
-        bottom: 24,
-        width: 60,
-        height: 60,
-        borderRadius: 30,
-        backgroundColor: colors.primary,
+        right: secondary ? 26 : 20,
+        bottom: secondary ? 96 : 24,
+        width: secondary ? 48 : 60,
+        height: secondary ? 48 : 60,
+        borderRadius: secondary ? 24 : 30,
+        backgroundColor: secondary ? colors.card : colors.primary,
         alignItems: 'center',
         justifyContent: 'center',
         opacity: pressed ? 0.85 : 1,
@@ -25,7 +36,7 @@ export function Fab({ onPress, label = '+', a11y }: { onPress: () => void; label
         elevation: 5,
       })}
     >
-      <Text style={{ color: '#fff', fontSize: 32, lineHeight: 34 }}>{label}</Text>
+      <Text style={secondary ? { fontSize: 22 } : { color: '#fff', fontSize: 32, lineHeight: 34 }}>{label}</Text>
     </Pressable>
   );
 }

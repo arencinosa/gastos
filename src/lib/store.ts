@@ -48,6 +48,8 @@ export interface Settings {
   budgetAlerts?: boolean;
   /** Avisos de límites ya mostrados (clave -> fecha), para no repetirlos. */
   budgetAlertsShown?: Record<string, string>;
+  /** Fotos y recibos guardados sin conexión, pendientes de subir. */
+  pendingUploads?: { id: string; groupId: string | null }[];
 }
 
 const DEFAULT_SETTINGS: Settings = {

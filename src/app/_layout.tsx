@@ -3,6 +3,7 @@ import { Stack } from 'expo-router/stack';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { OcrHost } from '../components/OcrHost';
 import { colors } from '../components/ui';
 import { HintHost } from '../components/Hint';
 import { AlertHost } from '../components/Budget';
@@ -65,6 +66,7 @@ function Gate() {
       <Stack.Screen name="bank/review" options={{ title: t('Revisar importación') }} />
       <Stack.Screen name="bank/rules" options={{ title: t('Reglas de categorización') }} />
     </Stack>
+    <OcrHost />
     </>
   );
 }
