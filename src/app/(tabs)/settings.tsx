@@ -207,6 +207,8 @@ export default function SettingsScreen() {
         <View style={{ height: 8 }} />
         <Button kind="secondary" title={t('Bancos y tarjetas: importar extractos')} onPress={() => router.push('/bank')} />
         <View style={{ height: 8 }} />
+        <Button kind="secondary" title={t('Objetivos de ahorro')} onPress={() => router.push('/goals')} />
+        <View style={{ height: 8 }} />
         <Button kind="secondary" title={t('Exportar todos los gastos a CSV')} onPress={exportAll} />
         <Muted style={{ marginTop: 8 }}>{t('Para exportar solo un viaje, ábrelo en Eventos y pulsa «Exportar CSV».')}</Muted>
       </Card>
