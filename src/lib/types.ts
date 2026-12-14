@@ -18,6 +18,8 @@ export interface Category extends SyncRow {
   color: string | null;
   sort_order: number;
   archived: boolean;
+  /** Presupuesto mensual en la moneda principal; viaja cifrado dentro de la categoría. */
+  budget?: number | null;
 }
 
 export interface Merchant extends SyncRow {
