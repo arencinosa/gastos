@@ -70,6 +70,7 @@ function Gate() {
       <Stack.Screen name="bank/index" options={{ title: t('Bancos y tarjetas') }} />
       <Stack.Screen name="bank/review" options={{ title: t('Revisar importación') }} />
       <Stack.Screen name="bank/rules" options={{ title: t('Reglas de categorización') }} />
+      <Stack.Screen name="trash" options={{ title: t('Papelera') }} />
       <Stack.Screen name="goals" options={{ title: t('Objetivos de ahorro') }} />
       <Stack.Screen name="recurring" options={{ title: t('Gastos recurrentes') }} />
     </Stack>

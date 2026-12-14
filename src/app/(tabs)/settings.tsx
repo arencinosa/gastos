@@ -18,6 +18,7 @@ import { useSession } from '../../lib/session';
 import { supabase } from '../../lib/supabase';
 import { LANGUAGES, t } from '../../lib/i18n';
 import { THEMES } from '../../lib/theme';
+import { trashItems } from '../../lib/trash';
 
 export default function SettingsScreen() {
   useStoreVersion();
@@ -210,10 +211,18 @@ export default function SettingsScreen() {
         <Button kind="secondary" title={t('Objetivos de ahorro')} onPress={() => router.push('/goals')} />
         <View style={{ height: 8 }} />
         <Button kind="secondary" title={t('Exportar todos los gastos a CSV')} onPress={exportAll} />
+        <View style={{ height: 8 }} />
+        <Button kind="secondary" title={trashTitle()} onPress={() => router.push('/trash')} />
         <Muted style={{ marginTop: 8 }}>{t('Para exportar solo un viaje, ábrelo en Eventos y pulsa «Exportar CSV».')}</Muted>
       </Card>
     </Screen>
   );
+}
+
+/** Botón de la papelera, con cuántos gastos hay en ella. */
+function trashTitle(): string {
+  const n = trashItems(store).length;
+  return n ? t('Papelera ({n})', { n }) : t('Papelera');
 }
 
 /** Nombre con el que te ven los demás miembros de tus grupos. */
