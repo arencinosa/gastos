@@ -33,7 +33,7 @@ Guardar otra plantilla con el mismo nombre la actualiza. En **Ajustes → Planti
 cuántas veces se usaron, y se pueden usar o borrar. Se sincronizan cifradas entre tus dispositivos y son personales:
 si dejas un grupo, la plantilla sigue funcionando pero sin el reparto.
 
-Requiere la migración `20261216000100_expense_templates.sql`. Hasta entonces, las plantillas funcionan en el
+Requiere la migración `20261216000300_expense_templates.sql`. Hasta entonces, las plantillas funcionan en el
 dispositivo y se suben al aplicarla.
 
 ## Lugar automático
@@ -64,4 +64,4 @@ en los totales.
 - Pantalla: `src/app/expense/[id].tsx`
 - Comercios: `src/lib/merchants.ts`; lugares: `src/lib/location.ts`, `src/lib/places.ts`, `src/lib/countries.ts`
 - Reparto en días: `src/lib/spread.ts`
-- Plantillas: `src/lib/templates.ts`, `src/app/templates.tsx`; migración `supabase/migrations/20261216000100_expense_templates.sql`
+- Plantillas: `src/lib/templates.ts`, `src/app/templates.tsx`; migración `supabase/migrations/20261216000300_expense_templates.sql`
