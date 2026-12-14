@@ -22,6 +22,7 @@ export const CATEGORY_EN: Record<string, string> = {
 
 /** Textos de la interfaz: clave en español, valor en inglés. */
 export const EN: Record<string, string> = {
+  "El enlace del correo no es válido o caducó. Pide uno nuevo.": "The email link is invalid or has expired. Request a new one.",
   "Su parte de los gastos: {x}": "Their share of the expenses: {x}",
   "Pagó en total {x}": "Paid {x} in total",
   "No cuenta en el promedio diario": "Not counted in the daily average",

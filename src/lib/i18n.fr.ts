@@ -22,6 +22,7 @@ export const CATEGORY_FR: Record<string, string> = {
 
 /** Textos de la interfaz: clave en español, valor en francés (tuteo, como en español). */
 export const FR: Record<string, string> = {
+  "El enlace del correo no es válido o caducó. Pide uno nuevo.": "Le lien du courriel n'est pas valide ou a expiré. Demandes-en un nouveau.",
   "+ Añadir país, región o ciudad": "+ Ajouter un pays, une région ou une ville",
   "+ Crear un grupo": "+ Créer un groupe",
   "+ Gasto": "+ Dépense",
