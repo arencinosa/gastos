@@ -69,6 +69,7 @@ export function ExpenseRow({
     ...(showDate ? [{ text: formatShortDay(localDay(e.spent_at)) }] : []),
     ...fields.map((f) => parts[f]).filter((x): x is Seg => !!x),
     ...(e.receipt_id ? [{ text: '🧾', hint: t('Con recibo') }] : []),
+    ...(e.recurring_id ? [{ text: '🔁', hint: t('Gasto recurrente') }] : []),
   ];
   const showConverted = fields.includes('currency') && e.currency !== e.base_currency;
   return (
