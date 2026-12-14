@@ -67,18 +67,8 @@ const PREFIX = 'gastos:v1:';
  * que la sincronización las sube a Supabase.
  */
 export class LocalStore {
-  private tables: { [K in TableName]: TableState<K> } = {
-    categories: new Map(),
-    merchants: new Map(),
-    events: new Map(),
-    expenses: new Map(),
-  };
-  private dirty: Record<TableName, Set<string>> = {
-    categories: new Set(),
-    merchants: new Set(),
-    events: new Set(),
-    expenses: new Set(),
-  };
+  private tables = Object.fromEntries(TABLES.map((t) => [t, new Map()])) as { [K in TableName]: TableState<K> };
+  private dirty = Object.fromEntries(TABLES.map((t) => [t, new Set<string>()])) as Record<TableName, Set<string>>;
   settings: Settings = { ...DEFAULT_SETTINGS };
   private listeners = new Set<() => void>();
   private version = 0;
@@ -260,6 +250,8 @@ export class LocalStore {
         if (t === 'expenses' && !anyRow.paid_by) patch.paid_by = userId;
         if (t === 'merchants' && anyRow.default_category_id && catIds.has(anyRow.default_category_id))
           patch.default_category_id = catIds.get(anyRow.default_category_id);
+        if (t === 'bank_rules' && anyRow.category_id && catIds.has(anyRow.category_id))
+          patch.category_id = catIds.get(anyRow.category_id);
         if (Object.keys(patch).length) {
           this.tables[t].set(r.id, { ...r, ...patch } as never);
           this.dirty[t].add(r.id);
