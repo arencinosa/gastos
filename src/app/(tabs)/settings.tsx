@@ -17,6 +17,7 @@ import { setDisplayName } from '../../lib/groups';
 import { useSession } from '../../lib/session';
 import { supabase } from '../../lib/supabase';
 import { LANGUAGES, t } from '../../lib/i18n';
+import { THEMES } from '../../lib/theme';
 
 export default function SettingsScreen() {
   useStoreVersion();
@@ -74,6 +75,21 @@ export default function SettingsScreen() {
           ))}
         </ChipRow>
         <Muted>{t('«Automático» usa el idioma del dispositivo. Se aplica en todos tus dispositivos.')}</Muted>
+      </Card>
+
+      <Card>
+        <Label>{t('Apariencia')}</Label>
+        <ChipRow>
+          {THEMES.map((th) => (
+            <Chip
+              key={th.key}
+              label={t(th.label)}
+              selected={(store.settings.theme ?? 'system') === th.key}
+              onPress={() => store.setSettings({ theme: th.key })}
+            />
+          ))}
+        </ChipRow>
+        <Muted>{t('«Automático» sigue el modo claro u oscuro del dispositivo o del navegador. Se aplica solo en este dispositivo.')}</Muted>
       </Card>
 
       <Card>

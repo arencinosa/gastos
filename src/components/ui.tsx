@@ -10,19 +10,10 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
+import { colors, themed, type Palette } from '../lib/theme';
 
-export const colors = {
-  bg: '#F5F6F8',
-  card: '#FFFFFF',
-  text: '#1B1F24',
-  muted: '#6B7280',
-  border: '#E3E6EA',
-  primary: '#1F6FEB',
-  primarySoft: '#E7F0FE',
-  danger: '#C62828',
-  warn: '#B26A00',
-  ok: '#2E7D32',
-};
+export { colors };
+
 
 export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
   if (!scroll) return <View style={styles.screen}>{children}</View>;
@@ -166,7 +157,8 @@ export function BarRow({
   );
 }
 
-export const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   screenContent: { padding: 16, paddingBottom: 96, alignItems: 'center' },
   maxWidth: { width: '100%', maxWidth: 720 },
@@ -211,4 +203,11 @@ export const styles = StyleSheet.create({
     marginBottom: 8,
   },
   sectionTitleText: { fontSize: 15, fontWeight: '700', color: colors.text },
+});
+
+const currentStyles = themed(makeStyles);
+
+/** Estilos compartidos; siempre los del tema en uso. */
+export const styles = new Proxy({} as ReturnType<typeof makeStyles>, {
+  get: (_, key) => currentStyles()[key as keyof ReturnType<typeof makeStyles>],
 });

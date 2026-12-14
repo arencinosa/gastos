@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
+import { colors } from '../lib/theme';
 
 /**
  * Explicación breve de un ícono: tocarlo muestra el texto abajo durante unos
@@ -33,7 +34,9 @@ export function HintHost() {
       <Text
         accessibilityLiveRegion="polite"
         style={{
-          backgroundColor: '#1B1F24E6',
+          backgroundColor: colors.toast,
+          borderWidth: 1,
+          borderColor: colors.toastBorder,
           color: '#fff',
           paddingHorizontal: 14,
           paddingVertical: 8,
