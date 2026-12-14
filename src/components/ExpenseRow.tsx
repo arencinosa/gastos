@@ -9,6 +9,7 @@ import { store } from '../lib/db';
 import { formatMoney, plural } from '../lib/money';
 import { memberName, myShareIn } from '../lib/splits';
 import { spreadDays } from '../lib/spread';
+import { formatTags } from '../lib/tags';
 import type { Expense } from '../lib/types';
 import { colors } from './ui';
 import { categoryName, t } from '../lib/i18n';
@@ -66,6 +67,7 @@ export function ExpenseRow({
     spread: n > 1 ? { text: `↔ ${n}`, hint: t('Repartido en {n}', { n: plural(n, 'día', 'días') }) } : null,
     noAverage: e.exclude_from_average ? { text: '⊘', hint: t('No cuenta en el promedio diario') } : null,
     note: e.note ? { text: e.note } : null,
+    tags: e.tags?.length ? { text: formatTags(e.tags) } : null,
     place: place ? { text: `${flagFor(e.country_code, e.country)} ${place}` } : null,
     category: cat && categoryName(cat) !== title ? { text: `${cat.icon ? cat.icon + ' ' : ''}${categoryName(cat)}` } : null,
     merchant: mer && mer.name !== title ? { text: mer.name } : null,

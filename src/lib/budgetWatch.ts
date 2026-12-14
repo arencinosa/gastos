@@ -1,12 +1,14 @@
 import { router } from 'expo-router';
 import { useEffect } from 'react';
-import { alertLevels, budgetStatus, mergeSent, newAlerts, sentKeys, type BudgetStatus } from './budget';
-import { localDay } from './dates';
+import { alertLevels, budgetStatus, categoryAlerts, categoryBudgets, mergeSent, newAlerts, sentKeys, type BudgetAlert, type BudgetStatus, type CategoryBudgetStatus } from './budget';
+import { addDays, localDay, localMonth } from './dates';
 import { store } from './db';
 import { eventAmount, eventCurrency } from './events';
+import { categoryName } from './i18n';
 import { formatMoney } from './money';
 import { notify, onNotificationOpen } from './notify';
 import { hasBackend } from './supabase';
+import { myShareIn } from './splits';
 import type { TripEvent } from './types';
 
 export interface InAppAlert {
@@ -40,6 +42,32 @@ export function eventBudgetStatus(ev: TripEvent): BudgetStatus | null {
   );
 }
 
+/** Presupuestos por categoría del mes con los datos locales: tu parte, en tu moneda principal. */
+export function monthCategoryBudgets(month = localMonth(new Date())): CategoryBudgetStatus[] {
+  const { userId, baseCurrency } = store.settings;
+  return categoryBudgets(store.all('categories'), store.all('expenses'), month, (e) => myShareIn(e, userId, baseCurrency));
+}
+
+/** Primer y último día de un mes (YYYY-MM). */
+export function monthRange(month: string): { from: string; to: string } {
+  const from = `${month}-01`;
+  const next = addDays(`${month}-28`, 4).slice(0, 7);
+  return { from, to: addDays(`${next}-01`, -1) };
+}
+
+/** Abre lo que motivó el aviso: el evento o los gastos de la categoría en el mes. */
+export function openAlert(a: Pick<BudgetAlert, 'eventId' | 'categoryId' | 'month'>): void {
+  if (a.eventId) router.push(`/event/${a.eventId}`);
+  else if (a.categoryId) {
+    const c = store.get('categories', a.categoryId);
+    const month = a.month ?? localMonth(new Date());
+    router.push({
+      pathname: '/breakdown',
+      params: { dim: 'category', key: a.categoryId, label: c ? categoryName(c) : '', ...monthRange(month), scope: 'me' },
+    });
+  }
+}
+
 let running = false;
 
 /** Revisa los límites y avisa de los que se han alcanzado desde la última vez. */
@@ -55,7 +83,10 @@ export async function checkBudgets(): Promise<void> {
     const base = store.settings.baseCurrency;
     const levels = alertLevels(store.settings.budgetAlertLevels);
     const fmt = (ev: TripEvent) => (n: number) => formatMoney(n, eventCurrency(ev, base));
-    const alerts = newAlerts(store.all('events'), eventBudgetStatus, sent, today, fmt, levels);
+    const alerts = [
+      ...newAlerts(store.all('events'), eventBudgetStatus, sent, today, fmt, levels),
+      ...categoryAlerts(monthCategoryBudgets(today.slice(0, 7)), sent, (n) => formatMoney(n, base), categoryName, levels),
+    ];
     if (!alerts.length) return;
     // se guardan como mostrados antes de avisar: si la app se cierra a medias
     // (p. ej. con la petición de permiso abierta) no se repiten al volver.
@@ -64,9 +95,13 @@ export async function checkBudgets(): Promise<void> {
     store.setSettings({ budgetAlertsShown: mergeSent(store.settings.budgetAlertsShown ?? {}, next, today) });
     await store.flush();
     for (const a of alerts) {
-      const open = () => router.push(`/event/${a.eventId}`);
+      const open = () => openAlert(a);
+      const data: Record<string, string> = { key: a.key };
+      if (a.eventId) data.eventId = a.eventId;
+      if (a.categoryId) data.categoryId = a.categoryId;
+      if (a.month) data.month = a.month;
       // sin permiso (o si falla), el aviso se muestra dentro de la app
-      const shown = await notify(a.title, a.body, { key: a.key, eventId: a.eventId }, open);
+      const shown = await notify(a.title, a.body, data, open);
       if (!shown) showInAppAlert({ title: a.title, body: a.body, onPress: open });
     }
   } finally {
@@ -85,7 +120,8 @@ export function useBudgetWatch(): void {
     schedule();
     const unsub = store.subscribe(schedule);
     const unsubOpen = onNotificationOpen((data) => {
-      if (typeof data.eventId === 'string') router.push(`/event/${data.eventId}`);
+      const str = (v: unknown) => (typeof v === 'string' ? v : undefined);
+      openAlert({ eventId: str(data.eventId), categoryId: str(data.categoryId), month: str(data.month) });
     });
     return () => {
       if (timer) clearTimeout(timer);

@@ -15,7 +15,8 @@ import { supabase } from '../../lib/supabase';
 import { fillMissingRates } from '../../lib/sync';
 import type { GroupInfo } from '../../lib/types';
 import { t } from '../../lib/i18n';
-import { HintText } from '../../components/Hint';
+import { HintText, showUndo } from '../../components/Hint';
+import { restoreExpense, trashExpense } from '../../lib/trash';
 
 /**
  * Enlace de invitación a la versión web (el código va tras "#" y no llega al servidor).
@@ -187,7 +188,12 @@ export default function GroupScreen() {
                 <Text style={{ color: colors.text, fontWeight: '600' }}>{formatMoney(p.amount, p.currency)}</Text>
                 <Pressable
                   hitSlop={8}
-                  onPress={() => (confirm === p.id ? (store.remove('expenses', p.id), setConfirm(null)) : setConfirm(p.id))}
+                  onPress={() => {
+                    if (confirm !== p.id) return setConfirm(p.id);
+                    trashExpense(store, p.id);
+                    setConfirm(null);
+                    showUndo(t('Pago movido a la papelera'), () => restoreExpense(store, p.id));
+                  }}
                 >
                   <Text style={{ color: colors.danger }}>{confirm === p.id ? t('Borrar') : '✕'}</Text>
                 </Pressable>

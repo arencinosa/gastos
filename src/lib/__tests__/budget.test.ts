@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { alertLevels, budgetAlerts, budgetStatus, dailyLimits, levelFor, newAlerts, pacePerDay, pruneSent, sentKeys } from '../budget';
+import { alertLevels, budgetAlerts, budgetStatus, categoryAlerts, categoryBudgets, dailyLimits, levelFor, newAlerts, pacePerDay, pruneSent, sentKeys } from '../budget';
 import type { TripEvent } from '../types';
-import { ev, exp } from './helpers';
+import { cat, ev, exp } from './helpers';
 
 const trip = (budget: TripEvent['budget']): TripEvent => ({ ...ev('e1', 'Roma', '2026-03-10', '2026-03-13'), budget });
 const at = (day: string) => `${day}T12:00:00`;
@@ -144,5 +144,63 @@ describe('avisos', () => {
     const expenses = [exp('a', { event_id: 'e1', amount_base: 999, spent_at: at('2026-03-11') })];
     expect(newAlerts([trip({ total: 10 })], (x) => budgetStatus(x, expenses, value), {}, '2026-03-20', () => fmt)).toEqual([]);
     expect(pruneSent({ a: '2026-01-01', b: '2026-03-01' }, '2026-03-20')).toEqual({ b: '2026-03-01' });
+  });
+});
+
+describe('presupuesto mensual por categoría', () => {
+  const food = cat('c1', 'Mercado', { budget: 300, icon: '🛒' });
+  const fun = cat('c2', 'Ocio', { budget: 100, sort_order: 1 });
+  const salary = cat('c3', 'Salario', { kind: 'income', budget: 50 });
+  const none = cat('c4', 'Otros');
+  const cats = [fun, food, salary, none];
+  const name = (c: { name: string }) => c.name;
+
+  it('suma lo del mes por categoría, con la parte del mes de los repartidos', () => {
+    const list = categoryBudgets(
+      cats,
+      [
+        exp('a', { category_id: 'c1', amount_base: 120, spent_at: at('2026-03-05') }),
+        exp('b', { category_id: 'c1', amount_base: 999, spent_at: at('2026-02-28') }),
+        exp('c', { category_id: 'c1', amount_base: 50, spent_at: at('2026-03-09'), deleted_at: '2026-03-10T00:00:00Z' }),
+        // 4 noches desde el 30 de marzo: 2 en marzo
+        exp('d', { category_id: 'c2', amount_base: 80, spent_at: at('2026-03-30'), spread_days: 4 }),
+        exp('e', { category_id: 'c2', amount_base: null, spent_at: at('2026-03-02') }),
+        exp('f', { category_id: 'c3', amount_base: 5000, spent_at: at('2026-03-01') }),
+        exp('g', { category_id: 'c4', amount_base: 30, spent_at: at('2026-03-01') }),
+      ],
+      '2026-03',
+      value,
+    );
+    expect(list.map((s) => [s.category.id, s.limit, s.spent, s.remaining, s.unconverted])).toEqual([
+      ['c1', 300, 120, 180, 0],
+      ['c2', 100, 40, 60, 1],
+    ]);
+  });
+
+  it('ignora las archivadas y las de ingreso', () => {
+    expect(categoryBudgets([cat('x', 'X', { budget: 10, archived: true }), salary], [], '2026-03', value)).toEqual([]);
+  });
+
+  it('avisa del umbral más alto alcanzado una sola vez por mes y presupuesto', () => {
+    const list = categoryBudgets(
+      [food, fun],
+      [
+        exp('a', { category_id: 'c1', amount_base: 250, spent_at: at('2026-03-05') }),
+        exp('b', { category_id: 'c2', amount_base: 130, spent_at: at('2026-03-05') }),
+      ],
+      '2026-03',
+      value,
+    );
+    const alerts = categoryAlerts(list, {}, fmt, name);
+    expect(alerts.map((a) => [a.key, a.level, a.scope, a.categoryId, a.month])).toEqual([
+      ['cat:c1:2026-03:300:80', 80, 'category', 'c1', '2026-03'],
+      ['cat:c2:2026-03:100:100', 100, 'category', 'c2', '2026-03'],
+    ]);
+    expect(alerts[0].title).toBe('🛒 Mercado: 83 % del presupuesto del mes');
+    expect(alerts[1].body).toBe('Este mes llevas 130.00 de 100.00 (30.00 por encima).');
+    const sent = Object.fromEntries(alerts.flatMap((a) => sentKeys(a)).map((k) => [k, '2026-03-05']));
+    expect(categoryAlerts(list, sent, fmt, name)).toEqual([]);
+    // umbrales propios
+    expect(categoryAlerts(list, {}, fmt, name, [50, 120]).map((a) => a.level)).toEqual([50, 120]);
   });
 });

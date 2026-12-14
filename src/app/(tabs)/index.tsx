@@ -1,28 +1,31 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, SectionList, Text, TextInput, View } from 'react-native';
-import { Analysis } from '../../components/Analysis';
+import { Analysis, DeltaText } from '../../components/Analysis';
 import { AssignSheet } from '../../components/AssignSheet';
-import { BudgetBanner } from '../../components/Budget';
+import { BudgetBanner, CategoryBudgetBanner } from '../../components/Budget';
 import { ExpenseRow } from '../../components/ExpenseRow';
 import { Fab } from '../../components/Fab';
 import { SyncBadge } from '../../components/SyncBadge';
 import { Button, Chip, colors, styles } from '../../components/ui';
 import { scopeValue, type Scope } from '../../lib/balances';
-import { formatDay, localDay, localMonth } from '../../lib/dates';
+import { previousMonthRange, deltaOf } from '../../lib/compare';
+import { formatDay, formatShortRange, localDay, localMonth } from '../../lib/dates';
 import { buildSections, LIST_SORTS, type ListSort } from '../../lib/listSort';
 import { setSyncedPrefs } from '../../lib/prefs';
 import { store, useStoreVersion } from '../../lib/db';
 import { useSession } from '../../lib/session';
-import { formatMoney, round2 } from '../../lib/money';
+import { formatMoney, plural, round2 } from '../../lib/money';
 import { myShareIn } from '../../lib/splits';
 import { expandSpread } from '../../lib/spread';
+import { hasTag, splitTagQuery, tagKey, tagsInUse } from '../../lib/tags';
 import type { Expense } from '../../lib/types';
 import { categoryName, t } from '../../lib/i18n';
 
 export default function ExpensesScreen() {
   const v = useStoreVersion();
   const [q, setQ] = useState('');
+  const [tag, setTag] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const { syncNow } = useSession();
   // selección de varios gastos para pasarlos a un evento o a un grupo
@@ -53,15 +56,23 @@ export default function ExpensesScreen() {
   // análisis del mes en curso: tus gastos personales y tu parte de los compartidos
   const now = localDay(new Date());
   const monthRange = { from: now.slice(0, 8) + '01', to: now };
+  // el mismo tramo del mes anterior (del 1 al mismo día), para comparar
+  const prevRange = previousMonthRange(now);
+  const prevLabel = formatShortRange(prevRange.from, prevRange.to);
   const scope: Scope = { kind: 'me', userId: store.settings.userId };
 
-  const { sections, monthTotal, todayTotal } = useMemo(() => {
-    const term = q.trim().toLowerCase();
+  const { sections, monthTotal, prevTotal, todayTotal, tags, tagSummary } = useMemo(() => {
+    // «#deducible taxi»: los gastos con esa etiqueta (o una que empiece así) que dicen «taxi»
+    const query = splitTagQuery(q);
+    const term = query.text.toLowerCase();
+    const tagTerms = query.tags.map(tagKey);
     const all = store
       .all('expenses')
       .filter((e) => !e.transfer_to)
       .sort((a, b) => b.spent_at.localeCompare(a.spent_at));
     const matches = (e: Expense) => {
+      if (tag && !hasTag(e, tag)) return false;
+      if (tagTerms.length && !tagTerms.every((k) => e.tags?.some((x) => tagKey(x).startsWith(k)))) return false;
       if (!term) return true;
       const hay = [
         e.name,
@@ -70,6 +81,7 @@ export default function ExpensesScreen() {
         store.get('events', e.event_id)?.name,
         store.group(e.group_id)?.name,
         e.note,
+        ...(e.tags ?? []),
         e.city,
         e.country,
       ]
@@ -82,18 +94,29 @@ export default function ExpensesScreen() {
     const month = localMonth(new Date());
     let monthTotal = 0;
     let todayTotal = 0;
+    let prevTotal = 0;
+    const prev = previousMonthRange(today);
     const isIncome = (e: Expense) => store.get('categories', e.category_id)?.kind === 'income';
     // tus gastos personales y tu parte de los compartidos; los repartidos cuentan una parte en cada día
     const me = store.settings.userId;
     const mine = (e: Expense) => (isIncome(e) ? 0 : (myShareIn(e, me, base) ?? 0));
     for (const e of expandSpread(all)) {
       if (localMonth(e.spent_at) === month) monthTotal += mine(e);
-      if (localDay(e.spent_at) === today) todayTotal += mine(e);
+      const day = localDay(e.spent_at);
+      if (day === today) todayTotal += mine(e);
+      if (day >= prev.from && day <= prev.to) prevTotal += mine(e);
     }
+    const shown = all.filter(matches);
+    const tagSummary = tag
+      ? { n: shown.length, total: round2(shown.reduce((sum, e) => sum + mine(e), 0)) }
+      : null;
     return {
       monthTotal: round2(monthTotal),
       todayTotal: round2(todayTotal),
-      sections: buildSections(all.filter(matches), sort, {
+      prevTotal: round2(prevTotal),
+      tags: tagsInUse(all),
+      tagSummary,
+      sections: buildSections(shown, sort, {
         group: (id) => store.group(id),
         event: (id) => store.get('events', id),
         category: (e) => {
@@ -105,7 +128,7 @@ export default function ExpensesScreen() {
       }),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [v, q, sort]);
+  }, [v, q, sort, tag]);
   const visibleIds = sections.flatMap((s) => s.data.map((e) => e.id));
 
   return (
@@ -128,15 +151,23 @@ export default function ExpensesScreen() {
               <View style={{ alignItems: 'flex-end' }}>
                 <Text style={styles.muted}>{t('Este mes')}</Text>
                 <Text style={{ fontSize: 20, fontWeight: '700', color: colors.text }}>{formatMoney(monthTotal, base)}</Text>
+                {prevTotal > 0 ? (
+                  <View style={{ flexDirection: 'row', gap: 4, alignItems: 'baseline' }}>
+                    <DeltaText delta={deltaOf(monthTotal, prevTotal)} />
+                    <Text style={{ fontSize: 12, color: colors.muted }}>{t('vs. {range}', { range: prevLabel })}</Text>
+                  </View>
+                ) : null}
               </View>
             </View>
             <BudgetBanner />
+            <CategoryBudgetBanner />
             <View style={styles.card}>
               <Analysis
                 expenses={store.all('expenses')}
                 lookups={{ categories: store.map('categories'), merchants: store.map('merchants'), events: store.map('events') }}
                 currency={base}
                 filter={{ ...monthRange, scope }}
+                compare={{ filter: { ...prevRange, scope }, label: t('Mes anterior ({range})', { range: prevLabel }) }}
                 valueOf={scopeValue(scope, base)}
                 options={[
                   { dim: 'category', label: t('Categoría') },
@@ -164,7 +195,7 @@ export default function ExpensesScreen() {
               />
             </View>
             <TextInput
-              placeholder={t('Buscar nombre, comercio, categoría, evento, ciudad…')}
+              placeholder={t('Buscar nombre, comercio, categoría, evento, ciudad, #etiqueta…')}
               placeholderTextColor={colors.muted}
               value={q}
               onChangeText={setQ}
@@ -176,6 +207,33 @@ export default function ExpensesScreen() {
                 <Chip key={o.key} label={t(o.label)} selected={sort === o.key} onPress={() => setSyncedPrefs(store, { listSort: o.key })} />
               ))}
             </ScrollView>
+            {tags.length || tag ? (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 6, alignItems: 'center', marginTop: 6 }}
+              >
+                <Text style={styles.muted}>{t('Etiqueta')}</Text>
+                <Chip label={t('Todas')} selected={!tag} onPress={() => setTag(null)} />
+                {tags.map((x) => (
+                  <Chip
+                    key={tagKey(x.tag)}
+                    label={`#${x.tag}`}
+                    selected={!!tag && tagKey(tag) === tagKey(x.tag)}
+                    onPress={() => setTag(tag && tagKey(tag) === tagKey(x.tag) ? null : x.tag)}
+                  />
+                ))}
+              </ScrollView>
+            ) : null}
+            {tagSummary && tag ? (
+              <Text style={[styles.muted, { marginTop: 8 }]}>
+                {t('#{tag}: {n} · {x}', {
+                  tag,
+                  n: plural(tagSummary.n, 'gasto', 'gastos'),
+                  x: formatMoney(tagSummary.total, base),
+                })}
+              </Text>
+            ) : null}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8 }}>
               {selecting ? (
                 <>
@@ -233,7 +291,7 @@ export default function ExpensesScreen() {
         )}
         ListEmptyComponent={
           <Text style={[styles.muted, { textAlign: 'center', marginTop: 40 }]}>
-            {q ? t('Nada coincide con la búsqueda.') : t('Aún no hay gastos. Pulsa + para registrar el primero.')}
+            {q || tag ? t('Nada coincide con la búsqueda.') : t('Aún no hay gastos. Pulsa + para registrar el primero.')}
           </Text>
         }
         stickySectionHeadersEnabled={false}
