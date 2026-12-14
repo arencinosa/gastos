@@ -11,6 +11,9 @@ import { colors } from './ui';
 /** A partir de este ancho el menú va en una barra lateral; por debajo, abajo. */
 export const WIDE_NAV = 768;
 
+/** «navigation» solo existe en la web: en Android/iOS ese rol hace fallar la app. */
+const NAV_ROLE = Platform.OS === 'web' ? ({ role: 'navigation' } as const) : {};
+
 type StackRoute = { name: string; params?: object };
 
 /**
@@ -78,7 +81,7 @@ export function NavShell({ routes, children }: { routes: StackRoute[]; children:
       <View style={styles.flex}>{children}</View>
       {wide ? (
         <View
-          accessibilityRole="navigation"
+          {...NAV_ROLE}
           style={[styles.side, labels ? styles.sideWide : styles.sideNarrow, { paddingTop: insets.top + 8, paddingLeft: insets.left + 8 }]}
         >
           <Pressable
@@ -95,7 +98,7 @@ export function NavShell({ routes, children }: { routes: StackRoute[]; children:
         </View>
       ) : keyboard ? null : (
         <View
-          accessibilityRole="navigation"
+          {...NAV_ROLE}
           style={[styles.bottom, { paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }]}
         >
           {items}
