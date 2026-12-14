@@ -15,6 +15,9 @@ import {
 } from '../splits';
 import { LocalStore } from '../store';
 import { pull, push } from '../sync';
+import { groupExpenseAlerts } from '../groupAlerts';
+import { formatMoney } from '../money';
+import type { Expense } from '../types';
 import { exp, MemoryKV } from './helpers';
 
 vi.mock('expo-crypto', () => ({ randomUUID: () => globalThis.crypto.randomUUID() }));
@@ -252,9 +255,33 @@ describe('grupos de punta a punta', () => {
     await refreshGroups(client, beto.store, beto.me);
     expect(groupKey(gid)).not.toBeNull();
     expect(beto.store.group(gid)?.members.map((m) => m.display_name)).toEqual(['Beto', 'Ana']);
-    await pull(client, beto.store, keyForRow);
+    const fresh: Expense[] = [];
+    const now = new Date();
+    const alertsFor = (known: string[]) =>
+      groupExpenseAlerts(fresh, { me: 'beto', groups: beto.store.settings.groups ?? [], knownGroupIds: known, now });
+    await pull(client, beto.store, keyForRow, (rows) => fresh.push(...rows));
     expect(beto.store.all('expenses').map((e) => e.id)).toEqual(['x1']);
     expect(groupBalance(beto.store.all('expenses'), beto.store.group(gid)!).net.get('beto')).toBe(-1500);
+    // grupo recién unido: su historial llega sin avisar
+    expect(fresh.map((e) => e.id)).toEqual(['x1']);
+    expect(alertsFor([])).toEqual([]);
+
+    // Ana añade otro gasto: Beto recibe un aviso con su parte
+    as('ana');
+    setActiveKey('ana', ana.me.dataKey);
+    const at = now.toISOString();
+    ana.store.insert('expenses', { ...exp('x2', { owner_id: 'ana', paid_by: 'ana', name: 'Ramen', amount: 2000, currency: 'JPY', split: equal('ana', 'beto'), created_at: at }), group_id: gid } as never);
+    await push(client, ana.store, keyForRow);
+    as('beto');
+    setActiveKey('beto', beto.me.dataKey);
+    fresh.length = 0;
+    await pull(client, beto.store, keyForRow, (rows) => fresh.push(...rows));
+    expect(fresh.map((e) => e.id)).toEqual(['x2']);
+    expect(alertsFor([gid])).toEqual([
+      { key: 'expense:x2', groupId: gid, expenseId: 'x2', title: 'Nuevo gasto en «Viaje a Japón»', body: `Ana añadió «Ramen» (${formatMoney(2000, 'JPY')}). Tu parte: ${formatMoney(1000, 'JPY')}.` },
+    ]);
+    // los gastos propios no avisan
+    expect(groupExpenseAlerts(fresh, { me: 'ana', groups: beto.store.settings.groups ?? [], knownGroupIds: [gid], now })).toEqual([]);
 
     // Beto corrige el gasto de Ana: se actualiza, no se inserta
     beto.store.update('expenses', 'x1', { amount: 4000 });

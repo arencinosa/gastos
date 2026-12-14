@@ -17,6 +17,7 @@ import { deletePhoto, photoBase64, savePhoto } from '../../lib/photos';
 import { findDuplicates } from '../../lib/receipts';
 import { amountInput, formatMoney, parseAmount, toBase } from '../../lib/money';
 import { flagFor } from '../../lib/places';
+import { parentHref } from '../../lib/nav';
 import { resolveCountryCode } from '../../lib/countries';
 import { validateSplit } from '../../lib/splits';
 import { fillMissingRates } from '../../lib/sync';
@@ -25,6 +26,12 @@ import { categoryName, t } from '../../lib/i18n';
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+}
+
+/** Cierra el formulario; sin historial (página recargada) vuelve al evento, al grupo o a la lista. */
+function close(params: { event?: string; group?: string }) {
+  if (router.canGoBack()) router.back();
+  else router.replace(parentHref('expense/[id]', params) as never);
 }
 
 type ExpensePlace = Pick<Expense, 'city' | 'region' | 'country' | 'country_code' | 'latitude' | 'longitude'>;
@@ -395,7 +402,7 @@ export default function ExpenseForm() {
     else store.insert('expenses', { id: newId(), ...data, group_id: group ? group.id : null });
     store.setSettings({ lastCurrency: currency });
     void fillMissingRates(store).catch(() => undefined);
-    router.back();
+    close(params);
   };
 
   const remove = () => {
@@ -403,7 +410,7 @@ export default function ExpenseForm() {
     if (existing.receipt_id && existing.owner_id)
       void deletePhoto(existing.receipt_id, existing.owner_id, existing.group_id).catch(() => undefined);
     store.remove('expenses', existing.id);
-    router.back();
+    close(params);
   };
 
   if (!isNew && !existing)

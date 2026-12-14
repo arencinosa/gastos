@@ -10,7 +10,11 @@ const icon = (glyph: string) =>
 
 export default function TabsLayout() {
   return (
-    <Tabs screenOptions={{ tabBarActiveTintColor: colors.primary, headerTitleStyle: { fontWeight: '700' } }}>
+    <Tabs
+      // el menú lo pinta NavShell (components/AppNav), visible también en las pantallas anidadas
+      tabBar={() => null}
+      screenOptions={{ tabBarActiveTintColor: colors.primary, headerTitleStyle: { fontWeight: '700' } }}
+    >
       <Tabs.Screen name="index" options={{ title: t('Gastos'), tabBarIcon: icon('🧾') }} />
       <Tabs.Screen name="events" options={{ title: t('Eventos'), tabBarIcon: icon('🧳') }} />
       <Tabs.Screen name="groups" options={{ title: t('Grupos'), tabBarIcon: icon('👥') }} />

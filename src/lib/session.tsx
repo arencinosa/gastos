@@ -18,10 +18,11 @@ import { seedCategoriesIfEmpty as seed, upgradeCategories } from './categories';
 import { refreshGroups } from './groups';
 import { activeKey, groupKey, setActiveKey } from './keyring';
 import { deleteAccountKey, loadAccountKey, saveAccountKey } from './keystore';
-import { supabase } from './supabase';
+import { recoveryFromUrl, supabase } from './supabase';
 import { flushPendingUploads } from './photos';
 import { syncPrefs } from './prefs';
 import { fillMissingRates, syncAll, type KeyFor } from './sync';
+import { notifyGroupExpenses } from './groupWatch';
 import { t } from './i18n';
 
 export type SyncState = 'idle' | 'syncing' | 'error' | 'offline' | 'local';
@@ -84,7 +85,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // Estado de la clave, ligado al usuario al que pertenece.
   const [keyInfo, setKeyInfo] = useState<{ userId: string; state: KeyState; key: Uint8Array | null } | null>(null);
   const [recoveryCode, setRecoveryCode] = useState<string | null>(null);
-  const [passwordRecovery, setPasswordRecovery] = useState(false);
+  const [passwordRecovery, setPasswordRecovery] = useState(recoveryFromUrl);
   const [syncState, setSyncState] = useState<SyncState>(supabase ? 'idle' : 'local');
   const [lastSyncAt, setLastSyncAt] = useState<Date | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -121,8 +122,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       do {
         again.current = false;
         const me = activeKey();
+        // los grupos recién unidos descargan su historial: de esos no se avisa
+        const knownGroups = store.settings.groupKeyIds ?? [];
         if (me) await refreshGroups(supabase, store, { userId: me.userId, dataKey: me.key });
-        await syncAll(supabase, store, keyFor.current);
+        const { newExpenses } = await syncAll(supabase, store, keyFor.current);
+        void notifyGroupExpenses(newExpenses, knownGroups).catch(() => undefined);
         const k = keyFor.current({ group_id: null });
         if (k) await syncPrefs(supabase, store, store.settings.userId, k);
         await flushPendingUploads().catch(() => undefined);

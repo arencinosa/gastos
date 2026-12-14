@@ -9,7 +9,9 @@ import { t } from './i18n';
  * expo-notifications; en la web, notify.web.ts.
  */
 
-const CHANNEL = 'limits';
+/** Canales de Android: cada tipo de aviso se puede silenciar por separado en el sistema. */
+export type NotifyChannel = 'limits' | 'groups';
+const CHANNELS: Record<NotifyChannel, string> = { limits: 'Límites de gasto', groups: 'Gastos de grupo' };
 let configured = false;
 
 function configure() {
@@ -24,10 +26,11 @@ function configure() {
     }),
   });
   if (Platform.OS === 'android')
-    void Notifications.setNotificationChannelAsync(CHANNEL, {
-      name: t('Límites de gasto'),
-      importance: AndroidImportance.DEFAULT,
-    }).catch(() => undefined);
+    for (const [id, name] of Object.entries(CHANNELS))
+      void Notifications.setNotificationChannelAsync(id, {
+        name: t(name),
+        importance: AndroidImportance.DEFAULT,
+      }).catch(() => undefined);
 }
 
 export type NotifyPermission = 'granted' | 'denied' | 'default' | 'unsupported';
@@ -57,13 +60,19 @@ export async function requestNotifyPermission(): Promise<boolean> {
 }
 
 /** Muestra una notificación ahora. onOpen solo se usa en la web (en el móvil, ver onNotificationOpen). */
-export async function notify(title: string, body: string, data: Record<string, string>, _onOpen?: () => void): Promise<boolean> {
+export async function notify(
+  title: string,
+  body: string,
+  data: Record<string, string>,
+  _onOpen?: () => void,
+  channel: NotifyChannel = 'limits',
+): Promise<boolean> {
   try {
     configure();
     if (!(await Notifications.getPermissionsAsync()).granted) return false;
     await Notifications.scheduleNotificationAsync({
       content: { title, body, data },
-      trigger: Platform.OS === 'android' ? { channelId: CHANNEL } : null,
+      trigger: Platform.OS === 'android' ? { channelId: channel } : null,
     });
     return true;
   } catch {

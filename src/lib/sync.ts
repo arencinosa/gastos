@@ -4,7 +4,7 @@ import { localDay } from './dates';
 import { fetchRate, fxKey } from './fx';
 import { toBase } from './money';
 import type { LocalStore } from './store';
-import { TABLES, type SyncRow, type TableName } from './types';
+import { OPTIONAL_TABLES, TABLES, type Expense, type SyncRow, type TableName } from './types';
 
 /** Margen para no perder filas confirmadas fuera de orden en el servidor. */
 const OVERLAP_MS = 2 * 60 * 1000;
@@ -13,6 +13,8 @@ const PAGE = 500;
 export interface SyncResult {
   pushed: number;
   pulled: number;
+  /** Gastos recibidos que el dispositivo no tenía. */
+  newExpenses: Expense[];
 }
 
 /** Lo único que el servidor ve en claro de cada fila. */
@@ -54,9 +56,15 @@ export function decryptRow(t: TableName, row: ServerRow, keyFor: KeyFor): SyncRo
   }
 }
 
+/** El servidor todavía no tiene la tabla (falta aplicar su migración). */
+export function isMissingTable(t: TableName, error: { code?: string; message?: string } | null): boolean {
+  if (!error || !OPTIONAL_TABLES.includes(t)) return false;
+  return error.code === '42P01' || error.code === 'PGRST205' || /could not find the table|does not exist/i.test(error.message ?? '');
+}
+
 export async function push(sb: SupabaseClient, store: LocalStore, keyFor: KeyFor): Promise<number> {
   let n = 0;
-  for (const t of TABLES) {
+  tables: for (const t of TABLES) {
     const me = store.settings.userId;
     const pending = store.pending(t).filter((r) => r.owner_id);
     // Las filas propias se insertan o actualizan; las de otros miembros del
@@ -67,6 +75,7 @@ export async function push(sb: SupabaseClient, store: LocalStore, keyFor: KeyFor
       const chunk = rows.slice(i, i + PAGE);
       const sealed = chunk.map((r) => encryptRow(t, r, keyFor)).filter((r): r is ServerRow => r != null);
       const { error } = await sb.from(t).upsert(sealed, { onConflict: 'id' });
+      if (isMissingTable(t, error)) continue tables;
       if (error) throw new Error(`Error al subir ${t}: ${error.message}`);
       const sent = new Set(sealed.map((r) => r.id));
       const done = chunk.filter((r) => sent.has(r.id));
@@ -88,7 +97,12 @@ export async function push(sb: SupabaseClient, store: LocalStore, keyFor: KeyFor
   return n;
 }
 
-export async function pull(sb: SupabaseClient, store: LocalStore, keyFor: KeyFor): Promise<number> {
+export async function pull(
+  sb: SupabaseClient,
+  store: LocalStore,
+  keyFor: KeyFor,
+  onNew?: (expenses: Expense[]) => void,
+): Promise<number> {
   let n = 0;
   for (const t of TABLES) {
     const cursor = store.settings.cursors[t];
@@ -98,9 +112,11 @@ export async function pull(sb: SupabaseClient, store: LocalStore, keyFor: KeyFor
       let q = sb.from(t).select(SELECT).order('synced_at', { ascending: true }).limit(PAGE);
       if (since) q = q.gt('synced_at', since);
       const { data, error } = await q;
+      if (isMissingTable(t, error)) break;
       if (error) throw new Error(`Error al descargar ${t}: ${error.message}`);
       const rows = (data ?? []) as unknown as (ServerRow & { synced_at: string })[];
       const plain = rows.map((r) => decryptRow(t, r, keyFor)).filter((r): r is SyncRow => r != null);
+      if (onNew && t === 'expenses') onNew(plain.filter((r) => !store.get('expenses', r.id)) as Expense[]);
       store.applyRemote(t as TableName, plain as never);
       n += plain.length;
       if (rows.length) {
@@ -180,7 +196,8 @@ export async function fillMissingRates(store: LocalStore): Promise<number> {
 export async function syncAll(sb: SupabaseClient, store: LocalStore, keyFor: KeyFor): Promise<SyncResult> {
   await fillMissingRates(store);
   const pushed = await push(sb, store, keyFor);
-  const pulled = await pull(sb, store, keyFor);
+  const newExpenses: Expense[] = [];
+  const pulled = await pull(sb, store, keyFor, (rows) => newExpenses.push(...rows));
   await store.flush();
-  return { pushed, pulled };
+  return { pushed, pulled, newExpenses };
 }

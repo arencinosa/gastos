@@ -3,6 +3,7 @@ import { KeyboardAvoidingView, Platform, Text, View } from 'react-native';
 import { useSession } from '../lib/session';
 import { Button, Card, Field, Muted, colors } from './ui';
 import { t } from '../lib/i18n';
+import { linkErrorFromUrl, recoveryFromUrl } from '../lib/supabase';
 
 function Shell({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
   return (
@@ -34,7 +35,17 @@ export function LoginScreen() {
   const [password, setPassword] = useState('');
   const [password2, setPassword2] = useState('');
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ text: string; error: boolean } | null>(null);
+  const [msg, setMsg] = useState<{ text: string; error: boolean } | null>(() =>
+    // si se llega aquí desde un enlace del correo, el enlace no sirvió
+    linkErrorFromUrl || recoveryFromUrl
+      ? {
+          text: [t('El enlace del correo no es válido o caducó. Pide uno nuevo.'), linkErrorFromUrl ? `(${linkErrorFromUrl})` : '']
+            .join(' ')
+            .trim(),
+          error: true,
+        }
+      : null,
+  );
   // un aviso solo vale para el intento que lo produjo
   const switchMode = (m: typeof mode) => {
     setMsg(null);

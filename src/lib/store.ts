@@ -1,5 +1,6 @@
 import type { LangPref } from './i18n';
 import type { ListField } from './listFields';
+import type { ListSort } from './listSort';
 import { mergeRow } from './merge';
 import { TABLES, type GroupInfo, type SyncRow, type TableName, type Tables } from './types';
 
@@ -14,6 +15,8 @@ export interface Settings {
   baseCurrency: string;
   lastCurrency: string;
   autoLocation: boolean;
+  /** Menú de navegación con nombres (true) o solo con íconos; propio de cada dispositivo. */
+  navLabels?: boolean;
   /** Cursor de descarga por tabla (synced_at del servidor). */
   cursors: Partial<Record<TableName, string>>;
   /** Usuario al que pertenecen los datos locales. */
@@ -24,6 +27,10 @@ export interface Settings {
   categoriesVersion?: number;
   /** Datos visibles en la lista de gastos, en orden. */
   listFields?: ListField[];
+  /** Versión de listFields (ver LIST_FIELDS_VERSION). */
+  listFieldsVersion?: number;
+  /** Cómo se ordena y agrupa la lista de gastos. */
+  listSort?: ListSort;
   /** Última modificación de las preferencias sincronizadas, y si falta subirla. */
   prefsUpdatedAt?: string;
   prefsDirty?: boolean;
@@ -35,6 +42,8 @@ export interface Settings {
   displayName?: string | null;
   /** Idioma de la interfaz: el del dispositivo o uno elegido. */
   language?: LangPref;
+  /** Avisar cuando otro miembro añade un gasto en un grupo (por defecto sí). */
+  groupAlerts?: boolean;
   /** Fase 3: avisar al acercarse o pasar los límites (por defecto sí). */
   budgetAlerts?: boolean;
   /** Avisos de límites ya mostrados (clave -> fecha), para no repetirlos. */
@@ -62,18 +71,8 @@ const PREFIX = 'gastos:v1:';
  * que la sincronización las sube a Supabase.
  */
 export class LocalStore {
-  private tables: { [K in TableName]: TableState<K> } = {
-    categories: new Map(),
-    merchants: new Map(),
-    events: new Map(),
-    expenses: new Map(),
-  };
-  private dirty: Record<TableName, Set<string>> = {
-    categories: new Set(),
-    merchants: new Set(),
-    events: new Set(),
-    expenses: new Set(),
-  };
+  private tables = Object.fromEntries(TABLES.map((t) => [t, new Map()])) as { [K in TableName]: TableState<K> };
+  private dirty = Object.fromEntries(TABLES.map((t) => [t, new Set<string>()])) as Record<TableName, Set<string>>;
   settings: Settings = { ...DEFAULT_SETTINGS };
   private listeners = new Set<() => void>();
   private version = 0;
@@ -255,6 +254,8 @@ export class LocalStore {
         if (t === 'expenses' && !anyRow.paid_by) patch.paid_by = userId;
         if (t === 'merchants' && anyRow.default_category_id && catIds.has(anyRow.default_category_id))
           patch.default_category_id = catIds.get(anyRow.default_category_id);
+        if (t === 'bank_rules' && anyRow.category_id && catIds.has(anyRow.category_id))
+          patch.category_id = catIds.get(anyRow.category_id);
         if (Object.keys(patch).length) {
           this.tables[t].set(r.id, { ...r, ...patch } as never);
           this.dirty[t].add(r.id);
