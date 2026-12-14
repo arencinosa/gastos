@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { goBack } from '../../lib/nav';
 import { useMemo, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 import { Button, Card, Chip, ChipRow, colors, Muted, Row, Screen, SectionTitle, styles } from '../../components/ui';
@@ -37,7 +37,7 @@ export default function BankReviewScreen() {
           <Muted>{t('Ignorados: {n}', { n: result.ignored })}</Muted>
           {result.learned ? <Muted>{t('Reglas aprendidas: {n}', { n: result.learned })}</Muted> : null}
           <View style={{ height: 12 }} />
-          <Button title={t('Listo')} onPress={() => router.back()} />
+          <Button title={t('Listo')} onPress={() => goBack('/bank')} />
         </Card>
       </Screen>
     );
