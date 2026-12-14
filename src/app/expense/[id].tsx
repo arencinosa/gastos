@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, Switch, Text, TextInput, View } from 'react-native';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { DateField } from '../../components/DateField';
+import { duplicateReasonText } from '../../components/DuplicateReason';
 import { PlacePicker, placeFromGeo } from '../../components/PlacePicker';
 import { ReceiptCapture, ReceiptViewer, type PendingReceipt, type ReceiptResult } from '../../components/ReceiptCapture';
 import { draftFromSplit, splitFromDraft, SplitEditor, type SplitDraft } from '../../components/SplitEditor';
@@ -328,17 +329,24 @@ export default function ExpenseForm() {
   const signed = parsedAmount != null ? (isRefund ? -Math.abs(parsedAmount) : Math.abs(parsedAmount)) : null;
   const baseAmount = signed != null ? toBase(signed, currency, base, rate && rate > 0 ? rate : null) : null;
 
-  // Posibles duplicados (mismo importe, moneda, fechas cercanas y comercio).
+  // Posibles duplicados: mismo importe y comercio, misma hora o mismo trayecto (ver duplicates.ts).
   const duplicates = useMemo(() => {
     if (signed == null || signed === 0 || !isValidDay(day) || !isValidTime(time) || !/^[A-Z]{3}$/.test(currency)) return [];
     if (!isNew && !scanned) return [];
     return findDuplicates(
-      { id: existing?.id, amount: signed, currency, spent_at: combineLocal(day, time), merchant: merchant.trim() || null },
+      {
+        id: existing?.id,
+        amount: signed,
+        currency,
+        spent_at: combineLocal(day, time),
+        merchant: merchant.trim() || null,
+        text: [name, note].filter((x) => x.trim()).join(' '),
+      },
       store.all('expenses'),
       (e) => store.get('merchants', e.merchant_id)?.name ?? e.merchant_name ?? null,
     ).slice(0, 3);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signed, day, time, currency, merchant, isNew, scanned, existing?.id, version]);
+  }, [signed, day, time, currency, merchant, name, note, isNew, scanned, existing?.id, version]);
 
   const spreadN = Math.min(Math.max(Math.floor(Number(spreadText)) || 1, 1), 366);
   const spreadEnd = isValidDay(day) ? addDays(day, spreadN - 1) : null;
@@ -969,17 +977,14 @@ export default function ExpenseForm() {
       {duplicates.length ? (
         <Card style={{ borderColor: colors.warn, borderWidth: 1 }}>
           <Text style={{ color: colors.warn, fontWeight: '600', marginBottom: 4 }}>{t('⚠️ ¿Ya lo registraste?')}</Text>
-          <Muted>
-            {duplicates.length === 1
-              ? t('Hay un gasto parecido (mismo importe y fecha cercana):')
-              : t('Hay gastos parecidos (mismo importe y fecha cercana):')}
-          </Muted>
-          {duplicates.map((d) => (
+          <Muted>{duplicates.length === 1 ? t('Hay un gasto parecido:') : t('Hay gastos parecidos:')}</Muted>
+          {duplicates.map(({ item: d, reason }) => (
             <Pressable key={d.id} onPress={() => router.push(`/expense/${d.id}`)} style={{ paddingVertical: 6 }}>
               <Text style={{ color: colors.primary }}>
                 {d.name ?? store.get('merchants', d.merchant_id)?.name ?? t('Gasto')} · {formatMoney(d.amount, d.currency)} ·{' '}
                 {formatDay(localDay(d.spent_at))}
               </Text>
+              <Muted>{duplicateReasonText(reason)}</Muted>
             </Pressable>
           ))}
           <Muted>{t('Si es otro gasto distinto, guárdalo igualmente.')}</Muted>

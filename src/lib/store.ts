@@ -1,6 +1,7 @@
 import type { LangPref } from './i18n';
 import type { ListField } from './listFields';
 import type { ListSort } from './listSort';
+import type { TotalBudget } from './budget';
 import type { ThemePref } from './theme';
 import { mergeRow } from './merge';
 import { TABLES, type GroupInfo, type SyncRow, type TableName, type Tables } from './types';
@@ -53,6 +54,8 @@ export interface Settings {
   budgetAlerts?: boolean;
   /** Umbrales de los avisos de límites, en % (por defecto 80 y 100); se sincroniza. */
   budgetAlertLevels?: number[];
+  /** Presupuesto total de todos los gastos, mensual y anual, en la moneda principal; se sincroniza. */
+  totalBudget?: TotalBudget;
   /** Avisos de límites ya mostrados (clave -> fecha), para no repetirlos. */
   budgetAlertsShown?: Record<string, string>;
   /**
