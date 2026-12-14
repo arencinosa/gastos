@@ -18,6 +18,7 @@ o se puede completar después.
 | Evento | Viaje o evento al que pertenece. Ver [Eventos y viajes](eventos.md). |
 | Lugar | País y ciudad, con bandera. |
 | Nota | Texto libre. |
+| Etiquetas | Libres, como `#deducible #trabajo`. Ver [Etiquetas](etiquetas.md). |
 
 Los gastos también pueden llegar de un extracto del banco, ya categorizados. Ver [Bancos y tarjetas](bancos-y-tarjetas.md).
 
@@ -59,9 +60,27 @@ totales. El reparto en céntimos suma exactamente el importe original.
 Un gasto se puede marcar para que no cuente en el promedio diario (por ejemplo, los vuelos), sin dejar de contar
 en los totales.
 
+## Papelera
+
+Borrar un gasto no lo elimina del todo: pasa a la **papelera** y abajo aparece «Gasto movido a la papelera ·
+Deshacer» durante unos segundos. Los pagos entre miembros de un grupo funcionan igual.
+
+En **Ajustes → Datos → Papelera** están los gastos borrados en los últimos 30 días, del más reciente al más
+antiguo, con los días que les quedan. Cada uno se puede **recuperar** tal como estaba (con su recibo, evento,
+reparto y categoría) o **borrar para siempre**, y la papelera se puede **vaciar** entera. Lo que pasa de 30 días se
+borra para siempre solo.
+
+- La papelera se sincroniza: un gasto borrado en el móvil se puede recuperar desde la web, y en un grupo cualquier
+  miembro puede recuperar un gasto compartido.
+- El recibo se conserva mientras el gasto está en la papelera y se borra del almacenamiento al borrarlo para
+  siempre.
+- Borrar para siempre deja una marca cifrada (`purged_at`) en el gasto ya borrado, para que los demás dispositivos
+  también lo quiten de su papelera.
+
 ## Código
 
 - Pantalla: `src/app/expense/[id].tsx`
 - Comercios: `src/lib/merchants.ts`; lugares: `src/lib/location.ts`, `src/lib/places.ts`, `src/lib/countries.ts`
 - Reparto en días: `src/lib/spread.ts`
 - Plantillas: `src/lib/templates.ts`, `src/app/templates.tsx`; migración `supabase/migrations/20261216000300_expense_templates.sql`
+- Papelera: `src/lib/trash.ts`, `src/app/trash.tsx`

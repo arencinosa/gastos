@@ -60,6 +60,14 @@ export interface Settings {
    * no se avisa, para no repetir tras iniciar sesión los que ya se vieron.
    */
   alertsReadyFor?: string | null;
+  /** Informe mensual automático al empezar cada mes (por defecto sí); propio de cada dispositivo. */
+  monthlyReport?: boolean;
+  /** Enviar también el informe mensual al correo de la cuenta (por defecto sí, con cuenta). */
+  monthlyReportEmail?: boolean;
+  /** Último mes cuyo informe ya se envió por correo desde este dispositivo (o desde otro). */
+  monthlyReportEmailed?: string;
+  /** Último mes (YYYY-MM) cuyo informe ya se ofreció; se une entre dispositivos. */
+  monthlyReportShown?: string;
   /** Fotos y recibos guardados sin conexión, pendientes de subir. */
   pendingUploads?: { id: string; groupId: string | null }[];
 }
@@ -268,6 +276,14 @@ export class LocalStore {
           patch.default_category_id = catIds.get(anyRow.default_category_id);
         if ((t === 'bank_rules' || t === 'expense_templates') && anyRow.category_id && catIds.has(anyRow.category_id))
           patch.category_id = catIds.get(anyRow.category_id);
+        if (t === 'recurring') {
+          const tpl = (r as unknown as { template: Record<string, string | null> }).template;
+          const fixed = { ...tpl };
+          if (!tpl.paid_by) fixed.paid_by = userId;
+          if (tpl.category_id && catIds.has(tpl.category_id)) fixed.category_id = catIds.get(tpl.category_id)!;
+          if (tpl.merchant_id && merIds.has(tpl.merchant_id)) fixed.merchant_id = merIds.get(tpl.merchant_id)!;
+          if (Object.keys(fixed).some((k) => fixed[k] !== tpl[k])) patch.template = fixed;
+        }
         if (Object.keys(patch).length) {
           this.tables[t].set(r.id, { ...r, ...patch } as never);
           this.dirty[t].add(r.id);

@@ -18,6 +18,8 @@ export interface Category extends SyncRow {
   color: string | null;
   sort_order: number;
   archived: boolean;
+  /** Presupuesto mensual en la moneda principal; viaja cifrado dentro de la categoría. */
+  budget?: number | null;
 }
 
 export interface Merchant extends SyncRow {
@@ -110,6 +112,8 @@ export interface Expense extends SyncRow {
   latitude: number | null;
   longitude: number | null;
   note: string | null;
+  /** Etiquetas libres, sin # (p. ej. "deducible"), para filtrar y exportar. */
+  tags?: string[] | null;
   source: ExpenseSource;
   /** Fase 2: reparto entre los miembros del grupo (group_id). Sin reparto, todo es de quien pagó. */
   split?: Split | null;
@@ -131,6 +135,13 @@ export interface Expense extends SyncRow {
   receipt_mime?: string | null;
   /** Fase 5: movimiento bancario al que corresponde ("cuenta:referencia"), para no importarlo dos veces. */
   bank_ref?: string | null;
+  /**
+   * Borrado definitivo desde la papelera (o al caducar): el gasto sigue
+   * borrado (deleted_at) pero ya no aparece en la papelera ni tiene recibo.
+   */
+  purged_at?: string | null;
+  /** Gasto recurrente del que sale (alquiler, suscripciones...). */
+  recurring_id?: string | null;
 }
 
 /** Banco o emisor de la tarjeta (fase 5). */
@@ -191,6 +202,76 @@ export interface ExpenseTemplate extends SyncRow {
   last_used_at: string | null;
 }
 
+/** Aporte (o retirada, si es negativo) a un objetivo de ahorro, en su moneda. */
+export interface SavingsContribution {
+  id: string;
+  date: string; // YYYY-MM-DD
+  amount: number;
+  note?: string | null;
+}
+
+/** Objetivo de ahorro con su meta y lo aportado hasta ahora. */
+export interface SavingsGoal extends SyncRow {
+  name: string;
+  icon?: string | null;
+  /** Importe a reunir, en currency. */
+  target: number;
+  currency: string;
+  /** Fecha para la que se quiere reunirlo (opcional). */
+  deadline?: string | null;
+  contributions: SavingsContribution[];
+  /** Archivado: conseguido o abandonado, ya no se muestra entre los activos. */
+  archived?: boolean;
+}
+
+/** Cada cuánto se repite un gasto recurrente. */
+export type RecurringFrequency = 'weekly' | 'monthly' | 'yearly';
+
+/** Datos que se copian en cada repetición de un gasto recurrente. */
+export type RecurringTemplate = Pick<
+  Expense,
+  | 'name'
+  | 'paid_by'
+  | 'category_id'
+  | 'merchant_id'
+  | 'amount'
+  | 'currency'
+  | 'country_code'
+  | 'country'
+  | 'region'
+  | 'city'
+  | 'latitude'
+  | 'longitude'
+  | 'note'
+  | 'split'
+  | 'exclude_from_average'
+  | 'category_snapshot'
+  | 'merchant_name'
+> & {
+  /** Grupo en el que se comparte cada repetición (va cifrado: la regla en sí es personal). */
+  group_id: string | null;
+};
+
+/**
+ * Gasto recurrente: alquiler, suscripciones, cuotas... Cada periodo se crea
+ * un gasto normal a partir de la plantilla. Es personal, como las reglas.
+ */
+export interface RecurringExpense extends SyncRow {
+  frequency: RecurringFrequency;
+  /** Cada cuántas semanas, meses o años (1 = cada semana/mes/año). */
+  interval: number;
+  /** Primera repetición (YYYY-MM-DD); las siguientes caen el mismo día de la semana o del mes. */
+  start_date: string;
+  /** Última fecha en la que puede caer una repetición (incluida). */
+  end_date: string | null;
+  /** Hora local (HH:MM) de los gastos creados. */
+  time: string;
+  /** Fecha de la última repetición ya creada. */
+  last_date: string | null;
+  paused: boolean;
+  template: RecurringTemplate;
+}
+
 export interface Tables {
   categories: Category;
   merchants: Merchant;
@@ -198,16 +279,18 @@ export interface Tables {
   expenses: Expense;
   bank_accounts: BankAccount;
   bank_rules: BankRule;
+  savings_goals: SavingsGoal;
+  recurring: RecurringExpense;
   expense_templates: ExpenseTemplate;
 }
 
 export type TableName = keyof Tables;
 
 /** Orden de subida: respeta las claves foráneas. */
-export const TABLES: TableName[] = ['categories', 'merchants', 'events', 'expenses', 'bank_accounts', 'bank_rules', 'expense_templates'];
+export const TABLES: TableName[] = ['categories', 'merchants', 'events', 'expenses', 'bank_accounts', 'bank_rules', 'savings_goals', 'recurring', 'expense_templates'];
 
 /**
  * Tablas añadidas después del esquema inicial: si el servidor aún no tiene la
  * migración, se sincroniza el resto y estas esperan en el dispositivo.
  */
-export const OPTIONAL_TABLES: TableName[] = ['bank_accounts', 'bank_rules', 'expense_templates'];
+export const OPTIONAL_TABLES: TableName[] = ['bank_accounts', 'bank_rules', 'savings_goals', 'recurring', 'expense_templates'];

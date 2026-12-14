@@ -19,8 +19,10 @@ import { refreshGroups } from './groups';
 import { activeKey, groupKey, setActiveKey } from './keyring';
 import { deleteAccountKey, loadAccountKey, saveAccountKey } from './keystore';
 import { recoveryFromUrl, supabase } from './supabase';
-import { flushPendingUploads } from './photos';
+import { deletePhoto, flushPendingUploads } from './photos';
+import { expireTrash } from './trash';
 import { syncPrefs } from './prefs';
+import { generateRecurring } from './recurring';
 import { fillMissingRates, syncAll, type KeyFor } from './sync';
 import { notifyGroupExpenses } from './groupWatch';
 import { t } from './i18n';
@@ -103,7 +105,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const syncNow = useCallback(async () => {
     if (!supabase) {
-      // modo local: solo se completan los tipos de cambio pendientes
+      // modo local: se crean los gastos recurrentes y se completan los tipos de cambio pendientes
+      generateRecurring(store);
       if (online.current) await fillMissingRates(store).catch(() => undefined);
       return;
     }
@@ -127,9 +130,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         if (me) await refreshGroups(supabase, store, { userId: me.userId, dataKey: me.key });
         const { newExpenses } = await syncAll(supabase, store, keyFor.current);
         void notifyGroupExpenses(newExpenses, knownGroups).catch(() => undefined);
+        // gastos recurrentes que ya tocan: tras descargar, para no rehacer los que otro dispositivo ya creó
+        if (generateRecurring(store)) again.current = true;
         const k = keyFor.current({ group_id: null });
         if (k) await syncPrefs(supabase, store, store.settings.userId, k);
         await flushPendingUploads().catch(() => undefined);
+        // lo que lleva más de 30 días en la papelera se borra para siempre, con su recibo
+        await expireTrash(store, deletePhoto).catch(() => undefined);
       } while (again.current);
       setSyncState('idle');
       setSyncError(null);
