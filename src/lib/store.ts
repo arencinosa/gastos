@@ -60,6 +60,10 @@ export interface Settings {
    * no se avisa, para no repetir tras iniciar sesión los que ya se vieron.
    */
   alertsReadyFor?: string | null;
+  /** Informe mensual automático al empezar cada mes (por defecto sí); propio de cada dispositivo. */
+  monthlyReport?: boolean;
+  /** Último mes (YYYY-MM) cuyo informe ya se ofreció; se une entre dispositivos. */
+  monthlyReportShown?: string;
   /** Fotos y recibos guardados sin conexión, pendientes de subir. */
   pendingUploads?: { id: string; groupId: string | null }[];
 }
