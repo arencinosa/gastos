@@ -57,6 +57,8 @@ de grupo** (aparece cuando tienes algún grupo).
 - **Con la app cerrada** no hay aviso: haría falta que el servidor enviara notificaciones push (con un token por
   dispositivo y una función en Supabase), y como no puede leer el gasto, solo podría decir «Hay un gasto nuevo en
   uno de tus grupos». Queda como mejora posible.
+- **Sin permiso de notificaciones** (o en un navegador que no las admite), el aviso se muestra dentro de la app,
+  igual que los [avisos de límites](limites-y-avisos.md).
 - En Android, los avisos de grupo tienen su propio canal («Gastos de grupo») y se pueden silenciar aparte en los
   ajustes del sistema.
 

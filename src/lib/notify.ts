@@ -33,6 +33,19 @@ function configure() {
       }).catch(() => undefined);
 }
 
+export type NotifyPermission = 'granted' | 'denied' | 'default' | 'unsupported';
+
+/** Estado del permiso de notificaciones en este dispositivo. */
+export async function notifyPermission(): Promise<NotifyPermission> {
+  try {
+    configure();
+    const cur = await Notifications.getPermissionsAsync();
+    return cur.granted ? 'granted' : cur.canAskAgain ? 'default' : 'denied';
+  } catch {
+    return 'unsupported';
+  }
+}
+
 /** Pide permiso para avisar (una vez). Devuelve si se puede notificar. */
 export async function requestNotifyPermission(): Promise<boolean> {
   try {

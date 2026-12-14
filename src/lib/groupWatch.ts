@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect } from 'react';
+import { showInAppAlert } from './budgetWatch';
 import { store } from './db';
 import { groupExpenseAlerts } from './groupAlerts';
 import { notify, onNotificationOpen, requestNotifyPermission } from './notify';
@@ -19,10 +20,13 @@ export async function notifyGroupExpenses(fresh: Expense[], knownGroupIds: strin
     knownGroupIds,
     now: new Date(),
   });
-  if (!alerts.length || !(await requestNotifyPermission())) return;
+  if (!alerts.length) return;
+  await requestNotifyPermission();
   for (const a of alerts) {
     const data = { key: a.key, groupId: a.groupId, expenseId: a.expenseId ?? '' };
-    await notify(a.title, a.body, data, () => open(data), 'groups');
+    // sin permiso (o si falla), el aviso se muestra dentro de la app, como los de límites
+    const shown = await notify(a.title, a.body, data, () => open(data), 'groups');
+    if (!shown) showInAppAlert({ title: a.title, body: a.body, onPress: () => open(data) });
   }
 }
 

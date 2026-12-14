@@ -42,6 +42,10 @@ export interface Settings {
   language?: LangPref;
   /** Avisar cuando otro miembro añade un gasto en un grupo (por defecto sí). */
   groupAlerts?: boolean;
+  /** Fase 3: avisar al acercarse o pasar los límites (por defecto sí). */
+  budgetAlerts?: boolean;
+  /** Avisos de límites ya mostrados (clave -> fecha), para no repetirlos. */
+  budgetAlertsShown?: Record<string, string>;
 }
 
 const DEFAULT_SETTINGS: Settings = {

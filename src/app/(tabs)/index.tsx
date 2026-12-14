@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, SectionList, Text, TextInput, View } from 'react-native';
+import { BudgetBanner } from '../../components/Budget';
 import { ExpenseRow } from '../../components/ExpenseRow';
 import { Fab } from '../../components/Fab';
 import { SyncBadge } from '../../components/SyncBadge';
@@ -98,6 +99,7 @@ export default function ExpensesScreen() {
                 <Text style={{ fontSize: 20, fontWeight: '700', color: colors.text }}>{formatMoney(monthTotal, base)}</Text>
               </View>
             </View>
+            <BudgetBanner />
             <TextInput
               placeholder={t('Buscar nombre, comercio, categoría, evento, ciudad…')}
               placeholderTextColor={colors.muted}
