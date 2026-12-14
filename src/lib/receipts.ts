@@ -110,6 +110,7 @@ export function prettyMerchant(raw: string): string {
     .replace(/\s{2,}/g, ' ')
     .replace(/[\s,.\-*#]+$/g, '')
     .trim();
+  s = s.replace(/!(?=\p{L})/gu, '! '); // "ALLO!MON" del OCR
   s = s.replace(BUSINESS_SUFFIX, '').replace(/[\s,.\-]+$/g, '').trim();
   if (!s) return raw.trim();
   const mixed = /[a-zà-ÿ]/.test(s) && /[A-ZÀ-Þ]/.test(s);
@@ -121,6 +122,8 @@ export function prettyMerchant(raw: string): string {
       if (i > 0 && SMALL_WORDS.has(w)) return w;
       // una sigla sola (IGA, SAQ, KFC) se deja en mayúsculas
       if (w.length <= 3 && !s.includes(' ') && /^[a-z]+$/.test(w)) return w.toUpperCase();
+      // y una sin vocales (CDN, BBQ) también
+      if (/^[b-df-hj-np-tv-z]{2,4}$/.test(w)) return w.toUpperCase();
       return w.charAt(0).toUpperCase() + w.slice(1);
     })
     .join(' ')

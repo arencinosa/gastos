@@ -24,7 +24,8 @@ export function formatMoney(amount: number, currency: string): string {
 
 /** Importe para escribir en un campo: «12,5» en español, «12.5» en inglés. */
 export function amountInput(n: number): string {
-  const s = String(n);
+  // 92.8 -> "92,80"; los enteros sin decimales
+  const s = Number.isInteger(n) ? String(n) : n.toFixed(2);
   return lang() === 'en' ? s : s.replace('.', ',');
 }
 

@@ -40,10 +40,13 @@ function fileFor(picked: PickedReceipt): PendingReceipt | null {
 /** Tarjeta para escanear un recibo (cámara, galería, PDF o correo) y rellenar el gasto. */
 export function ReceiptCapture({
   onRead,
+  onStart,
   autoCamera,
   countryCode,
 }: {
   onRead: (r: ReceiptResult) => void;
+  /** Empieza una lectura nueva: el formulario quita el aviso de la anterior. */
+  onStart?: () => void;
   autoCamera?: boolean;
   countryCode?: string | null;
 }) {
@@ -89,6 +92,7 @@ export function ReceiptCapture({
     const note = picked.kind === 'email' ? picked.email.subject : null;
     setStatus('reading');
     setStage(null);
+    onStart?.();
     try {
       const reading = await readOnDevice(picked);
       if (!reading.is_receipt) {

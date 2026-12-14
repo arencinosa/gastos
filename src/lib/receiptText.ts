@@ -45,23 +45,89 @@ const NOT_TOTAL = words('sub[ -]?total|sous[ -]?total|tps|tvq|gst|hst|pst|qst|ta
 const TAX_INCLUDED = words('incl\\.?|inclus(es)?|included|incluid[oa]s?|ttc');
 const PAYMENT_WORDS = words('visa|master\\s*card|mastercard|amex|american express|d[ée]bit|interac|cr[ée]dit|credit|card|tarjeta|carte|cash|efectivo|comptant|apple\\s*pay|google\\s*pay');
 
+const TIP_WORDS = words('tip|gratuity|pourboire|propina');
+/** Pagos con tarjeta: lo cobrado (con propina). El efectivo no, que puede llevar cambio. */
+const CARD_WORDS = words('visa|master\\s*card|mastercard|amex|american express|d[ée]bit|interac|cr[ée]dit|credit|card|tarjeta|carte|apple\\s*pay|google\\s*pay');
+
+/** Mayor importe de las líneas con esas palabras, y en qué línea está. */
+function largest(lines: string[], re: RegExp, exclude: RegExp | null): { value: number; index: number } | null {
+  let best: { value: number; index: number } | null = null;
+  lines.forEach((l, i) => {
+    if (!re.test(l)) return;
+    // "Total (taxes incluses)" sí es el total; "Total TPS" no
+    if (exclude && exclude.test(l) && !TAX_INCLUDED.test(l)) return;
+    let nums = amountsIn(l);
+    if (!nums.length && lines[i + 1]) nums = amountsIn(lines[i + 1]); // importe en la línea siguiente
+    for (const n of nums.map(Math.abs)) if (!best || n > best.value) best = { value: n, index: i };
+  });
+  return best;
+}
+
 function findTotal(lines: string[]): number | null {
-  const pick = (re: RegExp, exclude: RegExp | null) => {
-    const found: number[] = [];
-    lines.forEach((l, i) => {
-      if (!re.test(l)) return;
-      // "Total (taxes incluses)" sí es el total; "Total TPS" no
-      if (exclude && exclude.test(l) && !TAX_INCLUDED.test(l)) return;
-      let nums = amountsIn(l);
-      if (!nums.length && lines[i + 1]) nums = amountsIn(lines[i + 1]); // importe en la línea siguiente
-      found.push(...nums.map(Math.abs));
-    });
-    return found.length ? Math.max(...found) : null;
-  };
-  const total = pick(TOTAL_WORDS, NOT_TOTAL) ?? pick(PAYMENT_WORDS, NOT_TOTAL);
-  if (total != null && total > 0) return total;
+  const total = largest(lines, TOTAL_WORDS, NOT_TOTAL);
+  const card = largest(lines, CARD_WORDS, NOT_TOTAL);
+  const tip = largest(lines, TIP_WORDS, null);
+  if (total && total.value > 0) {
+    // lo cobrado en la tarjeta incluye la propina
+    if (card && card.value > total.value && card.value <= total.value * 1.5) return card.value;
+    // propina después del total: se paga aparte
+    if (tip && tip.index > total.index && tip.value < total.value) return Math.round((total.value + tip.value) * 100) / 100;
+    return total.value;
+  }
+  const paid = largest(lines, PAYMENT_WORDS, NOT_TOTAL);
+  if (paid && paid.value > 0) return paid.value;
   const all = lines.flatMap(amountsIn).map(Math.abs).filter((n) => n > 0 && n < 100000);
   return all.length ? Math.max(...all) : null;
+}
+
+/* ------------------------- arreglos del texto del OCR ------------------------- */
+
+/**
+ * Quita la basura que deja el OCR en los bordes de las líneas ("| Subtotal
+ * 71,40 $ È"): signos sueltos y letras sueltas al principio o al final.
+ */
+export function cleanLine(line: string): string {
+  let l = line.replace(/^[^\p{L}\p{N}$€£]+/u, '').replace(/[^\p{L}\p{N}$€£%)!.]+$/u, '');
+  // una letra o signo suelto antes de una palabra: "ÿ Subtotal", "4 Cashier"
+  l = l.replace(/^\S\s+(?=\p{L}{3})/u, '');
+  // al final: un carácter suelto, o dos que no son letras ("71,40 $ È", "... E")
+  for (let k = 0; k < 3; k++) {
+    const m = /\s+(\S{1,2})$/u.exec(l);
+    if (!m || /^[$€£%]$/.test(m[1]) || (m[1].length === 2 && /^\p{L}{2}$/u.test(m[1]))) break;
+    l = l.slice(0, m.index).replace(/[^\p{L}\p{N}$€£%)!.]+$/u, '');
+  }
+  return l;
+}
+
+const MONEY_LINE = new RegExp(`${TOTAL_WORDS.source}|${NOT_TOTAL.source}|${PAYMENT_WORDS.source}`, 'iu');
+const CARD_LAST4 = words('visa|master\\s*card|mastercard|amex|d[ée]bit|interac|carte|card|tarjeta');
+
+/**
+ * En recibos con el símbolo detrás ("82,09 $"), el OCR suele leer el "$" como
+ * un 8 o un 5 y perder la coma: "82,098", "3578", "92805". En las líneas de
+ * importes sin un importe válido se arregla el último número.
+ */
+export function repairAmounts(lines: string[]): string[] {
+  const symbolAfter = lines.some((l) => /\d[.,]\d{2} ?[$€]/.test(l));
+  const anyValid = lines.some((l) => MONEY_LINE.test(l) && amountsIn(l).length > 0);
+  if (!symbolAfter && anyValid) return lines;
+  return lines.map((l) => {
+    if (!MONEY_LINE.test(l) || amountsIn(l).length) return l;
+    const m = /(?<![\p{L}\d.,])(\d{1,6}(?:[.,]\d{2,3})?)( ?[$€S§])?$/u.exec(l);
+    if (!m) return l;
+    let num = m[1];
+    if (!m[2]) {
+      // número de tarjeta ("VISA 6785"), no un importe
+      if (CARD_LAST4.test(l) && /^\d{4}$/.test(num)) return l;
+      if (!/[85]$/.test(num)) return l;
+      num = num.slice(0, -1); // el "$" leído como 8 o 5
+    }
+    if (/[.,]\d{3}$/.test(num)) return l;
+    const digits = num.replace(/[.,]/g, '');
+    if (!/[.,]\d{2}$/.test(num) && digits.length < 3) return l;
+    const fixed = /[.,]\d{2}$/.test(num) ? num : `${digits.slice(0, -2)},${digits.slice(-2)}`;
+    return `${l.slice(0, m.index)}${fixed} $`;
+  });
 }
 
 /* ------------------------------ moneda y país ------------------------------ */
@@ -229,13 +295,14 @@ export function parseReceiptText(raw: string, hints: TextHints): ReceiptReading 
   const text = raw.replace(/\r/g, '');
   const lines = text
     .split('\n')
-    .map((l) => l.replace(/[ \t ]+/g, ' ').trim())
+    .map((l) => cleanLine(l.replace(/[ \t ]+/g, ' ').trim()))
     .filter(Boolean);
+  const fixedLines = repairAmounts(lines);
   const all = [hints.subject ?? '', text].join('\n');
   const country = findCountry(all);
   const frenchOrSpanish = words('montant|merci|re[çc]u|taxes?|gracias|importe|fecha|tps|tvq').test(all) && !words('thank you|receipt|amount').test(all);
   const preferDayFirst = frenchOrSpanish || !['US', 'CA'].includes(country ?? hints.countryCode ?? '');
-  const total = findTotal(lines);
+  const total = findTotal(fixedLines);
   const merchant = findMerchant(lines, hints);
   return {
     is_receipt: total != null,

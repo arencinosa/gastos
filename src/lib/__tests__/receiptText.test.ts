@@ -1,9 +1,110 @@
 import { describe, expect, it } from 'vitest';
-import { findDate, findTime, parseMoney, parseReceiptText } from '../receiptText';
+import { cleanLine, findDate, findTime, parseMoney, parseReceiptText, repairAmounts } from '../receiptText';
+import { prettyMerchant } from '../receipts';
 
 const hints = { today: '2026-12-13', baseCurrency: 'CAD', countryCode: 'CA' };
 
+// Lo que devolvió el OCR con una foto real (restaurante en Montreal, papel
+// arrugado sobre fondo oscuro). El "$" se lee a veces como 8 o 5.
+const RESTAURANT_OCR = [
+  `ÿ ALLO!MONCOCO- CON |
+| 5685 CHEMIN COTE DE NEIGES E
+| MONTREAL, QC H3T 1Y8 E.
+| 514 508 4111 1
+4 Cashier: Coralie t =
+| Transaction 1413018 . _
+4 Subtotal 71,40 $ \\
+TPS 5% 3578 ©
+TVQ 9975% 1128 ©
+Total Taxes 10,69 $ T
+Total 82,098 |
+Tip 10,71 $
+À CREDIT CARD SALE 92808 |
+A vISAG7A9 — Ê`,
+  `| ALLÔ!MONCOCO-CDN |
+o 5685 CHEMIN COTE DE NEIGES
+4 MONTREAL, QC H3T 1Y8
+514 508 4111 =
+4 Cashier: Coralie - â
+J Transaction 1413018 -
+§ Subtotal 71,40 $ È
+ÿ Trs 5% 3578 ©
+TVQ 9.975% 7128 ©
+Total Taxes 10,69$ |
+Total 82,09$ |
+Tip 10,71 $
+CREDIT CARD SALE 92,80 $
+VISA 6789 E`,
+  `1 ALLO!MON COCO - CON To
+5685 CHEMIN COTE DE NEIGES TT
+MONTREAL, QC H3T 1Y8 E
+En 1 514 508 4111 = 7
+7 Cashier: Coralie È =
+{Transaction 1413018 |
+| Subtotal 71,40 $ \\
+TVQ 9.975% 7128
+Total Taxes 10,698 ©
+Total 82,008 |
+Tip 10,718 |
+À CREDIT CARD SALE 92808 |
+M vISAGT8O —`,
+];
+
 describe('lectura de recibos por texto', () => {
+  it.each(RESTAURANT_OCR.map((t, i) => [i, t]))('foto real de restaurante con propina (lectura %i)', (_, text) => {
+    const r = parseReceiptText(text, hints);
+    expect(r).toMatchObject({
+      is_receipt: true,
+      total: 92.8,
+      currency: 'CAD',
+      date: null,
+      category: 'Restaurantes',
+      country_code: 'CA',
+      city: 'Montreal',
+    });
+    expect(r.merchant).toMatch(/^ALL[OÔ]!/);
+  });
+
+  it('total más propina cuando no aparece lo cobrado', () => {
+    const r = parseReceiptText('BISTRO X\nSous-total 40,00\nTotal 46,00\nPourboire 7,00\nMerci', hints);
+    expect(r.total).toBe(53);
+  });
+
+  it('la propina ya incluida en el total no se suma dos veces', () => {
+    const r = parseReceiptText('BISTRO X\nSubtotal 40.00\nTip 7.00\nTotal 47.00\nVISA 47.00', hints);
+    expect(r.total).toBe(47);
+  });
+
+  it('el pago en efectivo con cambio no es el total', () => {
+    const r = parseReceiptText('DEPANNEUR\nTotal 12.40\nCash 20.00\nChange 7.60', hints);
+    expect(r.total).toBe(12.4);
+  });
+
+  it('limpia los bordes que deja el OCR', () => {
+    expect(cleanLine('ÿ Subtotal 71,40 $ È')).toBe('Subtotal 71,40 $');
+    expect(cleanLine('| MONTREAL, QC H3T 1Y8 E.')).toBe('MONTREAL, QC H3T 1Y8');
+    expect(cleanLine('MONTREAL, QC')).toBe('MONTREAL, QC');
+    expect(cleanLine('MERCI!')).toBe('MERCI!');
+  });
+
+  it('arregla importes con el "$" mal leído', () => {
+    expect(repairAmounts(['Subtotal 71,40 $', 'TPS 5% 3578', 'Total 82,098', 'Tip 1071$', 'CREDIT CARD SALE 92805', 'VISA 6789'])).toEqual([
+      'Subtotal 71,40 $',
+      'TPS 5% 3,57 $',
+      'Total 82,09 $',
+      'Tip 10,71 $',
+      'CREDIT CARD SALE 92,80 $',
+      'VISA 6789',
+    ]);
+    // sin "$" detrás, los recibos normales no se tocan
+    expect(repairAmounts(['TOTAL 10.06', 'VISA 6785'])).toEqual(['TOTAL 10.06', 'VISA 6785']);
+  });
+
+  it('nombre de comercio con siglas', () => {
+    expect(prettyMerchant('ALLÔ! MON COCO - CDN')).toBe('Allô! Mon Coco - CDN');
+    expect(prettyMerchant('ALLO!MON COCO - CDN')).toBe('Allo! Mon Coco - CDN');
+  });
+
   it('recibo de café en Montreal (francés)', () => {
     const r = parseReceiptText(
       `CAFE OLIMPICO #12
