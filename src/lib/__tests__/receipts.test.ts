@@ -87,12 +87,12 @@ describe('duplicados', () => {
 
   it('mismo importe, moneda, fecha cercana y comercio compatible', () => {
     const d = findDuplicates({ amount: 23.4, currency: 'CAD', spent_at: '2026-03-10T18:00:00.000Z', merchant: 'MERCADONA 1234' }, list, name);
-    expect(d.map((e) => e.id)).toEqual(['a', 'c']);
+    expect(d.map((x) => x.item.id)).toEqual(['a', 'c']);
   });
 
   it('sin comercio, cualquier comercio coincide; nunca el propio gasto', () => {
     const d = findDuplicates({ id: 'a', amount: 23.4, currency: 'CAD', spent_at: '2026-03-10T15:00:00.000Z' }, list, name);
-    expect(d.map((e) => e.id)).toEqual(['b', 'c']);
+    expect(d.map((x) => x.item.id)).toEqual(['b', 'c']);
   });
 });
 
