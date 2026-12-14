@@ -15,6 +15,22 @@ La pestaña **Gastos** es la pantalla de inicio.
 - **Deslizar hacia abajo** sincroniza al momento.
 - Botón flotante para añadir un gasto.
 
+## Seleccionar varios
+
+**Seleccionar** (bajo «Ordenar por») o una pulsación larga sobre un gasto activan el modo selección: cada gasto
+muestra una casilla, tocar el encabezado de una sección marca o desmarca todos los suyos y **Todos** marca los que
+se ven (respeta la búsqueda). Abajo aparecen dos acciones:
+
+- **Añadir a evento**: elige el evento, o **Quitar del evento**. Si el evento es de un [grupo](grupos.md), se
+  ofrece repartir también los gastos en ese grupo (activado por defecto, como al crear un gasto en él).
+- **Compartir en grupo** (solo si perteneces a alguno): elige el grupo, o **Solo mío** para dejar de compartirlos.
+  Se reparten a partes iguales entre todos los miembros; si quien pagó no es miembro, pasa a figurar que pagaste
+  tú. El reparto de cada gasto se puede ajustar después. Los recibos se vuelven a cifrar con la clave del grupo.
+
+Solo quien creó un gasto puede cambiar su grupo y los pagos para saldar deudas no se mueven: esos se omiten y el
+aviso final lo dice («1 gasto sin mover…»). Los importes en la moneda del evento o del grupo que falten se
+calculan como siempre, al sincronizar.
+
 ## Ordenar
 
 Bajo la búsqueda, **Ordenar por** cambia cómo se agrupa la lista. La elección se sincroniza entre dispositivos.
@@ -63,3 +79,4 @@ Por defecto, Inicio muestra tus gastos personales más **tu parte** de los gasto
 - Pantalla: `src/app/(tabs)/index.tsx`, fila: `src/components/ExpenseRow.tsx`, explicaciones: `src/components/Hint.tsx`
 - Campos visibles: `src/lib/listFields.ts`, `src/lib/prefs.ts`
 - Orden y secciones: `src/lib/listSort.ts`
+- Selección y asignación: `src/lib/assign.ts`, `src/components/AssignSheet.tsx`

@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, SectionList, Text, TextInput, View } from 'react-native';
 import { Analysis } from '../../components/Analysis';
+import { AssignSheet } from '../../components/AssignSheet';
 import { BudgetBanner } from '../../components/Budget';
 import { ExpenseRow } from '../../components/ExpenseRow';
 import { Fab } from '../../components/Fab';
 import { SyncBadge } from '../../components/SyncBadge';
-import { Chip, colors, styles } from '../../components/ui';
+import { Button, Chip, colors, styles } from '../../components/ui';
 import { scopeValue, type Scope } from '../../lib/balances';
 import { formatDay, localDay, localMonth } from '../../lib/dates';
 import { buildSections, LIST_SORTS, type ListSort } from '../../lib/listSort';
@@ -24,6 +25,28 @@ export default function ExpensesScreen() {
   const [q, setQ] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const { syncNow } = useSession();
+  // selección de varios gastos para pasarlos a un evento o a un grupo
+  const [selected, setSelected] = useState<Set<string> | null>(null);
+  const [assignMode, setAssignMode] = useState<'event' | 'group' | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const selecting = selected != null;
+  const toggle = (ids: string[], on?: boolean) => {
+    const next = new Set(selected ?? []);
+    const add = on ?? !ids.every((id) => next.has(id));
+    for (const id of ids) if (add) next.add(id);
+    else next.delete(id);
+    setSelected(next);
+  };
+  // el resultado de la última acción se muestra unos segundos
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 6000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  const startSelecting = (id?: string) => {
+    setNotice(null);
+    setSelected(new Set(id ? [id] : []));
+  };
   const base = store.settings.baseCurrency;
   const sort: ListSort = store.settings.listSort ?? 'date';
   const analysisHidden = !!store.settings.analysisHidden;
@@ -83,6 +106,7 @@ export default function ExpensesScreen() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v, q, sort]);
+  const visibleIds = sections.flatMap((s) => s.data.map((e) => e.id));
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -152,17 +176,61 @@ export default function ExpensesScreen() {
                 <Chip key={o.key} label={t(o.label)} selected={sort === o.key} onPress={() => setSyncedPrefs(store, { listSort: o.key })} />
               ))}
             </ScrollView>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8 }}>
+              {selecting ? (
+                <>
+                  <Text style={{ flex: 1, color: colors.text, fontWeight: '600' }}>
+                    {t('{n} seleccionados', { n: selected.size })}
+                  </Text>
+                  <Pressable onPress={() => toggle(visibleIds)} hitSlop={8} accessibilityRole="button">
+                    <Text style={{ color: colors.primary }}>
+                      {visibleIds.length && visibleIds.every((id) => selected.has(id)) ? t('Ninguno') : t('Todos')}
+                    </Text>
+                  </Pressable>
+                  <Pressable onPress={() => setSelected(null)} hitSlop={8} accessibilityRole="button">
+                    <Text style={{ color: colors.primary }}>{t('Cancelar')}</Text>
+                  </Pressable>
+                </>
+              ) : (
+                <>
+                  <View style={{ flex: 1 }} />
+                  <Pressable onPress={() => startSelecting()} hitSlop={8} accessibilityRole="button">
+                    <Text style={{ color: colors.primary }}>{t('Seleccionar')}</Text>
+                  </Pressable>
+                </>
+              )}
+            </View>
           </View>
         }
-        renderSectionHeader={({ section }) => (
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingTop: 14, paddingBottom: 2 }}>
-            <Text style={{ fontWeight: '700', color: colors.text, flex: 1 }} numberOfLines={1}>
-              {section.day ? formatDay(section.day) : `${section.icon ? section.icon + ' ' : ''}${section.title}`}
-            </Text>
-            <Text style={{ color: colors.muted }}>{formatMoney(section.total, base)}</Text>
-          </View>
+        renderSectionHeader={({ section }) => {
+          const ids = section.data.map((e) => e.id);
+          const all = selecting && ids.every((id) => selected.has(id));
+          return (
+            <Pressable
+              disabled={!selecting}
+              onPress={() => toggle(ids)}
+              accessibilityRole={selecting ? 'checkbox' : undefined}
+              accessibilityState={selecting ? { checked: all } : undefined}
+              style={{ flexDirection: 'row', justifyContent: 'space-between', paddingTop: 14, paddingBottom: 2 }}
+            >
+              <Text style={{ fontWeight: '700', color: colors.text, flex: 1 }} numberOfLines={1}>
+                {selecting ? (all ? '☑ ' : '☐ ') : ''}
+                {section.day ? formatDay(section.day) : `${section.icon ? section.icon + ' ' : ''}${section.title}`}
+              </Text>
+              <Text style={{ color: colors.muted }}>{formatMoney(section.total, base)}</Text>
+            </Pressable>
+          );
+        }}
+        renderItem={({ item }) => (
+          <ExpenseRow
+            e={item}
+            showDate={sort !== 'date'}
+            hide={sort === 'event' ? ['event'] : sort === 'group' ? ['group'] : []}
+            selected={selecting ? selected.has(item.id) : undefined}
+            onPress={selecting ? () => toggle([item.id]) : undefined}
+            onLongPress={selecting ? undefined : () => startSelecting(item.id)}
+          />
         )}
-        renderItem={({ item }) => <ExpenseRow e={item} showDate={sort !== 'date'} hide={sort === 'event' ? ['event'] : sort === 'group' ? ['group'] : []} />}
         ListEmptyComponent={
           <Text style={[styles.muted, { textAlign: 'center', marginTop: 40 }]}>
             {q ? t('Nada coincide con la búsqueda.') : t('Aún no hay gastos. Pulsa + para registrar el primero.')}
@@ -180,8 +248,61 @@ export default function ExpensesScreen() {
           />
         }
       />
-      <Fab secondary label="📷" a11y={t('Escanear recibo')} onPress={() => router.push('/expense/new?scan=camera')} />
-      <Fab a11y={t('Nuevo gasto')} onPress={() => router.push('/expense/new')} />
+      {selecting ? (
+        <View
+          style={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            bottom: 0,
+            padding: 12,
+            backgroundColor: colors.card,
+            borderTopWidth: 1,
+            borderTopColor: colors.border,
+            flexDirection: 'row',
+            justifyContent: 'center',
+            gap: 8,
+          }}
+        >
+          <Button small title={t('Añadir a evento')} disabled={!selected.size} onPress={() => setAssignMode('event')} />
+          {(store.settings.groups ?? []).length ? (
+            <Button small kind="secondary" title={t('Compartir en grupo')} disabled={!selected.size} onPress={() => setAssignMode('group')} />
+          ) : null}
+        </View>
+      ) : (
+        <>
+          <Fab secondary label="📷" a11y={t('Escanear recibo')} onPress={() => router.push('/expense/new?scan=camera')} />
+          <Fab a11y={t('Nuevo gasto')} onPress={() => router.push('/expense/new')} />
+        </>
+      )}
+      {notice && !selecting ? (
+        <Pressable
+          onPress={() => setNotice(null)}
+          accessibilityRole="button"
+          accessibilityLabel={notice}
+          style={{
+            position: 'absolute',
+            left: 16,
+            right: 96,
+            bottom: 24,
+            padding: 12,
+            borderRadius: 12,
+            backgroundColor: colors.text,
+          }}
+        >
+          <Text style={{ color: colors.bg }}>{notice}</Text>
+        </Pressable>
+      ) : null}
+      <AssignSheet
+        mode={assignMode}
+        expenses={selecting ? [...selected].map((id) => store.get('expenses', id)).filter((e): e is Expense => !!e) : []}
+        onClose={() => setAssignMode(null)}
+        onDone={(msg) => {
+          setAssignMode(null);
+          setSelected(null);
+          setNotice(msg);
+        }}
+      />
     </View>
   );
 }
