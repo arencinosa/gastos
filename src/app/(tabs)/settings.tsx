@@ -239,6 +239,8 @@ export default function SettingsScreen() {
         <Label>{t('Datos')}</Label>
         <Button kind="secondary" title={t('Editar categorías')} onPress={() => router.push('/categories')} />
         <View style={{ height: 8 }} />
+        <Button kind="secondary" title={t('Plantillas de gastos')} onPress={() => router.push('/templates')} />
+        <View style={{ height: 8 }} />
         <Button kind="secondary" title={t('Gastos recurrentes: alquiler, suscripciones…')} onPress={() => router.push('/recurring')} />
         <View style={{ height: 8 }} />
         <Button kind="secondary" title={t('Bancos y tarjetas: importar extractos')} onPress={() => router.push('/bank')} />
