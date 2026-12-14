@@ -3,6 +3,7 @@ import { createElement, useState } from 'react';
 import { Modal, Platform, Pressable, Text, View } from 'react-native';
 import { formatDay, localDay, localTime } from '../lib/dates';
 import { Button, colors, Label, styles } from './ui';
+import { lang, t } from '../lib/i18n';
 
 type Mode = 'date' | 'time';
 
@@ -42,7 +43,7 @@ export function DateField({
 }) {
   const [iosOpen, setIosOpen] = useState(false);
   const [iosValue, setIosValue] = useState(() => toDate(value, mode));
-  const text = mode === 'date' ? (value ? formatDay(value) : 'Elegir fecha') : value || 'Elegir hora';
+  const text = mode === 'date' ? (value ? formatDay(value) : t('Elegir fecha')) : value || t('Elegir hora');
 
   if (Platform.OS === 'web') {
     return (
@@ -102,13 +103,13 @@ export function DateField({
                 value={iosValue}
                 mode={mode}
                 display={mode === 'date' ? 'inline' : 'spinner'}
-                locale="es-ES"
+                locale={lang() === 'en' ? 'en-US' : lang() === 'fr' ? 'fr-CA' : 'es-ES'}
                 minimumDate={min ? toDate(min, 'date') : undefined}
                 maximumDate={max ? toDate(max, 'date') : undefined}
                 onChange={(_e, d) => d && setIosValue(d)}
               />
               <Button
-                title="Listo"
+                title={t('Listo')}
                 onPress={() => {
                   onChange(fromDate(iosValue, mode));
                   setIosOpen(false);

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { colors } from './ui';
+import { t } from '../lib/i18n';
 
 /** Hoja modal con título y botón de cerrar. */
 export function Sheet({
@@ -32,8 +33,8 @@ export function Sheet({
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, marginBottom: 8 }}>
             <Text style={{ flex: 1, fontSize: 17, fontWeight: '700', color: colors.text }}>{title}</Text>
-            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Cerrar" hitSlop={12}>
-              <Text style={{ fontSize: 16, color: colors.primary }}>Cerrar</Text>
+            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={t('Cerrar')} hitSlop={12}>
+              <Text style={{ fontSize: 16, color: colors.primary }}>{t('Cerrar')}</Text>
             </Pressable>
           </View>
           {header ? <View style={{ paddingHorizontal: 16 }}>{header}</View> : null}

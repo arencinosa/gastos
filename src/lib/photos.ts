@@ -6,6 +6,7 @@ import { Platform } from 'react-native';
 import { fromB64, openBytes, sealBytes, toB64 } from './crypto';
 import { activeKey, groupKey } from './keyring';
 import { supabase } from './supabase';
+import { t } from './i18n';
 
 /**
  * Fotos (de eventos, y más adelante de recibos). Se reducen, se cifran en el
@@ -67,12 +68,12 @@ export async function savePhoto(id: string, b64: string, groupId?: string | null
   if (!supabase) return; // modo local
   const k = activeKey();
   const key = photoKey(groupId);
-  if (!k || !key) throw new Error(groupId ? 'Falta la clave del grupo: sincroniza e inténtalo de nuevo.' : 'Cuenta bloqueada');
+  if (!k || !key) throw new Error(groupId ? t('Falta la clave del grupo: sincroniza e inténtalo de nuevo.') : t('Cuenta bloqueada'));
   const sealed = sealBytes(key, fromB64(b64), `photo:${id}`);
   const { error } = await supabase.storage
     .from(BUCKET)
     .upload(pathFor(k.userId, id, groupId), sealed, { contentType: 'application/octet-stream', upsert: true });
-  if (error) throw new Error(`No se pudo subir la foto: ${error.message}`);
+  if (error) throw new Error(t('No se pudo subir la foto: {e}', { e: error.message }));
 }
 
 /** URI data: de la foto, descargándola y descifrándola si no está en el dispositivo. */

@@ -13,6 +13,7 @@ import { formatMoney, round2 } from '../../lib/money';
 import { myShareIn } from '../../lib/splits';
 import { expandSpread } from '../../lib/spread';
 import type { Expense } from '../../lib/types';
+import { t } from '../../lib/i18n';
 
 export default function ExpensesScreen() {
   const v = useStoreVersion();
@@ -83,20 +84,20 @@ export default function ExpensesScreen() {
           <View>
             <View style={[styles.card, { flexDirection: 'row', justifyContent: 'space-between' }]}>
               <View>
-                <Text style={styles.muted}>Hoy</Text>
+                <Text style={styles.muted}>{t('Hoy')}</Text>
                 <Text style={{ fontSize: 20, fontWeight: '700', color: colors.text }}>{formatMoney(todayTotal, base)}</Text>
               </View>
               <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 }}>
                 <SyncBadge />
               </View>
               <View style={{ alignItems: 'flex-end' }}>
-                <Text style={styles.muted}>Este mes</Text>
+                <Text style={styles.muted}>{t('Este mes')}</Text>
                 <Text style={{ fontSize: 20, fontWeight: '700', color: colors.text }}>{formatMoney(monthTotal, base)}</Text>
               </View>
             </View>
             <BudgetBanner />
             <TextInput
-              placeholder="Buscar nombre, comercio, categoría, evento, ciudad…"
+              placeholder={t('Buscar nombre, comercio, categoría, evento, ciudad…')}
               placeholderTextColor={colors.muted}
               value={q}
               onChangeText={setQ}
@@ -113,7 +114,7 @@ export default function ExpensesScreen() {
         renderItem={({ item }) => <ExpenseRow e={item} />}
         ListEmptyComponent={
           <Text style={[styles.muted, { textAlign: 'center', marginTop: 40 }]}>
-            {q ? 'Nada coincide con la búsqueda.' : 'Aún no hay gastos. Pulsa + para registrar el primero.'}
+            {q ? t('Nada coincide con la búsqueda.') : t('Aún no hay gastos. Pulsa + para registrar el primero.')}
           </Text>
         }
         stickySectionHeadersEnabled={false}
@@ -128,7 +129,7 @@ export default function ExpensesScreen() {
           />
         }
       />
-      <Fab a11y="Nuevo gasto" onPress={() => router.push('/expense/new')} />
+      <Fab a11y={t('Nuevo gasto')} onPress={() => router.push('/expense/new')} />
     </View>
   );
 }

@@ -55,7 +55,8 @@
           "photosPermission": "Gastos usa tus fotos para añadir una imagen a tus eventos.",
           "cameraPermission": false
         }
-      ]
+      ],
+      "expo-localization"
     ],
     "experiments": {
       "typedRoutes": false

@@ -5,11 +5,12 @@ import { flagOf, PLACE_KIND_LABEL, searchPlaces } from '../lib/places';
 import type { Place } from '../lib/types';
 import { Sheet } from './Sheet';
 import { colors, Muted, styles } from './ui';
+import { t } from '../lib/i18n';
 
 export function placeFromGeo(g: NonNullable<Awaited<ReturnType<typeof currentPlace>>>): Place {
   return {
     kind: g.city ? 'city' : g.region ? 'region' : 'country',
-    name: g.city ?? g.region ?? g.country ?? 'Ubicación actual',
+    name: g.city ?? g.region ?? g.country ?? t('Ubicación actual'),
     city: g.city,
     region: g.region,
     country: g.country,
@@ -76,7 +77,7 @@ export function PlacePicker({
         <TextInput
           value={q}
           onChangeText={setQ}
-          placeholder="Buscar ciudad, región o país"
+          placeholder={t('Buscar ciudad, región o país')}
           placeholderTextColor={colors.muted}
           autoFocus
           style={[styles.input, { marginBottom: 4 }]}
@@ -90,20 +91,19 @@ export function PlacePicker({
           setLocating(false);
           if (g) pick(placeFromGeo(g));
           else {
-            setErrorText('No se pudo obtener tu ubicación (¿permiso de ubicación?).');
+            setErrorText(t('No se pudo obtener tu ubicación (¿permiso de ubicación?).'));
             setStatus('error');
           }
         }}
         style={{ paddingVertical: 12, flexDirection: 'row', gap: 10, alignItems: 'center' }}
       >
         <Text style={{ fontSize: 20 }}>📍</Text>
-        <Text style={{ color: colors.primary, fontSize: 16 }}>Usar mi ubicación actual</Text>
+        <Text style={{ color: colors.primary, fontSize: 16 }}>{t('Usar mi ubicación actual')}</Text>
         {locating ? <ActivityIndicator /> : null}
       </Pressable>
       {status === 'loading' ? <ActivityIndicator style={{ marginVertical: 12 }} /> : null}
       {status === 'error' ? (
-        <Muted>
-          No se pudo buscar. Comprueba la conexión.{errorText ? ` (${errorText})` : ''}
+        <Muted>{t('No se pudo buscar. Comprueba la conexión.')}{errorText ? ` (${errorText})` : ''}
         </Muted>
       ) : null}
       {q.trim().length >= 2
@@ -124,7 +124,7 @@ export function PlacePicker({
                 {p.name}
                 <Text style={{ color: colors.muted, fontSize: 13 }}>
                   {'  '}
-                  {[PLACE_KIND_LABEL[p.kind], p.kind !== 'region' ? p.region : null, p.kind !== 'country' ? p.country : null]
+                  {[t(PLACE_KIND_LABEL[p.kind]), p.kind !== 'region' ? p.region : null, p.kind !== 'country' ? p.country : null]
                     .filter(Boolean)
                     .join(' · ')}
                 </Text>
@@ -132,10 +132,8 @@ export function PlacePicker({
             </Pressable>
           ))
         : null}
-      {q.trim().length >= 2 && status === 'idle' && !results.length ? <Muted>Sin resultados.</Muted> : null}
-      <Muted style={{ marginTop: 16, fontSize: 12 }}>
-        Búsqueda con OpenStreetMap. Solo se envía el texto que escribes.
-      </Muted>
+      {q.trim().length >= 2 && status === 'idle' && !results.length ? <Muted>{t('Sin resultados.')}</Muted> : null}
+      <Muted style={{ marginTop: 16, fontSize: 12 }}>{t('Búsqueda con OpenStreetMap. Solo se envía el texto que escribes.')}</Muted>
     </Sheet>
   );
 }

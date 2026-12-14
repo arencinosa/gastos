@@ -8,6 +8,7 @@ import { expandSpread, mergeParts } from '../lib/spread';
 import { store, useStoreVersion } from '../lib/db';
 import { eventAmount, eventCurrency } from '../lib/events';
 import { formatMoney, plural, round2 } from '../lib/money';
+import { categoryName, t } from '../lib/i18n';
 
 /**
  * Desglose de una fila de un resumen: los gastos que la forman.
@@ -53,14 +54,14 @@ export default function BreakdownScreen() {
   const context = [
     ev ? `${ev.icon ? ev.icon + ' ' : ''}${ev.name}` : null,
     p.from && p.to ? `${formatDay(p.from)} – ${formatDay(p.to)}` : null,
-    p.category ? store.get('categories', p.category)?.name : null,
+    p.category ? (store.get('categories', p.category) ? categoryName(store.get('categories', p.category)!) : null) : null,
   ]
     .filter(Boolean)
     .join(' · ');
 
   return (
     <Screen>
-      <Stack.Screen options={{ title: p.label || 'Desglose' }} />
+      <Stack.Screen options={{ title: p.label || t('Desglose') }} />
       <Card>
         <Text style={{ fontSize: 24, fontWeight: '800', color: colors.text }}>{formatMoney(total, cur)}</Text>
         <Muted>
@@ -72,7 +73,7 @@ export default function BreakdownScreen() {
         {list.map((e) => (
           <ExpenseRow key={e.id} e={e} showEvent={!ev} />
         ))}
-        {!list.length ? <Muted>No hay gastos.</Muted> : null}
+        {!list.length ? <Muted>{t('No hay gastos.')}</Muted> : null}
       </Card>
     </Screen>
   );

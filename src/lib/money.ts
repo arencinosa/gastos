@@ -1,3 +1,5 @@
+import { lang, t } from './i18n';
+
 export const COMMON_CURRENCIES = ['CAD', 'USD', 'EUR', 'MXN', 'GBP'];
 
 const SYMBOLS: Record<string, string> = { CAD: '$', USD: 'US$', EUR: '€', GBP: '£', MXN: 'MX$' };
@@ -11,9 +13,19 @@ export function formatMoney(amount: number, currency: string): string {
   const sign = amount < 0 ? '-' : '';
   const abs = Math.abs(amount);
   const [int, dec] = abs.toFixed(2).split('.');
-  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   const sym = SYMBOLS[currency];
+  if (lang() === 'en') {
+    const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return sym ? `${sign}${sym}${grouped}.${dec}` : `${sign}${grouped}.${dec} ${currency}`;
+  }
+  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   return sym ? `${sign}${grouped},${dec} ${sym}` : `${sign}${grouped},${dec} ${currency}`;
+}
+
+/** Importe para escribir en un campo: «12,5» en español, «12.5» en inglés. */
+export function amountInput(n: number): string {
+  const s = String(n);
+  return lang() === 'en' ? s : s.replace('.', ',');
 }
 
 /** Acepta "12,50", "12.50", "1.234,56", "1,234.56". */
@@ -40,6 +52,7 @@ export function toBase(amount: number, currency: string, base: string, rate: num
   return round2(amount * rate);
 }
 
+/** «1 gasto», «3 gastos» (traducido). */
 export function plural(n: number, one: string, many: string): string {
-  return `${n} ${n === 1 ? one : many}`;
+  return `${n} ${t(n === 1 ? one : many)}`;
 }
