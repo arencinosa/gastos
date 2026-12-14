@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { computeBalance, type BalanceFilter, type BalanceRow, type Dimension, type Lookups } from '../lib/balances';
@@ -95,6 +95,8 @@ export function Analysis({
   filter = {},
   valueOf,
   onOpen,
+  right,
+  collapsed,
 }: {
   expenses: Expense[];
   lookups: Lookups;
@@ -103,6 +105,10 @@ export function Analysis({
   filter?: BalanceFilter;
   valueOf?: (e: Expense) => number | null | undefined;
   onOpen?: (dim: Dimension, key: string, label: string) => void;
+  /** Algo a la derecha del título (p. ej. un botón para plegar). */
+  right?: ReactNode;
+  /** Solo el título, sin el gráfico. */
+  collapsed?: boolean;
 }) {
   const [dim, setDim] = useState<Dimension>(options[0].dim);
   const result = computeBalance(expenses, dim, lookups, filter, valueOf);
@@ -111,40 +117,44 @@ export function Analysis({
     dim === 'country' && !s.other ? `${flagOf(s.row.key.length === 2 ? s.row.key : null)} ${s.row.label}` : `${s.row.icon ? s.row.icon + ' ' : ''}${s.row.label}`;
   return (
     <View>
-      <SectionTitle>{t('Análisis')}</SectionTitle>
-      <ChipRow>
-        {options.map((o) => (
-          <Chip key={o.dim} label={o.label} selected={dim === o.dim} onPress={() => setDim(o.dim)} />
-        ))}
-      </ChipRow>
-      {!slices.length ? (
-        <Text style={{ color: colors.muted }}>{t('Aún no hay gastos que comparar.')}</Text>
-      ) : (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16, alignItems: 'center', marginTop: 4 }}>
-          <Donut slices={slices} total={result.total} currency={currency} />
-          <View style={{ flex: 1, minWidth: 200 }}>
-            {slices.map((s) => (
-              <Pressable
-                key={s.row.key}
-                disabled={!onOpen || s.other}
-                onPress={() => onOpen?.(dim, s.row.key, s.row.label)}
-                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', paddingVertical: 6, gap: 8, opacity: pressed ? 0.6 : 1 })}
-              >
-                <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: s.color }} />
-                <Text style={{ flex: 1, color: colors.text, fontSize: 14 }} numberOfLines={1}>
-                  {label(s)}
-                </Text>
-                <Text style={{ color: colors.muted, fontSize: 13, width: 42, textAlign: 'right' }}>
-                  {Math.round(s.fraction * 100)}%
-                </Text>
-                <Text style={{ color: colors.text, fontSize: 14, fontWeight: '600', minWidth: 80, textAlign: 'right' }}>
-                  {formatMoney(s.row.total, currency)}
-                  {onOpen && !s.other ? <Text style={{ color: colors.muted }}>{' ›'}</Text> : null}
-                </Text>
-              </Pressable>
+      <SectionTitle right={right}>{t('Análisis')}</SectionTitle>
+      {collapsed ? null : (
+        <>
+          <ChipRow>
+            {options.map((o) => (
+              <Chip key={o.dim} label={o.label} selected={dim === o.dim} onPress={() => setDim(o.dim)} />
             ))}
-          </View>
-        </View>
+          </ChipRow>
+          {!slices.length ? (
+            <Text style={{ color: colors.muted }}>{t('Aún no hay gastos que comparar.')}</Text>
+          ) : (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16, alignItems: 'center', marginTop: 4 }}>
+              <Donut slices={slices} total={result.total} currency={currency} />
+              <View style={{ flex: 1, minWidth: 200 }}>
+                {slices.map((s) => (
+                  <Pressable
+                    key={s.row.key}
+                    disabled={!onOpen || s.other}
+                    onPress={() => onOpen?.(dim, s.row.key, s.row.label)}
+                    style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', paddingVertical: 6, gap: 8, opacity: pressed ? 0.6 : 1 })}
+                  >
+                    <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: s.color }} />
+                    <Text style={{ flex: 1, color: colors.text, fontSize: 14 }} numberOfLines={1}>
+                      {label(s)}
+                    </Text>
+                    <Text style={{ color: colors.muted, fontSize: 13, width: 42, textAlign: 'right' }}>
+                      {Math.round(s.fraction * 100)}%
+                    </Text>
+                    <Text style={{ color: colors.text, fontSize: 14, fontWeight: '600', minWidth: 80, textAlign: 'right' }}>
+                      {formatMoney(s.row.total, currency)}
+                      {onOpen && !s.other ? <Text style={{ color: colors.muted }}>{' ›'}</Text> : null}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          )}
+        </>
       )}
     </View>
   );

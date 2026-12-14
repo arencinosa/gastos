@@ -31,6 +31,8 @@ export interface Settings {
   listFieldsVersion?: number;
   /** Cómo se ordena y agrupa la lista de gastos. */
   listSort?: ListSort;
+  /** Análisis de la página de gastos plegado; propio de cada dispositivo. */
+  analysisHidden?: boolean;
   /** Última modificación de las preferencias sincronizadas, y si falta subirla. */
   prefsUpdatedAt?: string;
   prefsDirty?: boolean;
