@@ -3,6 +3,7 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 import { CURRENCIES, currencyInfo } from '../lib/currencies';
 import { Sheet } from './Sheet';
 import { colors, Muted, styles } from './ui';
+import { t } from '../lib/i18n';
 
 /** Botón con la moneda elegida que abre la lista con banderas. */
 export function CurrencyPicker({
@@ -25,7 +26,7 @@ export function CurrencyPicker({
   const top = Array.from(new Set(suggested.filter((c): c is string => !!c)));
   const term = q.trim().toLowerCase();
   const matches = (c: { code: string; name: string }) =>
-    !term || c.code.toLowerCase().includes(term) || c.name.toLowerCase().includes(term);
+    !term || c.code.toLowerCase().includes(term) || t(c.name).toLowerCase().includes(term);
   const rest = CURRENCIES.filter((c) => !top.includes(c.code) && matches(c));
   const custom = /^[a-z]{3}$/.test(term) && !CURRENCIES.some((c) => c.code.toLowerCase() === term) ? term.toUpperCase() : null;
 
@@ -54,8 +55,8 @@ export function CurrencyPicker({
       >
         <Text style={{ fontSize: 24 }}>{c.flag}</Text>
         <Text style={{ fontWeight: '700', width: 44, color: colors.text }}>{c.code}</Text>
-        <Text style={{ flex: 1, color: colors.text }}>{c.name}</Text>
-        {!c.auto ? <Muted>cambio manual</Muted> : null}
+        <Text style={{ flex: 1, color: colors.text }}>{t(c.name)}</Text>
+        {!c.auto ? <Muted>{t('cambio manual')}</Muted> : null}
       </Pressable>
     );
   };
@@ -65,7 +66,7 @@ export function CurrencyPicker({
       <Pressable
         onPress={() => setOpen(true)}
         accessibilityRole="button"
-        accessibilityLabel="Elegir moneda"
+        accessibilityLabel={t('Elegir moneda')}
         style={[styles.input, { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start' }]}
       >
         <Text style={{ fontSize: 20 }}>{info?.flag ?? '🌐'}</Text>
@@ -74,13 +75,13 @@ export function CurrencyPicker({
       </Pressable>
       <Sheet
         visible={open}
-        title="Moneda"
+        title={t('Moneda')}
         onClose={() => setOpen(false)}
         header={
           <TextInput
             value={q}
             onChangeText={setQ}
-            placeholder="Buscar: euro, EUR, peso…"
+            placeholder={t('Buscar: euro, EUR, peso…')}
             placeholderTextColor={colors.muted}
             autoCapitalize="none"
             style={[styles.input, { marginBottom: 4 }]}

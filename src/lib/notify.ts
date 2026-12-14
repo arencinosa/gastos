@@ -1,6 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
+import { t } from './i18n';
 
 /**
  * Notificaciones locales: se generan en el dispositivo, porque el servidor no
@@ -24,7 +25,7 @@ function configure() {
   });
   if (Platform.OS === 'android')
     void Notifications.setNotificationChannelAsync(CHANNEL, {
-      name: 'Límites de gasto',
+      name: t('Límites de gasto'),
       importance: AndroidImportance.DEFAULT,
     }).catch(() => undefined);
 }

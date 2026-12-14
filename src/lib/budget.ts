@@ -1,4 +1,5 @@
 import { addDays, localDay } from './dates';
+import { t } from './i18n';
 import { round2 } from './money';
 import { daysBetween, expandSpread, splitAmount } from './spread';
 import type { EventBudget, Expense, TripEvent } from './types';
@@ -154,11 +155,11 @@ export function budgetAlerts(ev: TripEvent, s: BudgetStatus, today: string, fmt:
       eventId: ev.id,
       scope: 'total',
       level: total,
-      title: total === 100 ? `${name}: límite del viaje alcanzado` : `${name}: ${Math.floor((s.spent / s.limit) * 100)} % del límite del viaje`,
+      title: total === 100 ? t('{name}: límite del viaje alcanzado', { name }) : t('{name}: {p} % del límite del viaje', { name, p: Math.floor((s.spent / s.limit) * 100) }),
       body:
         s.remaining < 0
-          ? `Llevas ${fmt(s.spent)} de ${fmt(s.limit)} (${fmt(-s.remaining)} por encima).`
-          : `Llevas ${fmt(s.spent)} de ${fmt(s.limit)}. Quedan ${fmt(s.remaining)}.`,
+          ? t('Llevas {x} de {y} ({z} por encima).', { x: fmt(s.spent), y: fmt(s.limit), z: fmt(-s.remaining) })
+          : t('Llevas {x} de {y}. Quedan {z}.', { x: fmt(s.spent), y: fmt(s.limit), z: fmt(s.remaining) }),
     });
   const day = s.days.find((d) => d.day === today);
   const dayLevel = day ? levelFor(day.spent, day.limit) : null;
@@ -168,11 +169,14 @@ export function budgetAlerts(ev: TripEvent, s: BudgetStatus, today: string, fmt:
       eventId: ev.id,
       scope: 'day',
       level: dayLevel,
-      title: dayLevel === 100 ? `${name}: límite de hoy alcanzado` : `${name}: ${day.limit > 0 ? Math.floor((day.spent / day.limit) * 100) : 100} % del límite de hoy`,
+      title:
+        dayLevel === 100
+          ? t('{name}: límite de hoy alcanzado', { name })
+          : t('{name}: {p} % del límite de hoy', { name, p: day.limit > 0 ? Math.floor((day.spent / day.limit) * 100) : 100 }),
       body:
         day.spent > day.limit
-          ? `Hoy llevas ${fmt(day.spent)} de ${fmt(day.limit)} (${fmt(round2(day.spent - day.limit))} por encima).`
-          : `Hoy llevas ${fmt(day.spent)} de ${fmt(day.limit)}. Quedan ${fmt(round2(day.limit - day.spent))}.`,
+          ? t('Hoy llevas {x} de {y} ({z} por encima).', { x: fmt(day.spent), y: fmt(day.limit), z: fmt(round2(day.spent - day.limit)) })
+          : t('Hoy llevas {x} de {y}. Quedan {z}.', { x: fmt(day.spent), y: fmt(day.limit), z: fmt(round2(day.limit - day.spent)) }),
     });
   return out;
 }

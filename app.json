@@ -55,7 +55,8 @@
           "photosPermission": "Gastos usa tus fotos para añadir imágenes a tus eventos y recibos a tus gastos.",
           "cameraPermission": "Gastos usa la cámara para fotografiar recibos y leer sus datos."
         }
-      ]
+      ],
+      "expo-localization"
     ],
     "experiments": {
       "typedRoutes": false

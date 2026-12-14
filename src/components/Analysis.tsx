@@ -6,6 +6,7 @@ import { formatMoney } from '../lib/money';
 import { flagOf } from '../lib/places';
 import type { Expense } from '../lib/types';
 import { Chip, ChipRow, colors, SectionTitle } from './ui';
+import { t } from '../lib/i18n';
 
 /** Orden fijo de colores para las porciones que no traen el suyo. */
 const PALETTE = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
@@ -38,7 +39,7 @@ function slicesOf(rows: BalanceRow[], total: number, dim: Dimension): Slice[] {
   if (rest.length) {
     const sum = rest.reduce((s, r) => s + r.total, 0);
     out.push({
-      row: { key: '__other', label: `Otros (${rest.length})`, total: sum, count: rest.reduce((s, r) => s + r.count, 0) },
+      row: { key: '__other', label: t('Otros ({n})', { n: rest.length }), total: sum, count: rest.reduce((s, r) => s + r.count, 0) },
       color: OTHER,
       fraction: total ? sum / total : 0,
       other: true,
@@ -74,7 +75,7 @@ function Donut({ slices, size = 168, total, currency }: { slices: Slice[]; size?
           })
         )}
       </Svg>
-      <Text style={{ fontSize: 12, color: colors.muted }}>Total</Text>
+      <Text style={{ fontSize: 12, color: colors.muted }}>{t('Total')}</Text>
       <Text style={{ fontSize: 15, fontWeight: '800', color: colors.text }} numberOfLines={1} adjustsFontSizeToFit>
         {formatMoney(total, currency)}
       </Text>
@@ -110,14 +111,14 @@ export function Analysis({
     dim === 'country' && !s.other ? `${flagOf(s.row.key.length === 2 ? s.row.key : null)} ${s.row.label}` : `${s.row.icon ? s.row.icon + ' ' : ''}${s.row.label}`;
   return (
     <View>
-      <SectionTitle>Análisis</SectionTitle>
+      <SectionTitle>{t('Análisis')}</SectionTitle>
       <ChipRow>
         {options.map((o) => (
           <Chip key={o.dim} label={o.label} selected={dim === o.dim} onPress={() => setDim(o.dim)} />
         ))}
       </ChipRow>
       {!slices.length ? (
-        <Text style={{ color: colors.muted }}>Aún no hay gastos que comparar.</Text>
+        <Text style={{ color: colors.muted }}>{t('Aún no hay gastos que comparar.')}</Text>
       ) : (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16, alignItems: 'center', marginTop: 4 }}>
           <Donut slices={slices} total={result.total} currency={currency} />
@@ -150,12 +151,12 @@ export function Analysis({
 }
 
 /** Cifra destacada en una tarjeta pequeña. */
-export function StatTile({ label, value, sub }: { label: string; value: string; sub?: string }) {
+export function StatTile({ label, value, sub, wide }: { label: string; value: string; sub?: string; wide?: boolean }) {
   return (
     <View
       style={{
         flexGrow: 1,
-        flexBasis: 100,
+        flexBasis: wide ? '100%' : 100,
         backgroundColor: colors.card,
         borderRadius: 12,
         borderWidth: 1,

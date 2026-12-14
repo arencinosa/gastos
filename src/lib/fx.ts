@@ -1,4 +1,5 @@
 import { localDay } from './dates';
+import { t } from './i18n';
 
 /**
  * Tipos de cambio diarios del Banco Central Europeo vía Frankfurter
@@ -21,9 +22,9 @@ export async function fetchRate(
   const today = localDay(new Date());
   const path = day >= today ? 'latest' : day;
   const res = await fetchFn(`${API}/${path}?base=${from}&symbols=${to}`);
-  if (!res.ok) throw new Error(`Tipo de cambio no disponible (${res.status})`);
+  if (!res.ok) throw new Error(t('Tipo de cambio no disponible ({s})', { s: res.status }));
   const body = (await res.json()) as { rates?: Record<string, number> };
   const rate = body.rates?.[to];
-  if (typeof rate !== 'number') throw new Error(`Sin tipo de cambio ${from}→${to}`);
+  if (typeof rate !== 'number') throw new Error(t('Sin tipo de cambio {a}→{b}', { a: from, b: to }));
   return rate;
 }

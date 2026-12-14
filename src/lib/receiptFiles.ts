@@ -5,6 +5,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 import { toB64 } from './crypto';
+import { t } from './i18n';
 import { decodeText, looksLikeEmail, parseEmail, type ParsedEmail } from './receipts';
 
 /** Archivo de recibo elegido por el usuario, listo para leer y guardar. */
@@ -26,10 +27,10 @@ async function shrink(uri: string): Promise<string | null> {
 export async function pickReceiptImage(source: 'camera' | 'library'): Promise<PickedReceipt | null> {
   if (source === 'camera') {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
-    if (!perm.granted && Platform.OS !== 'web') throw new Error('Sin permiso para usar la cámara.');
+    if (!perm.granted && Platform.OS !== 'web') throw new Error(t('Sin permiso para usar la cámara.'));
   } else {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted && Platform.OS !== 'web') throw new Error('Sin permiso para ver tus fotos.');
+    if (!perm.granted && Platform.OS !== 'web') throw new Error(t('Sin permiso para ver tus fotos.'));
   }
   const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1 };
   const res = source === 'camera' ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
@@ -56,7 +57,7 @@ export async function pickReceiptDocument(): Promise<PickedReceipt | null> {
   });
   if (res.canceled || !res.assets?.[0]) return null;
   const asset = res.assets[0];
-  if (asset.size && asset.size > MAX_BYTES) throw new Error('El archivo es demasiado grande (máximo 20 MB).');
+  if (asset.size && asset.size > MAX_BYTES) throw new Error(t('El archivo es demasiado grande (máximo 20 MB).'));
   const name = asset.name ?? 'recibo';
   const mime = (asset.mimeType ?? '').toLowerCase();
   const isPdf = mime === 'application/pdf' || /\.pdf$/i.test(name);
@@ -67,7 +68,7 @@ export async function pickReceiptDocument(): Promise<PickedReceipt | null> {
     return b64 ? { kind: 'image', base64: b64, mime: 'image/jpeg' } : null;
   }
   const bytes = await readAsset(asset);
-  if (bytes.length > MAX_BYTES) throw new Error('El archivo es demasiado grande (máximo 20 MB).');
+  if (bytes.length > MAX_BYTES) throw new Error(t('El archivo es demasiado grande (máximo 20 MB).'));
   if (isPdf) return { kind: 'pdf', base64: toB64(bytes), mime: 'application/pdf', name };
 
   const text = decodeText(bytes);
@@ -93,5 +94,5 @@ export async function openPdf(dataUri: string, name = 'recibo.pdf'): Promise<voi
   if (f.exists) f.delete();
   f.create();
   await f.write(b64, { encoding: 'base64' });
-  await Sharing.shareAsync(f.uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: 'Recibo' });
+  await Sharing.shareAsync(f.uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: t('Recibo') });
 }

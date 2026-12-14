@@ -1,4 +1,5 @@
-import { round2 } from './money';
+import { t } from './i18n';
+import { amountInput, round2 } from './money';
 import type { Expense, GroupInfo, Split } from './types';
 
 /**
@@ -38,15 +39,15 @@ export function equalSplit(userIds: string[]): Split {
 /** Error de validación del reparto, o null si es correcto. */
 export function validateSplit(split: Split, amount: number): string | null {
   const shares = split.shares.filter((s) => s.value > 0);
-  if (!shares.length) return 'Elige al menos una persona para repartir el gasto.';
+  if (!shares.length) return t('Elige al menos una persona para repartir el gasto.');
   if (split.mode === 'percent') {
     const sum = round2(shares.reduce((s, x) => s + x.value, 0));
-    if (Math.abs(sum - 100) > 0.01) return `Los porcentajes suman ${sum} %, deben sumar 100 %.`;
+    if (Math.abs(sum - 100) > 0.01) return t('Los porcentajes suman {n} %, deben sumar 100 %.', { n: sum });
   }
   if (split.mode === 'exact') {
     const sum = round2(shares.reduce((s, x) => s + x.value, 0));
     if (Math.abs(sum - Math.abs(amount)) > 0.009)
-      return `Los importes suman ${sum.toFixed(2).replace('.', ',')}, deben sumar ${Math.abs(amount).toFixed(2).replace('.', ',')}.`;
+      return t('Los importes suman {a}, deben sumar {b}.', { a: amountInput(round2(sum)), b: amountInput(round2(Math.abs(amount))) });
   }
   return null;
 }
@@ -161,6 +162,6 @@ export function settleUp(net: Map<string, number>): Transfer[] {
 
 export function memberName(group: GroupInfo | undefined, userId: string | null | undefined, me?: string | null): string {
   if (!userId) return '—';
-  if (userId === me) return 'Tú';
-  return group?.members.find((m) => m.user_id === userId)?.display_name || 'Alguien';
+  if (userId === me) return t('Tú');
+  return group?.members.find((m) => m.user_id === userId)?.display_name || t('Alguien');
 }

@@ -1,4 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
+import { t } from './i18n';
 import { RECEIPT_SCHEMA, type ReceiptReading } from './receipts';
 
 /**
@@ -83,23 +84,23 @@ export async function readReceipt(
       messages: [{ role: 'user', content }],
     });
   } catch (e) {
-    if (e instanceof Anthropic.AuthenticationError) throw new ReceiptError('La clave de API de Claude no es válida. Revísala en Ajustes.');
-    if (e instanceof Anthropic.PermissionDeniedError) throw new ReceiptError('Tu clave de Claude no tiene permiso para este modelo.');
-    if (e instanceof Anthropic.RateLimitError) throw new ReceiptError('Claude está recibiendo demasiadas peticiones. Inténtalo en un momento.');
+    if (e instanceof Anthropic.AuthenticationError) throw new ReceiptError(t('La clave de API de Claude no es válida. Revísala en Ajustes.'));
+    if (e instanceof Anthropic.PermissionDeniedError) throw new ReceiptError(t('Tu clave de Claude no tiene permiso para este modelo.'));
+    if (e instanceof Anthropic.RateLimitError) throw new ReceiptError(t('Claude está recibiendo demasiadas peticiones. Inténtalo en un momento.'));
     if (e instanceof Anthropic.BadRequestError) {
-      if (/credit|billing|balance/i.test(e.message)) throw new ReceiptError('Tu cuenta de Claude no tiene crédito. Recárgala en console.anthropic.com.');
-      throw new ReceiptError(`Claude no pudo leer el archivo: ${e.message}`);
+      if (/credit|billing|balance/i.test(e.message)) throw new ReceiptError(t('Tu cuenta de Claude no tiene crédito. Recárgala en console.anthropic.com.'));
+      throw new ReceiptError(t('Claude no pudo leer el archivo: {e}', { e: e.message }));
     }
-    if (e instanceof Anthropic.APIConnectionError) throw new ReceiptError('Sin conexión con Claude. Revisa tu conexión e inténtalo de nuevo.');
-    if (e instanceof Anthropic.APIError) throw new ReceiptError(`Error de Claude (${e.status ?? '?'}): ${e.message}`);
+    if (e instanceof Anthropic.APIConnectionError) throw new ReceiptError(t('Sin conexión con Claude. Revisa tu conexión e inténtalo de nuevo.'));
+    if (e instanceof Anthropic.APIError) throw new ReceiptError(t('Error de Claude ({s}): {e}', { s: e.status ?? '?', e: e.message }));
     throw e;
   }
-  if (res.stop_reason === 'refusal') throw new ReceiptError('Claude no quiso leer este archivo.');
-  if (res.stop_reason === 'max_tokens') throw new ReceiptError('La respuesta de Claude quedó incompleta. Inténtalo de nuevo.');
+  if (res.stop_reason === 'refusal') throw new ReceiptError(t('Claude no quiso leer este archivo.'));
+  if (res.stop_reason === 'max_tokens') throw new ReceiptError(t('La respuesta de Claude quedó incompleta. Inténtalo de nuevo.'));
   const text = res.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
   try {
     return JSON.parse(text) as ReceiptReading;
   } catch {
-    throw new ReceiptError('Claude devolvió una respuesta que no se pudo interpretar.');
+    throw new ReceiptError(t('Claude devolvió una respuesta que no se pudo interpretar.'));
   }
 }

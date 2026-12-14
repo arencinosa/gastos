@@ -4,6 +4,7 @@ import { Button, Card, colors, Muted, Row, Screen, styles } from '../components/
 import { newId, store, useStoreVersion } from '../lib/db';
 import { CATEGORY_COLORS } from '../lib/defaults';
 import type { Category } from '../lib/types';
+import { categoryName, t } from '../lib/i18n';
 
 export default function CategoriesScreen() {
   useStoreVersion();
@@ -35,10 +36,7 @@ export default function CategoriesScreen() {
 
   return (
     <Screen>
-      <Muted style={{ marginBottom: 12 }}>
-        Las categorías archivadas no aparecen al registrar gastos, pero se mantienen en los gastos antiguos y en los
-        balances. Las de tipo «Ingreso» (salario, regalos…) no cuentan como gasto.
-      </Muted>
+      <Muted style={{ marginBottom: 12 }}>{t('Las categorías archivadas no aparecen al registrar gastos, pero se mantienen en los gastos antiguos y en los balances. Las de tipo «Ingreso» (salario, regalos…) no cuentan como gasto.')}</Muted>
       {cats.map((c, i) => (
         <CategoryRow key={c.id} c={c} first={i === 0} last={i === cats.length - 1} onMove={(d) => move(c, d)} />
       ))}
@@ -53,24 +51,24 @@ export default function CategoriesScreen() {
           <TextInput
             value={newName}
             onChangeText={setNewName}
-            placeholder="Nueva categoría"
+            placeholder={t('Nueva categoría')}
             placeholderTextColor={colors.muted}
             onSubmitEditing={add}
             style={[styles.input, { flex: 1 }]}
           />
         </Row>
         <View style={{ height: 8 }} />
-        <Button title="Añadir" onPress={add} disabled={!newName.trim()} />
+        <Button title={t('Añadir')} onPress={add} disabled={!newName.trim()} />
       </Card>
     </Screen>
   );
 }
 
 function CategoryRow({ c, first, last, onMove }: { c: Category; first: boolean; last: boolean; onMove: (d: -1 | 1) => void }) {
-  const [name, setName] = useState(c.name);
+  const [name, setName] = useState(categoryName(c));
   const [icon, setIcon] = useState(c.icon ?? '');
   const commit = () => {
-    if (name.trim() && (name.trim() !== c.name || (icon.trim() || null) !== c.icon))
+    if (name.trim() && (name.trim() !== categoryName(c) || (icon.trim() || null) !== c.icon))
       store.update('categories', c.id, { name: name.trim(), icon: icon.trim() || null });
   };
   return (
@@ -101,13 +99,13 @@ function CategoryRow({ c, first, last, onMove }: { c: Category; first: boolean; 
         <Button
           small
           kind="secondary"
-          title={c.kind === 'income' ? 'Ingreso' : 'Gasto'}
+          title={c.kind === 'income' ? t('Ingreso') : t('Gasto')}
           onPress={() => store.update('categories', c.id, { kind: c.kind === 'income' ? 'expense' : 'income' })}
         />
         <Button
           small
           kind="secondary"
-          title={c.archived ? 'Restaurar' : 'Archivar'}
+          title={c.archived ? t('Restaurar') : t('Archivar')}
           onPress={() => store.update('categories', c.id, { archived: !c.archived })}
         />
         <Text style={{ flex: 1 }} />

@@ -1,6 +1,7 @@
 import { Tabs } from 'expo-router/js-tabs';
 import { Text } from 'react-native';
 import { colors } from '../../components/ui';
+import { t } from '../../lib/i18n';
 
 const icon = (glyph: string) =>
   function TabIcon({ focused }: { focused: boolean }) {
@@ -10,11 +11,11 @@ const icon = (glyph: string) =>
 export default function TabsLayout() {
   return (
     <Tabs screenOptions={{ tabBarActiveTintColor: colors.primary, headerTitleStyle: { fontWeight: '700' } }}>
-      <Tabs.Screen name="index" options={{ title: 'Gastos', tabBarIcon: icon('🧾') }} />
-      <Tabs.Screen name="events" options={{ title: 'Eventos', tabBarIcon: icon('🧳') }} />
-      <Tabs.Screen name="groups" options={{ title: 'Grupos', tabBarIcon: icon('👥') }} />
-      <Tabs.Screen name="balances" options={{ title: 'Balances', tabBarIcon: icon('📊') }} />
-      <Tabs.Screen name="settings" options={{ title: 'Ajustes', tabBarIcon: icon('⚙️') }} />
+      <Tabs.Screen name="index" options={{ title: t('Gastos'), tabBarIcon: icon('🧾') }} />
+      <Tabs.Screen name="events" options={{ title: t('Eventos'), tabBarIcon: icon('🧳') }} />
+      <Tabs.Screen name="groups" options={{ title: t('Grupos'), tabBarIcon: icon('👥') }} />
+      <Tabs.Screen name="balances" options={{ title: t('Balances'), tabBarIcon: icon('📊') }} />
+      <Tabs.Screen name="settings" options={{ title: t('Ajustes'), tabBarIcon: icon('⚙️') }} />
     </Tabs>
   );
 }

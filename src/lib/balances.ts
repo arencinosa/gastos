@@ -4,6 +4,7 @@ import { round2 } from './money';
 import { groupAmount, involvesMe, myShareIn } from './splits';
 import { expandSpread } from './spread';
 import type { Category, Expense, Merchant, TripEvent } from './types';
+import { categoryName, t } from './i18n';
 
 export type Dimension =
   | 'day'
@@ -100,7 +101,7 @@ export function dimensionKey(e: Expense, dim: Dimension, l: Lookups): { key: str
       const [y, m, dd] = d.split('-').map(Number);
       const dow = (new Date(y, m - 1, dd).getDay() + 6) % 7;
       const monday = addDays(d, -dow);
-      return { key: monday, label: `Semana del ${formatDay(monday)}` };
+      return { key: monday, label: t('Semana del {day}', { day: formatDay(monday) }) };
     }
     case 'month': {
       const m = localMonth(e.spent_at);
@@ -108,44 +109,44 @@ export function dimensionKey(e: Expense, dim: Dimension, l: Lookups): { key: str
     }
     case 'event': {
       const ev = e.event_id ? l.events.get(e.event_id) : undefined;
-      return ev && !ev.deleted_at ? { key: ev.id, label: ev.name } : { key: '', label: 'Sin evento' };
+      return ev && !ev.deleted_at ? { key: ev.id, label: ev.name } : { key: '', label: t('Sin evento') };
     }
     case 'category': {
       const c = e.category_id ? l.categories.get(e.category_id) : undefined;
-      if (c && !c.deleted_at) return { key: c.id, label: c.name, icon: c.icon, color: c.color };
+      if (c && !c.deleted_at) return { key: c.id, label: categoryName(c), icon: c.icon, color: c.color };
       // categoría de otro miembro del grupo: se agrupa por su nombre
       const snap = e.category_snapshot;
       if (snap) {
         const same = [...l.categories.values()].find((x) => !x.deleted_at && x.name.toLowerCase() === snap.name.toLowerCase());
         if (same) return { key: same.id, label: same.name, icon: same.icon, color: same.color };
-        return { key: `name:${snap.name.toLowerCase()}`, label: snap.name, icon: snap.icon, color: snap.color };
+        return { key: `name:${snap.name.toLowerCase()}`, label: categoryName(snap), icon: snap.icon, color: snap.color };
       }
-      return { key: '', label: 'Sin categoría' };
+      return { key: '', label: t('Sin categoría') };
     }
     case 'country': {
       const code = resolveCountryCode(e.country_code, e.country);
-      return e.country ? { key: code ?? e.country, label: e.country } : { key: '', label: 'Sin país' };
+      return e.country ? { key: code ?? e.country, label: e.country } : { key: '', label: t('Sin país') };
     }
     case 'city': {
       const code = resolveCountryCode(e.country_code, e.country);
       return e.city
         ? { key: `${e.city}|${code ?? e.country ?? ''}`, label: e.country ? `${e.city}, ${e.country}` : e.city }
-        : { key: '', label: 'Sin ciudad' };
+        : { key: '', label: t('Sin ciudad') };
     }
     case 'merchant': {
       const m = e.merchant_id ? l.merchants.get(e.merchant_id) : undefined;
       // se agrupa por nombre normalizado para unir variantes del mismo comercio
       if (m) return { key: m.normalized_name, label: m.name };
       if (e.merchant_name) return { key: e.merchant_name.trim().toLowerCase(), label: e.merchant_name };
-      return { key: '', label: 'Sin comercio' };
+      return { key: '', label: t('Sin comercio') };
     }
     case 'event_phase': {
       const ev = e.event_id ? l.events.get(e.event_id) : undefined;
-      if (!ev) return { key: '9', label: 'Sin evento' };
+      if (!ev) return { key: '9', label: t('Sin evento') };
       const d = localDay(e.spent_at);
-      if (d < ev.start_date) return { key: '0', label: 'Antes (reservas)' };
-      if (d > ev.end_date) return { key: '2', label: 'Después (pagos posteriores)' };
-      return { key: '1', label: 'Durante' };
+      if (d < ev.start_date) return { key: '0', label: t('Antes (reservas)') };
+      if (d > ev.end_date) return { key: '2', label: t('Después (pagos posteriores)') };
+      return { key: '1', label: t('Durante') };
     }
   }
 }

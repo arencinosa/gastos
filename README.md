@@ -1,171 +1,213 @@
 # Gastos
 
-App para registrar los gastos del día a día y de los viajes, en Android, iOS y web, con el mismo código
-(Expo + TypeScript) y Supabase como backend (Postgres, Auth).
+Gastos es una app para registrar los gastos del día a día y de los viajes, solo o con otras personas. Funciona en
+Android, iOS y web con el mismo código, y guarda los datos en Supabase cifrados de extremo a extremo: ni quien
+administra el servidor puede leer los importes, los comercios o los lugares.
 
-## Fase 1: qué incluye
+Está pensada para anotar un gasto en pocos segundos (incluso sin conexión), en cualquier moneda, y después ver en
+qué se fue el dinero: por día, mes, viaje, categoría, país, ciudad o comercio.
 
-- **Registro rápido**: nombre del gasto (lo principal en las listas, con autocompletado), importe, moneda
-  (selector con banderas), categoría, comercio (con autocompletado y categoría aprendida por comercio),
-  fecha, evento, lugar y nota. Reembolsos como importes negativos.
-- **Ubicación automática**: país y ciudad desde el GPS, editables.
-- **Varias monedas**: cada gasto guarda la moneda original y su conversión a la moneda principal (CAD por defecto)
-  con el tipo de cambio de la fecha del gasto ([Frankfurter](https://frankfurter.dev), datos del BCE). Si no hay
-  conexión, la conversión se completa al recuperarla. El tipo de cambio se puede corregir a mano.
-- **Categorías** predefinidas con íconos (restaurantes, cafés, bebidas, mercado, shopping, transporte, vuelos,
-  alojamiento, turismo, actividades, entretenimiento, lavandería, cargos e impuestos, tasa de cambio, otros) y
-  de **ingresos** (salario, regalo, otros), que no cuentan como gasto. Todas editables.
-- **Selectores**: calendario del sistema para fechas y horas, búsqueda de lugares (OpenStreetMap) o ubicación
-  actual.
-- **Eventos / viajes** con ícono, foto (cifrada), lugares (países, regiones y ciudades, con sugerencias a partir
-  de los gastos), resumen de duración y moneda principal propia: se propone al añadir gastos y el total del
-  evento se calcula en ella. Fecha de inicio y fin. Cada gasto se asigna de forma explícita, así entran reservas
-  previas y pagos posteriores; la app sugiere el evento cuando la fecha cae dentro del viaje. Cada evento muestra
-  el gasto antes, durante y después, por categoría y por ciudad.
-- **Balances** por día, mes, evento, categoría, país, ciudad y comercio, filtrables por periodo, evento y categoría.
-- **Sin conexión**: todo se guarda primero en el dispositivo y se sincroniza con Supabase al haber conexión.
-- **Exportar a CSV** (todo o un evento), compatible con Excel.
+### Principios
 
-## Fase 2: gastos compartidos
+- **Registrar rápido.** Lo único obligatorio es el nombre y el importe. La app propone el resto: moneda, categoría
+  aprendida por comercio, lugar desde el GPS y el evento cuando la fecha cae dentro de un viaje.
+- **Primero el dispositivo.** Todo se guarda en local y se sincroniza cuando hay conexión. La app funciona igual
+  sin cobertura, y también sin cuenta (modo local).
+- **Privacidad por diseño.** El contenido se cifra en el dispositivo antes de subirse. El servidor solo ve
+  metadatos (ids, propietario, grupo y marcas de tiempo).
+- **Viajes y varias monedas como caso normal.** Cada gasto guarda su moneda original y la conversión con el tipo
+  de cambio de su fecha; cada evento puede tener su propia moneda principal.
+- **Compartir sin perder el control.** Los gastos compartidos viven en grupos con su propia clave; tus totales
+  separan lo personal de lo compartido.
+- **Gratis de mantener.** Sin tiendas de aplicaciones ni servicios de pago: web estática, APK de Android y el plan
+  gratuito de Supabase.
 
-- **Grupos** (familia, viaje con amigos) en la pestaña Grupos, con su propia moneda para las deudas.
-- **Invitación por código o enlace**, que se comparte por correo, WhatsApp, etc. Caduca a los 14 días y se puede
-  anular. Quien la recibe pega el código en Grupos › Unirme (o abre el enlace).
-- **Eventos compartidos**: un evento puede pertenecer a un grupo; sus gastos nuevos se reparten en ese grupo.
-- En cada gasto compartido: **quién pagó** y **reparto** a partes iguales, por porcentaje o por importes exactos.
-- **Saldos del grupo**: cuánto pagó cada uno, cuánto le corresponde, quién debe a quién y el **mínimo de
-  transferencias** para saldar. Cada transferencia se puede **marcar como pagada** (y borrar si fue un error).
-- **Totales separados**: Inicio y Balances muestran por defecto tus gastos personales más tu parte de los
-  compartidos; en Balances se puede ver también el total de cada grupo. El CSV añade grupo, quién pagó y tu parte.
-- **Cifrado**: el nombre del grupo, sus eventos, gastos y fotos se cifran con una clave del grupo que se crea en el
-  dispositivo. Cada miembro guarda su copia cifrada con su propia clave de cuenta; la invitación guarda otra copia
-  cifrada con una clave derivada del código, y el servidor solo conoce un resumen del código para encontrarla.
-  Lo único en claro es el nombre que eliges en Ajustes para que te reconozcan los demás miembros.
-- Requiere ejecutar la migración `20261214000000_groups.sql`.
-- Limitaciones: al quitar a alguien de un grupo, sus copias locales ya descargadas no se pueden borrar a distancia
-  y la clave del grupo no se rota. Las categorías y comercios siguen siendo personales: en los gastos compartidos
-  se guarda una copia del nombre para que los demás los vean.
+### Tech stack y características técnicas
 
-## Fase 3: límites y avisos
+| Capa | Tecnología |
+| --- | --- |
+| App | [Expo](https://expo.dev) (SDK 58), React Native 0.88, React 19, TypeScript, [Expo Router](https://docs.expo.dev/router/introduction/) |
+| Web | `react-native-web`, exportada como sitio estático de una sola página |
+| Backend | [Supabase](https://supabase.com): Postgres con seguridad por fila (RLS), Auth, Storage y Realtime |
+| Cifrado | [`@noble/ciphers`](https://github.com/paulmillr/noble-ciphers) (XChaCha20-Poly1305), [`@noble/hashes`](https://github.com/paulmillr/noble-hashes) (scrypt), [`@noble/curves`](https://github.com/paulmillr/noble-curves) (X25519) |
+| Almacenamiento local | AsyncStorage (móvil) / localStorage (web); claves en Keychain/Keystore con `expo-secure-store` |
+| Servicios externos | [Frankfurter](https://frankfurter.dev) (tipos de cambio del BCE), OpenStreetMap ([Nominatim](https://nominatim.org) y [Photon](https://photon.komoot.io)) para lugares, jsDelivr (Tesseract y pdf.js para leer recibos), API de Anthropic (opcional) |
+| Calidad | Vitest, ESLint (`eslint-config-expo`), `tsc`, GitHub Actions |
+| Distribución | `expo export` para la web, [EAS Build](https://docs.expo.dev/build/introduction/) para el APK |
 
-- **Límite por evento**, en la moneda del evento (al crearlo o editarlo, o con «Poner límite»). Cuenta todo lo del
-  evento, también reservas previas y pagos posteriores.
-- **Límite diario automático**: a lo que queda tras las reservas, los pagos fuera de las fechas y los gastos
-  excluidos del promedio se le llama «día a día», y se reparte por igual entre los días del evento. Los gastos
-  repartidos en varios días cuentan su parte en cada día.
-- **Ajuste por día**: en «Por día › Ajustar límites» se cambia el límite de cualquier día; los demás se reparten lo
-  que quede. Cada día puede volver al reparto automático.
-- **Ritmo**: mientras el viaje está en curso, cuánto se puede gastar cada día que queda para no pasarse del total.
-- **Avisos** al llegar al 80 % y al 100 % del límite del evento y del de hoy: notificación del sistema en el móvil
-  (expo-notifications, funciona en Expo Go) y del navegador en la web, una sola vez por nivel. En Inicio, una
-  tarjeta muestra el progreso de los viajes en curso. Se pueden desactivar en Ajustes.
-- Como los datos están cifrados, los avisos se calculan en cada dispositivo: llegan cuando la app está abierta o
-  se abre (también por cambios sincronizados de otros miembros del grupo). En un evento compartido, el límite es
-  del grupo y cuenta el total del evento.
-- No necesita migración: el límite viaja cifrado dentro del evento.
+- **Local primero con sincronización incremental**: base de datos local con cola de cambios; subida de lo
+  pendiente y descarga por `synced_at`. Gana la edición más reciente (`updated_at`) y los borrados son lógicos
+  (`deleted_at`). Supabase Realtime avisa de cambios de otros dispositivos o miembros para sincronizar al momento.
+- **Cifrado de extremo a extremo**: clave de cuenta aleatoria, protegida por la contraseña (scrypt) y por un código
+  de recuperación; claves de grupo repartidas con X25519. Ver [Privacidad y cuenta](docs/features/privacidad-y-cuenta.md).
+- **Cálculos en el dispositivo**: balances, repartos, saldos y análisis son lógica pura en `src/lib/`, con pruebas.
+- **Esquema versionado** en `supabase/migrations/`, con políticas RLS: cada usuario ve lo suyo y lo de sus grupos.
 
-## Fase 4: captura de recibos
+## Funcionalidades
 
-- **Escanear un recibo** al crear un gasto (o con el botón 📷 de la lista): cámara, galería, o «PDF o correo». La
-  app lee el importe, la moneda, la fecha y hora, el comercio, la ciudad y el país, y sugiere la categoría. Los
-  datos se rellenan en el formulario y tú los revisas antes de guardar.
-- **Lectura en el dispositivo (por defecto, gratis y privada)**: el texto de la foto se saca con OCR
-  ([Tesseract](https://github.com/naptha/tesseract.js), inglés, francés y español) y el de los PDF con
-  [pdf.js](https://mozilla.github.io/pdf.js/) (si el PDF es escaneado, también con OCR). Luego unas reglas buscan
-  el total (la línea «Total», «Montant», «Importe»…, sin subtotales ni impuestos), la fecha en varios formatos, la
-  hora, el comercio (primeras líneas que no son dirección ni teléfono; en correos, el remitente), la moneda y el
-  país (códigos postales, TPS/TVQ, símbolos), y adivinan la categoría por palabras clave. En el móvil corre en una
-  WebView oculta, así que funciona en Expo Go; en la web, en un iframe oculto. La primera vez descarga el lector
-  y los idiomas de jsDelivr (unos 6 MB) y después funciona sin conexión. El recibo no sale del dispositivo.
-- **Con Claude (opcional)**: en Ajustes › Lectura de recibos se puede cambiar a Claude, más preciso con fotos
-  difíciles y que sugiere también el nombre. Usa una clave de API propia de Anthropic
-  ([console.anthropic.com](https://console.anthropic.com/settings/keys)) y el modelo elegido (Opus 5.5 o Haiku
-  5.5). La llamada va directa del dispositivo a Anthropic; el servidor de la app nunca ve el recibo. La clave se
-  sincroniza cifrada entre tus dispositivos.
-- **Recibos por correo**: se guarda el correo como `.eml` (o el PDF del recibo) y se elige con «PDF o correo». La
-  app extrae el texto, el remitente, el asunto, la fecha y los PDF adjuntos, y los lee igual que un recibo. El
-  asunto va a la nota.
-- **El recibo se guarda con el gasto** (foto, PDF o texto del correo), cifrado con la misma clave que el gasto (la
-  del grupo si es compartido) en el almacenamiento de fotos. Se ve con «Ver recibo»; en la lista, los gastos con
-  recibo llevan 🧾. Sin conexión se guarda en el dispositivo y se sube al sincronizar.
-- **Comercios normalizados**: «MERCADONA 1234» pasa a «Mercadona», y si ya tienes un comercio equivalente se usa el
-  tuyo, con su categoría.
-- **Duplicados**: al crear un gasto (o al escanear), si hay otro con el mismo importe y moneda, fecha cercana y el
-  mismo comercio, se avisa con un enlace al existente.
-- En un gasto ya guardado, escanear el recibo solo lo adjunta y completa lo que faltaba (comercio, categoría,
-  nombre), sin tocar el importe ni la fecha.
-- No necesita migración: los campos nuevos viajan cifrados dentro del gasto y el recibo usa el almacenamiento de
-  fotos de la fase 1.
+Cada funcionalidad tiene su propio documento:
 
-## Privacidad: cifrado de extremo a extremo
+| Funcionalidad | Resumen |
+| --- | --- |
+| [Registro de gastos](docs/features/registro-de-gastos.md) | Alta rápida con autocompletado, comercios, lugar automático, reembolsos, gastos repartidos en varios días y fuera del promedio |
+| [Captura de recibos](docs/features/recibos.md) | Foto, PDF o correo leídos en el dispositivo (o con Claude), recibo cifrado junto al gasto, comercios normalizados y duplicados |
+| [Varias monedas](docs/features/monedas.md) | Moneda original y conversión a la principal con el tipo de cambio de la fecha |
+| [Categorías](docs/features/categorias.md) | Categorías de gasto e ingreso con íconos, editables y aprendidas por comercio |
+| [Lista de gastos](docs/features/lista-de-gastos.md) | Inicio con búsqueda, resumen y datos visibles configurables |
+| [Eventos y viajes](docs/features/eventos.md) | Viajes con fechas, foto, lugares, moneda propia, tarjetas de resumen y análisis |
+| [Límites y avisos](docs/features/limites-y-avisos.md) | Límite por evento con límite diario automático y ajustable, ritmo y avisos al 80 % y 100 % |
+| [Balances](docs/features/balances.md) | Resúmenes por día, semana, mes, evento, categoría, país, ciudad y comercio, con desglose |
+| [Grupos y gastos compartidos](docs/features/grupos.md) | Invitaciones, quién pagó, repartos, saldos y mínimo de transferencias |
+| [Sincronización y modo sin conexión](docs/features/sincronizacion.md) | Local primero, avisos en tiempo real, modo sin cuenta |
+| [Privacidad y cuenta](docs/features/privacidad-y-cuenta.md) | Cifrado de extremo a extremo, código de recuperación |
+| [Exportar a CSV](docs/features/exportar-csv.md) | Todos los gastos o los de un evento, compatible con Excel |
+| [Idiomas](docs/features/idiomas.md) | Español, inglés y francés: idioma del dispositivo o elegido, con fechas, importes y categorías traducidos |
 
-Con cuenta, todo el contenido (importes, monedas, comercios, categorías, lugares, notas, viajes) se cifra en el
-dispositivo con XChaCha20-Poly1305 antes de subirse. El servidor solo ve metadatos: id, propietario, grupo y
-marcas de tiempo. Ni quien administra Supabase puede leer los gastos.
+En desarrollo, en pull requests abiertos (se documentarán aquí al fusionarse):
+[límites por evento y avisos](https://github.com/arencinosa/gastos/pull/4) y
+[lectura de recibos](https://github.com/arencinosa/gastos/pull/5).
 
-- La contraseña se procesa con scrypt en el dispositivo. A Supabase Auth solo llega una contraseña de acceso
-  derivada, de la que no se puede obtener la clave de cifrado.
-- La clave de la cuenta es aleatoria y se guarda en Supabase cifrada dos veces: con la contraseña y con un
-  **código de recuperación** que se muestra una sola vez al crear la cuenta.
-- Si se olvida la contraseña, el enlace de restablecimiento pide el código de recuperación. Sin contraseña ni
-  código, los datos no se pueden recuperar.
-- En cada dispositivo la clave se guarda en el Keychain/Keystore (móvil) o en el almacenamiento del navegador
-  (web). Los datos locales del dispositivo no están cifrados aparte del cifrado del propio sistema.
-- Cada usuario tiene también un par de claves X25519 para recibir las claves de los grupos compartidos (fase 2).
-- Limitaciones conocidas: cambiar el correo de la cuenta exige volver a cifrar la clave (aún no está soportado).
-  Los balances se calculan en el dispositivo, así que los avisos de límites y anomalías (fases 3 y 6) también se
-  calcularán en el dispositivo.
+## Desarrollo y pruebas
 
-El modelo de datos ya incluye usuarios, grupos y miembros, `paid_by` y `group_id` en gastos y eventos, para que
-la fase 2 (gastos compartidos) se añada sin migrar datos.
+Requisitos: Node.js 22 (el mismo que usa CI) y npm. Para el móvil, la app Expo Go o un emulador de Android/iOS.
 
-## Puesta en marcha
+### Copia de trabajo
 
 ```bash
+git clone https://github.com/arencinosa/gastos.git
+cd gastos
 npm install
-cp .env.example .env   # opcional: otro proyecto de Supabase o modo local
-npm run web            # o: npx expo start  (y abrir en Expo Go / emulador)
+npm run web          # abre la app en el navegador
+# o: npx expo start  (y escanear el QR con Expo Go, o pulsar a / i para el emulador)
 ```
 
-### Configurar Supabase
+Sin `.env`, la app usa el proyecto de Supabase por defecto, definido en `src/lib/supabase.ts`.
 
-1. Crea un proyecto en [supabase.com](https://supabase.com/dashboard).
-2. En **SQL Editor**, ejecuta en orden los archivos de `supabase/migrations/`:
-   `20261212000000_init.sql`, `20261212010000_e2ee.sql`, `20261213000000_photos.sql`,
-   `20261213010000_prefs.sql` y `20261213020000_realtime.sql` (o, con la CLI de
-   Supabase: `supabase link` y `supabase db push`). El segundo borra los datos sin cifrar que hubiera en las
-   tablas de gastos; el tercero crea el almacenamiento privado de fotos cifradas.
-3. La URL y la clave *publishable* del proyecto ya están en `src/lib/supabase.ts`. Para otro proyecto, ponlas
-   en `.env` (ver `.env.example`).
-4. En **Authentication → URL Configuration**, añade la URL donde publiques la web.
-5. Opcional: en **Authentication → Providers → Email** puedes desactivar la confirmación por correo si solo la
-   usarás tú.
+### Usar un proyecto concreto de Supabase
 
-Nunca pongas la clave `service_role` en la app.
+Para desarrollar o probar sin tocar los datos reales, usa un proyecto propio (el plan gratuito sirve).
 
-## Distribución (sin tiendas)
+1. Crea el proyecto en [supabase.com/dashboard](https://supabase.com/dashboard) y copia la **Project URL** y la
+   clave **publishable** (o *anon*) desde **Project Settings → API**.
+2. Crea `.env` en la raíz de la copia de trabajo:
 
-- **Web**: `npm run build:web` genera `dist/`, un sitio estático que se puede publicar gratis en Netlify,
-  Vercel o Cloudflare Pages (configurando la redirección de todas las rutas a `index.html`). Las variables
-  `EXPO_PUBLIC_*` se incluyen al compilar. En iPhone se usa la web ("Añadir a pantalla de inicio").
-- **APK de Android**: `npx eas-cli@latest build -p android --profile preview` (requiere una cuenta gratuita de
-  Expo). Al terminar, EAS da un enlace para descargar e instalar el APK.
+   ```bash
+   cp .env.example .env
+   ```
 
-## Desarrollo
+   ```dotenv
+   EXPO_PUBLIC_SUPABASE_URL=https://<ref-del-proyecto>.supabase.co
+   EXPO_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_...
+   # Opcional: web publicada, para que las invitaciones incluyan un enlace
+   # EXPO_PUBLIC_WEB_URL=https://tu-web
+   ```
+
+   Con `EXPO_PUBLIC_SUPABASE_URL=off` la app funciona en modo local, sin backend. Las variables `EXPO_PUBLIC_*`
+   se leen al arrancar o compilar: reinicia `expo start` tras cambiarlas (con `npx expo start -c` si no se
+   aplican).
+3. Aplica las migraciones de `supabase/migrations/` con la [CLI de Supabase](https://supabase.com/docs/guides/cli):
+
+   ```bash
+   npx supabase login
+   npx supabase link --project-ref <ref-del-proyecto>
+   npx supabase db push        # aplica en orden las migraciones pendientes
+   ```
+
+   Sin la CLI, ejecuta los archivos en orden de nombre en **SQL Editor**. Ojo: `20261212010000_e2ee.sql` borra los
+   datos sin cifrar que hubiera en las tablas de gastos.
+4. En **Authentication → URL Configuration**, añade la URL de desarrollo (`http://localhost:8081`) y la de la web
+   publicada, para que funcionen los enlaces de correo.
+5. Para pruebas, desactiva la confirmación por correo en **Authentication → Sign In / Providers → Email →
+   Confirm email**: así puedes crear cuentas de prueba con cualquier dirección y entrar al momento. Vuelve a
+   activarla en un proyecto con usuarios reales.
+
+Nunca pongas la clave `service_role` en la app ni en `.env`: las variables `EXPO_PUBLIC_*` acaban en el código
+publicado.
+
+Varias copias de trabajo pueden apuntar a proyectos distintos, cada una con su `.env` (está en `.gitignore`).
+Para cambiar de proyecto en la misma copia, cierra sesión en la app **antes** de cambiar `.env`: al cerrar sesión
+se suben los cambios pendientes al proyecto actual y se borran los datos locales del dispositivo.
+
+### Comprobaciones
 
 ```bash
-npm run typecheck
-npm run lint
-npm test          # pruebas de balances, CSV, fechas, monedas, cifrado y sincronización
+npm run typecheck    # TypeScript
+npm run lint         # ESLint
+npm test             # Vitest: balances, repartos, CSV, fechas, monedas, cifrado, grupos y sincronización
+npx vitest           # pruebas en modo observación
+npx vitest run src/lib/__tests__/crypto.test.ts   # un solo archivo
 ```
+
+CI (`.github/workflows/ci.yml`) ejecuta en cada pull request y en `main`: `npm ci`, `typecheck`, `eslint src`,
+`npm test` y `npm run build:web`.
+
+### Probar grupos y sincronización
+
+- Crea dos cuentas de prueba (con la confirmación por correo desactivada) y ábrelas en dos navegadores, o en una
+  ventana normal y otra privada.
+- Crea un grupo con una, comparte el código de invitación y únete con la otra desde **Grupos → Unirme**.
+- Los cambios de una aparecen en la otra al momento gracias a Realtime; también puedes deslizar hacia abajo en la
+  lista o pulsar **Ajustes → Sincronizar ahora**.
 
 ### Estructura
 
-- `src/app/`: pantallas (Expo Router). Pestañas: Gastos, Eventos, Balances, Ajustes.
-- `src/lib/store.ts`: base de datos local (persistida en AsyncStorage / localStorage) con cola de cambios.
-- `src/lib/sync.ts`: subida de cambios pendientes y descarga incremental por `synced_at`; gana la edición más
-  reciente (`updated_at`). Los borrados son lógicos (`deleted_at`) para que también se sincronicen.
-- `src/lib/balances.ts`, `csv.ts`, `events.ts`, `money.ts`: lógica pura, con pruebas en `src/lib/__tests__/`.
-- `src/lib/crypto.ts`: derivación de claves, cifrado y código de recuperación.
-- `supabase/migrations/`: esquema, triggers y políticas de seguridad por fila (cada usuario ve lo suyo y lo de
-  sus grupos).
+- `src/app/`: pantallas (Expo Router). Pestañas: Gastos, Eventos, Grupos, Balances y Ajustes.
+- `src/components/`: componentes compartidos (selectores, hojas, editor de repartos, análisis).
+- `src/lib/store.ts`: base de datos local con cola de cambios.
+- `src/lib/sync.ts`: sincronización y cifrado de filas; `session.tsx`: sesión, claves y avisos en tiempo real.
+- `src/lib/crypto.ts`, `keyring.ts`, `keystore.ts`: derivación de claves, cifrado y custodia de claves.
+- `src/lib/balances.ts`, `splits.ts`, `spread.ts`, `events.ts`, `csv.ts`, `money.ts`…: lógica pura, con pruebas
+  en `src/lib/__tests__/`.
+- `supabase/migrations/`: esquema, triggers y políticas RLS.
+
+## Puesta a punto: compilar y publicar
+
+La app se distribuye sin tiendas: una web estática (que en iPhone se instala con "Añadir a pantalla de inicio") y
+un APK de Android.
+
+### Antes de publicar
+
+1. Crea `.env` con el proyecto de Supabase de producción (o déjalo sin `.env` para usar el de
+   `src/lib/supabase.ts`) y, si hay web publicada, `EXPO_PUBLIC_WEB_URL`.
+2. Aplica en ese proyecto las migraciones nuevas (`npx supabase db push`) **antes** de publicar la versión que las
+   necesita.
+3. Comprueba que la confirmación por correo esté activada y que la URL de la web esté en **Authentication → URL
+   Configuration**.
+4. Sube `version` en `app.json` si quieres distinguir la versión.
+5. Pasa las comprobaciones: `npm run typecheck && npm run lint && npm test`.
+
+### Web
+
+```bash
+npm run build:web    # genera dist/ (expo export --platform web)
+npx serve dist --single   # opcional: probarla en local
+```
+
+`dist/` se publica en cualquier alojamiento estático (Netlify, Vercel, Cloudflare Pages…), con la redirección de
+todas las rutas a `index.html`. Por ejemplo:
+
+```bash
+npx netlify deploy --dir dist --prod
+npx wrangler pages deploy dist --project-name gastos
+```
+
+Las variables `EXPO_PUBLIC_*` se incluyen al compilar: hay que volver a compilar tras cambiarlas.
+
+### Android (APK)
+
+Requiere una cuenta gratuita de [Expo](https://expo.dev). El proyecto de EAS ya está en `app.json`.
+
+```bash
+npx eas-cli@latest login
+npx eas-cli@latest build -p android --profile preview      # APK de distribución interna
+npx eas-cli@latest build -p android --profile production   # APK de producción
+```
+
+Al terminar, EAS da un enlace para descargar e instalar el APK. Las variables de `.env` locales no se suben a EAS:
+defínelas como variables de entorno del proyecto en EAS (`npx eas-cli@latest env:create`) o en `eas.json`, o la
+app usará el proyecto por defecto.
+
+### iOS
+
+No hay build de iOS: en iPhone se usa la web. Generarla exige una cuenta de Apple Developer
+(`npx eas-cli@latest build -p ios`).

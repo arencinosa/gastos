@@ -5,6 +5,7 @@ import { DEFAULT_RECEIPT_MODEL, readReceipt, ReceiptError, type ReceiptInput } f
 import { fromB64, toB64 } from '../lib/crypto';
 import { localDay } from '../lib/dates';
 import { store } from '../lib/db';
+import { t } from '../lib/i18n';
 import { recognizeText, type OcrStage } from '../lib/ocr';
 import { loadPhoto } from '../lib/photos';
 import { openPdf, pickReceiptDocument, pickReceiptImage, type PickedReceipt } from '../lib/receiptFiles';
@@ -103,7 +104,7 @@ export function ReceiptCapture({
     if (useClaude && !apiKey) {
       onRead({ fields: null, file, source, note });
       setStatus('done');
-      setMessage('Recibo adjuntado. Para leerlo automáticamente, añade tu clave de Claude en Ajustes.');
+      setMessage(t('Recibo adjuntado. Para leerlo automáticamente, añade tu clave de Claude en Ajustes.'));
       return;
     }
     setStatus('reading');
@@ -124,7 +125,7 @@ export function ReceiptCapture({
       if (!reading.is_receipt) {
         onRead({ fields: null, file, source, note });
         setStatus('error');
-        setMessage('No parece un recibo. Lo adjunté igualmente; completa los datos a mano.');
+        setMessage(t('No parece un recibo. Lo adjunté igualmente; completa los datos a mano.'));
         return;
       }
       const fields = toReceiptFields(reading, store.all('categories'), store.all('merchants'));
@@ -132,16 +133,20 @@ export function ReceiptCapture({
       setStatus('done');
       setMessage(
         fields.amount == null
-          ? 'No pude leer el importe: complétalo a mano.'
+          ? t('No pude leer el importe: complétalo a mano.')
           : useClaude
-            ? 'Revisa los datos antes de guardar.'
-            : 'Revisa los datos antes de guardar: la lectura automática puede equivocarse.',
+            ? t('Revisa los datos antes de guardar.')
+            : t('Revisa los datos antes de guardar: la lectura automática puede equivocarse.'),
       );
     } catch (e) {
       onRead({ fields: null, file, source, note });
       setStatus('error');
       const msg = e instanceof Error ? e.message : String(e);
-      setMessage(e instanceof ReceiptError ? `${msg} El recibo quedó adjuntado.` : `No se pudo leer el recibo (${msg}). Quedó adjuntado; completa los datos a mano.`);
+      setMessage(
+        e instanceof ReceiptError
+          ? t('{e} El recibo quedó adjuntado.', { e: msg })
+          : t('No se pudo leer el recibo ({e}). Quedó adjuntado; completa los datos a mano.', { e: msg }),
+      );
     }
   };
 
@@ -155,25 +160,25 @@ export function ReceiptCapture({
 
   return (
     <Card>
-      <Label>Escanear recibo</Label>
+      <Label>{t('Escanear recibo')}</Label>
       {status === 'reading' ? (
         <Row>
           <ActivityIndicator color={colors.primary} />
           <Muted>
             {useClaude
-              ? 'Leyendo el recibo con Claude…'
+              ? t('Leyendo el recibo con Claude…')
               : stage === 'load'
-                ? 'Preparando el lector (la primera vez descarga unos 6 MB)…'
+                ? t('Preparando el lector (la primera vez descarga unos 6 MB)…')
                 : stage === 'pdf'
-                  ? 'Leyendo el PDF…'
-                  : 'Leyendo el recibo…'}
+                  ? t('Leyendo el PDF…')
+                  : t('Leyendo el recibo…')}
           </Muted>
         </Row>
       ) : (
         <Row style={{ flexWrap: 'wrap' }}>
-          <Button small title="📷 Cámara" onPress={() => void handle(() => pickReceiptImage('camera'))} />
-          <Button small kind="secondary" title="🖼️ Galería" onPress={() => void handle(() => pickReceiptImage('library'))} />
-          <Button small kind="secondary" title="📄 PDF o correo" onPress={() => void handle(pickReceiptDocument)} />
+          <Button small title={t('📷 Cámara')} onPress={() => void handle(() => pickReceiptImage('camera'))} />
+          <Button small kind="secondary" title={t('🖼️ Galería')} onPress={() => void handle(() => pickReceiptImage('library'))} />
+          <Button small kind="secondary" title={t('📄 PDF o correo')} onPress={() => void handle(pickReceiptDocument)} />
         </Row>
       )}
       {message ? (
@@ -181,12 +186,14 @@ export function ReceiptCapture({
       ) : useClaude && !apiKey ? (
         <Pressable onPress={() => router.push('/settings')}>
           <Muted style={{ marginTop: 8 }}>
-            Sin clave de Claude el recibo solo se adjunta. Añádela en Ajustes o cambia a la lectura en el dispositivo.
+            {t('Sin clave de Claude el recibo solo se adjunta. Añádela en Ajustes o cambia a la lectura en el dispositivo.')}
           </Muted>
         </Pressable>
       ) : (
         <Muted style={{ marginTop: 8 }}>
-          {useClaude ? 'Claude lee' : 'La app lee en tu dispositivo'} el importe, la fecha y el comercio. Tú confirmas antes de guardar.
+          {useClaude
+            ? t('Claude lee el importe, la fecha y el comercio. Tú confirmas antes de guardar.')
+            : t('La app lee en tu dispositivo el importe, la fecha y el comercio. Tú confirmas antes de guardar.')}
         </Muted>
       )}
     </Card>
@@ -220,7 +227,7 @@ export function ReceiptViewer({
       data = await loadPhoto(receiptId, ownerId ?? store.settings.userId ?? '', groupId, mime).catch(() => null);
       setLoading(false);
     }
-    if (!data) return setError('No se pudo abrir el recibo. Sincroniza e inténtalo de nuevo.');
+    if (!data) return setError(t('No se pudo abrir el recibo. Sincroniza e inténtalo de nuevo.'));
     if (mime === 'application/pdf') {
       try {
         await openPdf(data);
@@ -237,12 +244,12 @@ export function ReceiptViewer({
 
   return (
     <>
-      <Button small kind="secondary" title={loading ? 'Abriendo…' : '🧾 Ver recibo'} onPress={() => void show()} disabled={loading} />
+      <Button small kind="secondary" title={loading ? t('Abriendo…') : t('🧾 Ver recibo')} onPress={() => void show()} disabled={loading} />
       {error ? <Text style={{ color: colors.danger, marginTop: 4 }}>{error}</Text> : null}
       <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
         <View style={{ flex: 1, backgroundColor: text ? colors.bg : '#000', paddingTop: Platform.OS === 'ios' ? 50 : 16 }}>
           <Row style={{ justifyContent: 'flex-end', paddingHorizontal: 16, paddingBottom: 8 }}>
-            <Button small kind="secondary" title="Cerrar" onPress={() => setOpen(false)} />
+            <Button small kind="secondary" title={t('Cerrar')} onPress={() => setOpen(false)} />
           </Row>
           {text != null ? (
             <ScrollView contentContainerStyle={{ padding: 16 }}>
@@ -251,7 +258,7 @@ export function ReceiptViewer({
               </Text>
             </ScrollView>
           ) : uri ? (
-            <Image source={{ uri }} style={{ flex: 1 }} resizeMode="contain" accessibilityLabel="Recibo" />
+            <Image source={{ uri }} style={{ flex: 1 }} resizeMode="contain" accessibilityLabel={t('Recibo')} />
           ) : null}
         </View>
       </Modal>

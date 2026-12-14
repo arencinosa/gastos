@@ -7,6 +7,7 @@ import { fromB64, openBytes, sealBytes, toB64 } from './crypto';
 import { store } from './db';
 import { activeKey, groupKey } from './keyring';
 import { supabase } from './supabase';
+import { t } from './i18n';
 
 /**
  * Fotos de eventos y recibos (imagen o PDF). Se reducen, se cifran en el
@@ -71,7 +72,7 @@ export async function savePhoto(id: string, b64: string, groupId?: string | null
   if (!supabase) return; // modo local
   const k = activeKey();
   const key = photoKey(groupId);
-  if (!k || !key) throw new Error(groupId ? 'Falta la clave del grupo: sincroniza e inténtalo de nuevo.' : 'Cuenta bloqueada');
+  if (!k || !key) throw new Error(groupId ? t('Falta la clave del grupo: sincroniza e inténtalo de nuevo.') : t('Cuenta bloqueada'));
   try {
     await upload(k.userId, id, b64, key, groupId);
   } catch {
@@ -85,7 +86,7 @@ async function upload(userId: string, id: string, b64: string, key: Uint8Array, 
   const { error } = await supabase!.storage
     .from(BUCKET)
     .upload(pathFor(userId, id, groupId), sealed, { contentType: 'application/octet-stream', upsert: true });
-  if (error) throw new Error(`No se pudo subir el archivo: ${error.message}`);
+  if (error) throw new Error(t('No se pudo subir la foto: {e}', { e: error.message }));
 }
 
 /** Sube las fotos y recibos que se guardaron sin conexión. */

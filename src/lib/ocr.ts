@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { t } from './i18n';
 import { OCR_ENGINE_HTML } from './ocrEngine';
 
 /**
@@ -48,7 +49,7 @@ export function onOcrMessage(data: unknown): void {
   if (!m) return;
   if (m.ready) {
     if (m.ok) markReady?.();
-    else failReady?.(new Error('No se pudo cargar el lector de recibos. Revisa tu conexión (la primera vez se descarga).'));
+    else failReady?.(new Error(t('No se pudo cargar el lector de recibos. Revisa tu conexión (la primera vez se descarga).')));
     return;
   }
   const p = m.id ? pending.get(m.id) : undefined;
@@ -99,7 +100,7 @@ function ensureHost(): Promise<void> {
     listeners.forEach((l) => l());
   }
   // si la página no llega a cargar (sin conexión la primera vez)
-  setTimeout(() => failReady?.(new Error('El lector de recibos no respondió. Revisa tu conexión e inténtalo de nuevo.')), 60_000);
+  setTimeout(() => failReady?.(new Error(t('El lector de recibos no respondió. Revisa tu conexión e inténtalo de nuevo.'))), 60_000);
   return r;
 }
 
@@ -109,12 +110,12 @@ export async function recognizeText(
   onProgress?: (s: OcrStage) => void,
 ): Promise<string> {
   await ensureHost();
-  if (!transport) throw new Error('El lector de recibos no está listo. Inténtalo de nuevo.');
+  if (!transport) throw new Error(t('El lector de recibos no está listo. Inténtalo de nuevo.'));
   const id = `ocr${++seq}`;
   return new Promise<string>((resolve, reject) => {
     const timer = setTimeout(() => {
       pending.delete(id);
-      reject(new Error('La lectura tardó demasiado. Inténtalo de nuevo.'));
+      reject(new Error(t('La lectura tardó demasiado. Inténtalo de nuevo.')));
     }, TIMEOUT_MS);
     pending.set(id, { resolve, reject, onProgress, timer });
     transport!(JSON.stringify({ id, kind: input.kind, base64: input.base64 }));
