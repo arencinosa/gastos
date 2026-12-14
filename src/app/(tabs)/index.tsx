@@ -1,14 +1,15 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, SectionList, Text, TextInput, View } from 'react-native';
-import { Analysis } from '../../components/Analysis';
+import { Analysis, DeltaText } from '../../components/Analysis';
 import { BudgetBanner, CategoryBudgetBanner } from '../../components/Budget';
 import { ExpenseRow } from '../../components/ExpenseRow';
 import { Fab } from '../../components/Fab';
 import { SyncBadge } from '../../components/SyncBadge';
 import { Chip, colors, styles } from '../../components/ui';
 import { scopeValue, type Scope } from '../../lib/balances';
-import { formatDay, localDay, localMonth } from '../../lib/dates';
+import { previousMonthRange, deltaOf } from '../../lib/compare';
+import { formatDay, formatShortRange, localDay, localMonth } from '../../lib/dates';
 import { buildSections, LIST_SORTS, type ListSort } from '../../lib/listSort';
 import { setSyncedPrefs } from '../../lib/prefs';
 import { store, useStoreVersion } from '../../lib/db';
@@ -30,9 +31,12 @@ export default function ExpensesScreen() {
   // análisis del mes en curso: tus gastos personales y tu parte de los compartidos
   const now = localDay(new Date());
   const monthRange = { from: now.slice(0, 8) + '01', to: now };
+  // el mismo tramo del mes anterior (del 1 al mismo día), para comparar
+  const prevRange = previousMonthRange(now);
+  const prevLabel = formatShortRange(prevRange.from, prevRange.to);
   const scope: Scope = { kind: 'me', userId: store.settings.userId };
 
-  const { sections, monthTotal, todayTotal } = useMemo(() => {
+  const { sections, monthTotal, prevTotal, todayTotal } = useMemo(() => {
     const term = q.trim().toLowerCase();
     const all = store
       .all('expenses')
@@ -59,17 +63,22 @@ export default function ExpensesScreen() {
     const month = localMonth(new Date());
     let monthTotal = 0;
     let todayTotal = 0;
+    let prevTotal = 0;
+    const prev = previousMonthRange(today);
     const isIncome = (e: Expense) => store.get('categories', e.category_id)?.kind === 'income';
     // tus gastos personales y tu parte de los compartidos; los repartidos cuentan una parte en cada día
     const me = store.settings.userId;
     const mine = (e: Expense) => (isIncome(e) ? 0 : (myShareIn(e, me, base) ?? 0));
     for (const e of expandSpread(all)) {
       if (localMonth(e.spent_at) === month) monthTotal += mine(e);
-      if (localDay(e.spent_at) === today) todayTotal += mine(e);
+      const day = localDay(e.spent_at);
+      if (day === today) todayTotal += mine(e);
+      if (day >= prev.from && day <= prev.to) prevTotal += mine(e);
     }
     return {
       monthTotal: round2(monthTotal),
       todayTotal: round2(todayTotal),
+      prevTotal: round2(prevTotal),
       sections: buildSections(all.filter(matches), sort, {
         group: (id) => store.group(id),
         event: (id) => store.get('events', id),
@@ -104,6 +113,12 @@ export default function ExpensesScreen() {
               <View style={{ alignItems: 'flex-end' }}>
                 <Text style={styles.muted}>{t('Este mes')}</Text>
                 <Text style={{ fontSize: 20, fontWeight: '700', color: colors.text }}>{formatMoney(monthTotal, base)}</Text>
+                {prevTotal > 0 ? (
+                  <View style={{ flexDirection: 'row', gap: 4, alignItems: 'baseline' }}>
+                    <DeltaText delta={deltaOf(monthTotal, prevTotal)} />
+                    <Text style={{ fontSize: 12, color: colors.muted }}>{t('vs. {range}', { range: prevLabel })}</Text>
+                  </View>
+                ) : null}
               </View>
             </View>
             <BudgetBanner />
@@ -114,6 +129,7 @@ export default function ExpensesScreen() {
                 lookups={{ categories: store.map('categories'), merchants: store.map('merchants'), events: store.map('events') }}
                 currency={base}
                 filter={{ ...monthRange, scope }}
+                compare={{ filter: { ...prevRange, scope }, label: t('Mes anterior ({range})', { range: prevLabel }) }}
                 valueOf={scopeValue(scope, base)}
                 options={[
                   { dim: 'category', label: t('Categoría') },
