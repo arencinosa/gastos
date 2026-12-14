@@ -3,7 +3,7 @@
 [← Volver al README](../../README.md)
 
 Cada [evento](eventos.md) puede tener un límite de gasto, con un límite diario automático y avisos al acercarse o
-pasarse.
+pasarse. Cada [categoría](categorias.md) de gasto puede tener además un [presupuesto mensual](#presupuesto-mensual-por-categoría).
 
 ## Límite del evento
 
@@ -32,12 +32,25 @@ pasarse.
 - Cada día muestra gastado frente a su límite, en verde, naranja (desde el 80 %) o rojo (pasado).
 - En **Inicio**, una tarjeta por cada viaje en curso con el progreso de hoy y del viaje.
 
+## Presupuesto mensual por categoría
+
+- En **Ajustes → Editar categorías**, cada categoría de gasto tiene un campo **Presupuesto mensual**, en tu moneda principal.
+  Vacío, no tiene presupuesto. Las categorías de ingreso y las archivadas no lo usan.
+- Cuenta tus gastos de esa categoría en el mes natural: tu parte de los compartidos y, de los
+  [repartidos en varios días](registro-de-gastos.md#repartir-en-varios-días), solo los días de ese mes. Los gastos sin
+  tipo de cambio aún no cuentan.
+- Debajo del campo, gastado este mes frente al presupuesto, con el mismo color que los límites.
+- En **Inicio**, la tarjeta **Presupuestos de {mes}** muestra todas las categorías con presupuesto; tocar una abre sus
+  gastos del mes y «Editar» lleva a Categorías.
+- No necesita migración: el presupuesto viaja cifrado dentro de la categoría y se sincroniza entre tus dispositivos.
+
 ## Avisos
 
-- Al llegar al **80 %** y al **100 %** del límite del evento y del límite de hoy, una sola vez por nivel. Si cambias
-  el límite, se vuelve a avisar con el nuevo.
+- Al llegar a cada umbral (por defecto **80 %** y **100 %**) del límite del evento, del límite de hoy y del
+  presupuesto mensual de cada categoría, una sola vez por nivel. Si cambias el límite o el presupuesto, o empieza un
+  mes nuevo, se vuelve a avisar.
 - En el móvil, notificación del sistema (`expo-notifications`, funciona en Expo Go); en la web, notificación del
-  navegador. Tocarla abre el evento.
+  navegador. Tocarla abre el evento, o los gastos de la categoría en el mes.
 - Como los datos están cifrados de extremo a extremo, los avisos se calculan en cada dispositivo: llegan con la app
   abierta o al abrirla, también por cambios sincronizados de otros miembros del grupo.
 - Se desactivan en **Ajustes → Avisos de límites**.
@@ -46,4 +59,5 @@ pasarse.
 
 - Lógica: `src/lib/budget.ts` (reparto, estado y avisos), pruebas en `src/lib/__tests__/budget.test.ts`
 - Vigilancia y notificaciones: `src/lib/budgetWatch.ts`, `src/lib/notify.ts`, `src/lib/notify.web.ts`
-- Interfaz: `src/components/Budget.tsx`, `src/app/event/[id].tsx`
+- Presupuesto por categoría: `categoryBudgets` y `categoryAlerts` en `src/lib/budget.ts`
+- Interfaz: `src/components/Budget.tsx`, `src/app/event/[id].tsx`, `src/app/categories.tsx`
