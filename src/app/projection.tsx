@@ -1,17 +1,18 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import Svg, { Circle, Line, Path } from 'react-native-svg';
 import { StatTile } from '../components/Analysis';
 import { BarRow, Card, Chip, ChipRow, colors, Label, Muted, Screen } from '../components/ui';
 import { formatDay, formatMonth, formatShortMonth, localDay } from '../lib/dates';
 import { useStoreVersion } from '../lib/db';
-import { currentScheme } from '../lib/theme';
 import { t } from '../lib/i18n';
 import { formatMoney, round2 } from '../lib/money';
 import { personalHistory } from '../lib/projectionData';
 import {
   actualByMonth,
   endOfMonthAfter,
+  forecastMonth,
   project,
   REFERENCES,
   shiftMonth,
@@ -83,11 +84,13 @@ export default function ProjectionScreen() {
   });
   const maxCat = Math.max(0, ...categoryRows.map((r) => r.value));
 
-  // barras: meses pasados (gastado), el actual (gastado + previsto) y los futuros (previsto)
-  const bars: { month: string; spent: number; projected: number }[] = [];
-  for (const [m, s] of actual) bars.push({ month: m, spent: s, projected: m === month ? (p.byMonth.get(m) ?? 0) : 0 });
-  for (const [m, v] of p.byMonth) if (m !== month) bars.push({ month: m, spent: 0, projected: v });
+  // barras con lo gastado y, encima, la proyección de cada mes: en los pasados
+  // y en el actual, lo que preveía el patrón al empezar el mes; en los futuros, la de ahora
+  const bars: MonthPoint[] = [];
+  for (const [m, s] of actual) bars.push({ month: m, spent: s, projected: forecastMonth(history, reference, m) });
+  for (const [m, v] of p.byMonth) if (m !== month) bars.push({ month: m, spent: null, projected: v });
   const shown = bars.find((b) => b.month === selectedBar) ?? bars.find((b) => b.month === month)!;
+  const money = (n: number | null) => (n == null ? '—' : formatMoney(n, base));
 
   return (
     <Screen>
@@ -149,12 +152,15 @@ export default function ProjectionScreen() {
         <MonthBars bars={bars} current={month} selected={shown.month} onSelect={setSelectedBar} />
         <Text style={{ color: colors.text, marginTop: 8 }}>
           <Text style={{ fontWeight: '700' }}>{formatMonth(shown.month)}: </Text>
-          {shown.month < month
-            ? t('gastado {x}', { x: formatMoney(shown.spent, base) })
+          {shown.spent == null
+            ? t('proyección {y}', { y: money(shown.projected) })
             : shown.month === month
-              ? t('gastado {x} + previsto {y}', { x: formatMoney(shown.spent, base), y: formatMoney(shown.projected, base) })
-              : t('previsto {x}', { x: formatMoney(shown.projected, base) })}
+              ? t('gastado hasta hoy {x} · proyección {y}', { x: money(shown.spent), y: money(shown.projected) })
+              : t('gastado {x} · proyección {y}', { x: money(shown.spent), y: money(shown.projected) })}
         </Text>
+        <Muted style={{ marginTop: 4, fontSize: 12 }}>
+          {t('En los meses pasados y en el actual, la línea muestra lo que preveía el patrón al empezar cada mes.')}
+        </Muted>
       </Card>
 
       <Card>
@@ -199,9 +205,17 @@ function basisText(p: Projection): string {
   return p.filledDays ? `${out} ${t('Los meses sin datos del año pasado siguen el patrón mensual.')}` : out;
 }
 
+interface MonthPoint {
+  month: string;
+  /** Gastado; null en los meses futuros. */
+  spent: number | null;
+  /** Proyección del mes; null si entonces no había historial suficiente. */
+  projected: number | null;
+}
+
 /**
- * Barras por mes: lo gastado en color pleno y lo previsto en el mismo color
- * más claro, apilado encima en el mes en curso. Tocar una barra muestra sus cifras.
+ * Barras con lo gastado cada mes y una línea de puntos con la proyección,
+ * para comparar «real frente a proyección». Tocar un mes muestra sus cifras.
  */
 function MonthBars({
   bars,
@@ -209,87 +223,109 @@ function MonthBars({
   selected,
   onSelect,
 }: {
-  bars: { month: string; spent: number; projected: number }[];
+  bars: MonthPoint[];
   current: string;
   selected: string;
   onSelect: (m: string) => void;
 }) {
   const H = 140;
-  const max = Math.max(1, ...bars.map((b) => b.spent + b.projected));
+  const TOP = 8; // margen para los puntos más altos
+  const [width, setWidth] = useState(0);
+  const max = Math.max(1, ...bars.map((b) => Math.max(b.spent ?? 0, b.projected ?? 0)));
+  const y = (v: number) => TOP + H - (v / max) * H;
+  const GAP = 4;
+  const slot = bars.length ? (width - GAP * (bars.length - 1)) / bars.length : 0;
+  const cx = (i: number) => i * (slot + GAP) + slot / 2;
+  // tramos de la línea: se corta en los meses sin proyección
+  const segments: string[] = [];
+  let path = '';
+  bars.forEach((b, i) => {
+    if (b.projected == null) {
+      if (path) segments.push(path);
+      path = '';
+      return;
+    }
+    path += `${path ? ' L' : 'M'} ${cx(i)} ${y(b.projected)}`;
+  });
+  if (path) segments.push(path);
+  const line = colors.text;
   return (
     <View>
       <View style={{ flexDirection: 'row', gap: 14, marginBottom: 10 }}>
-        <Legend color={colors.primary} label={t('Gastado')} />
-        <Legend color={colors.primary} faded label={t('Previsto')} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: colors.primary }} />
+          <Text style={{ fontSize: 12, color: colors.text }}>{t('Gastado')}</Text>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Svg width={22} height={12}>
+            <Line x1={2} y1={6} x2={20} y2={6} stroke={line} strokeWidth={2} strokeDasharray="1 4" strokeLinecap="round" />
+          </Svg>
+          <Text style={{ fontSize: 12, color: colors.text }}>{t('Proyección')}</Text>
+        </View>
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: H + 34, gap: 4 }}>
-        {bars.map((b, i) => {
-          const sh = (b.spent / max) * H;
-          const ph = (b.projected / max) * H;
-          const isSel = b.month === selected;
-          const yearChange = i === 0 || bars[i - 1].month.slice(0, 4) !== b.month.slice(0, 4);
-          return (
-            <Pressable
-              key={b.month}
-              onPress={() => onSelect(b.month)}
-              accessibilityRole="button"
-              accessibilityLabel={formatMonth(b.month)}
-              style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}
-            >
-              <View style={{ width: '70%', maxWidth: 28, justifyContent: 'flex-end', height: H }}>
-                {ph > 0 ? (
-                  <View
-                    style={{
-                      height: Math.max(2, ph),
-                      backgroundColor: colors.primary,
-                      opacity: faded(isSel),
-                      borderTopLeftRadius: 4,
-                      borderTopRightRadius: 4,
-                      marginBottom: sh > 0 ? 2 : 0,
-                    }}
-                  />
-                ) : null}
-                {sh > 0 ? (
-                  <View
-                    style={{
-                      height: Math.max(2, sh),
-                      backgroundColor: colors.primary,
-                      opacity: isSel ? 1 : 0.85,
-                      borderTopLeftRadius: ph > 0 ? 0 : 4,
-                      borderTopRightRadius: ph > 0 ? 0 : 4,
-                    }}
-                  />
-                ) : null}
-              </View>
-              <Text
-                style={{
-                  fontSize: 11,
-                  marginTop: 4,
-                  color: isSel ? colors.text : colors.muted,
-                  fontWeight: isSel || b.month === current ? '700' : '400',
-                }}
-                numberOfLines={1}
+      <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: GAP }}>
+          {bars.map((b, i) => {
+            const isSel = b.month === selected;
+            const yearChange = i === 0 || bars[i - 1].month.slice(0, 4) !== b.month.slice(0, 4);
+            const h = b.spent ? Math.max(2, (b.spent / max) * H) : 0;
+            return (
+              <Pressable
+                key={b.month}
+                onPress={() => onSelect(b.month)}
+                accessibilityRole="button"
+                accessibilityLabel={formatMonth(b.month)}
+                style={{ flex: 1, alignItems: 'center' }}
               >
-                {formatShortMonth(b.month)}
-              </Text>
-              <Text style={{ fontSize: 10, color: colors.muted }}>{yearChange ? b.month.slice(0, 4) : ' '}</Text>
-            </Pressable>
-          );
-        })}
+                <View
+                  style={{
+                    height: H + TOP,
+                    width: '100%',
+                    alignItems: 'center',
+                    justifyContent: 'flex-end',
+                    borderRadius: 6,
+                    backgroundColor: isSel ? colors.border : 'transparent',
+                  }}
+                >
+                  {h ? (
+                    <View
+                      style={{
+                        width: '60%',
+                        maxWidth: 28,
+                        height: h,
+                        backgroundColor: colors.primary,
+                                                borderTopLeftRadius: 4,
+                        borderTopRightRadius: 4,
+                      }}
+                    />
+                  ) : null}
+                </View>
+                <Text
+                  style={{ fontSize: 11, marginTop: 4, color: isSel ? colors.text : colors.muted, fontWeight: isSel || b.month === current ? '700' : '400' }}
+                  numberOfLines={1}
+                >
+                  {formatShortMonth(b.month)}
+                </Text>
+                <Text style={{ fontSize: 10, color: colors.muted }}>{yearChange ? b.month.slice(0, 4) : ' '}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        {width ? (
+          <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0 }}>
+          <Svg width={width} height={H + TOP}>
+            {segments.map((d, i) => (
+              <Path key={i} d={d} stroke={line} strokeWidth={2} strokeDasharray="1 5" strokeLinecap="round" fill="none" />
+            ))}
+            {bars.map((b, i) =>
+              b.projected == null ? null : (
+                <Circle key={b.month} cx={cx(i)} cy={y(b.projected)} r={b.month === selected ? 5 : 4} fill={colors.card} stroke={line} strokeWidth={2} />
+              ),
+            )}
+          </Svg>
+          </View>
+        ) : null}
       </View>
-    </View>
-  );
-}
-
-/** Opacidad de lo previsto: en el tema oscuro más alta para que no se pierda en el fondo. */
-const fadedOpacity = () => (currentScheme() === 'dark' ? 0.55 : 0.32);
-const faded = (selected: boolean) => fadedOpacity() + (selected ? 0.18 : 0);
-
-function Legend({ color, label, faded }: { color: string; label: string; faded?: boolean }) {
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: color, opacity: faded ? fadedOpacity() : 0.85 }} />
-      <Text style={{ fontSize: 12, color: colors.text }}>{label}</Text>
     </View>
   );
 }

@@ -4,6 +4,7 @@ import {
   actualByMonth,
   buildHistory,
   endOfMonthAfter,
+  forecastMonth,
   historyFrom,
   monthlyModel,
   project,
@@ -145,5 +146,16 @@ describe('gastado por mes', () => {
       ['2026-11', 0],
       ['2026-12', 3],
     ]);
+  });
+});
+
+describe('proyección de meses pasados', () => {
+  it('usa solo lo anterior al mes', () => {
+    // 10 al día hasta octubre y 30 al día en noviembre: la previsión de noviembre no lo sabe
+    const h = historyFrom([...daily('2026-05-01', '2026-10-31', () => 10), ...daily('2026-11-01', '2026-11-30', () => 30)]);
+    expect(forecastMonth(h, 'month', '2026-11')).toBeCloseTo(300, 0);
+    expect(forecastMonth(h, 'week', '2026-11')).toBeCloseTo(300, 0);
+    expect(forecastMonth(h, 'month', '2026-12')).toBeGreaterThan(310);
+    expect(forecastMonth(h, 'month', '2026-05')).toBeNull();
   });
 });

@@ -310,3 +310,22 @@ export function endOfMonthAfter(today: string, n: number): string {
 }
 
 export { shiftMonth };
+
+/**
+ * Lo que el patrón preveía para un mes entero, con lo que se sabía el día
+ * antes de empezar (sin usar ese mes ni los siguientes). Sirve para comparar
+ * la proyección con lo gastado en meses pasados. null si no había historial.
+ */
+export function forecastMonth(h: History, ref: Reference, month: string): number | null {
+  const first = `${month}-01`;
+  const model = modelFor(h, ref, first);
+  if (!model) return null;
+  const fallback = ref === 'year' ? (monthlyModel(h, first) ?? weeklyModel(h, first)) : null;
+  const last = `${month}-${daysInMonth(month)}`;
+  let total = 0;
+  for (let d = first; d <= last; d = addDays(d, 1)) {
+    const day = model.covers && !model.covers(d) ? (fallback?.forDay(d) ?? model.forDay(d)) : model.forDay(d);
+    for (const v of day.values()) total += v;
+  }
+  return round2(total);
+}

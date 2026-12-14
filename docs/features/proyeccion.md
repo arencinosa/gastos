@@ -31,8 +31,10 @@ Las tres referencias de tiempo se calculan a la vez y se muestran lado a lado; t
 
 - **Total previsto** del periodo y en qué historial se basa.
 - **Gastado este mes**, lo previsto **al cerrar el mes** y, con más de un mes, el total **con lo gastado este mes**.
-- **Gráfico por mes**: los 5 meses anteriores (gastado), el actual (gastado más lo previsto encima, más claro) y los
-  futuros (previsto). Tocar una barra muestra sus cifras.
+- **Gráfico por mes, real frente a proyección**: barras con lo gastado en los 5 meses anteriores y en el actual, y
+  una línea de puntos con la proyección de cada mes, también de los futuros. En los meses pasados y en el actual, la
+  línea muestra lo que preveía el patrón al empezar ese mes, solo con lo que se sabía entonces, para ver si acertó.
+  Tocar un mes muestra sus cifras.
 - **Previsto por categoría**. Cada fila abre los gastos de esa categoría en el historial usado.
 
 Cuenta tus gastos personales y tu parte de los compartidos, en tu moneda principal. Los ingresos no cuentan.
