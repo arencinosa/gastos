@@ -65,6 +65,7 @@ function Gate() {
       <Stack.Screen name="event/[id]" options={{ title: t('Evento') }} />
       <Stack.Screen name="categories" options={{ title: t('Categorías') }} />
       <Stack.Screen name="breakdown" options={{ title: t('Desglose') }} />
+      <Stack.Screen name="projection" options={{ title: t('Proyección') }} />
       <Stack.Screen name="group/[id]" options={{ title: t('Grupo') }} />
       <Stack.Screen name="join" options={{ title: t('Unirme a un grupo') }} />
       <Stack.Screen name="bank/index" options={{ title: t('Bancos y tarjetas') }} />

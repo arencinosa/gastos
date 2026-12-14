@@ -97,3 +97,10 @@ export function formatShortDay(day: string, today = localDay(new Date())): strin
   if (lang() === 'fr') return `${d} ${MONTHS_FR[m - 1]}${year}`;
   return `${d} ${MONTHS[m - 1]}${year}`;
 }
+
+/** Mes abreviado sin año («dic», «Dec», «déc.»), para los ejes de los gráficos. */
+export function formatShortMonth(month: string): string {
+  const m = Number(month.slice(5, 7));
+  const names = lang() === 'en' ? MONTHS_EN : lang() === 'fr' ? MONTHS_FR : MONTHS;
+  return names[m - 1];
+}

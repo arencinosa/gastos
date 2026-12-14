@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { DateField } from '../../components/DateField';
 import { BarRow, Card, Chip, ChipRow, colors, Label, Muted, Row, Screen } from '../../components/ui';
 import {
@@ -15,6 +15,7 @@ import {
 } from '../../lib/balances';
 import { addDays, isValidDay, localDay } from '../../lib/dates';
 import { daysBetween } from '../../lib/spread';
+import { monthEndForecast, personalHistory } from '../../lib/projectionData';
 import { store, useStoreVersion } from '../../lib/db';
 import { formatMoney, plural } from '../../lib/money';
 import { categoryName, t } from '../../lib/i18n';
@@ -93,6 +94,7 @@ export default function BalancesScreen() {
 
   return (
     <Screen>
+      <ProjectionCard />
       <Card>
         {groups.length ? (
           <>
@@ -211,6 +213,30 @@ export default function BalancesScreen() {
       </Card>
       <CurrencyNote />
     </Screen>
+  );
+}
+
+/** Acceso a la proyección, con lo previsto al cerrar el mes. */
+function ProjectionCard() {
+  const v = useStoreVersion();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const forecast = useMemo(() => monthEndForecast(personalHistory().history), [v]);
+  const base = store.settings.baseCurrency;
+  return (
+    <Pressable onPress={() => router.push('/projection')} accessibilityRole="button" style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <Text style={{ fontSize: 24 }}>📈</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontWeight: '700', color: colors.text }}>{t('Proyección')}</Text>
+          <Muted>
+            {forecast
+              ? t('Unos {x} al cerrar el mes ({y} gastados)', { x: formatMoney(forecast.total, base), y: formatMoney(forecast.spent, base) })
+              : t('Cuánto gastarás según tus patrones semanales, mensuales y anuales')}
+          </Muted>
+        </View>
+        <Text style={{ color: colors.muted, fontSize: 18 }}>›</Text>
+      </Card>
+    </Pressable>
   );
 }
 

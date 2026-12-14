@@ -13,6 +13,8 @@ La pestaña **Balances** resume en qué se fue el dinero.
   entre esos días, también al filtrar por fechas.
 - Cada fila abre su **desglose** con los gastos que la forman.
 - Los ingresos no cuentan como gasto.
+- Arriba, la tarjeta **📈 Proyección** dice cuánto se prevé al cerrar el mes y abre la
+  [proyección de gastos](proyeccion.md).
 
 ## Personal y compartido
 
