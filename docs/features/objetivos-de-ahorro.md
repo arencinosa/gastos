@@ -44,7 +44,7 @@ Los objetivos activos se ordenan por fecha límite (los más cercanos primero), 
 
 Los objetivos se guardan en el dispositivo y se sincronizan entre tus dispositivos en la tabla `savings_goals`,
 cifrados como el resto de tus datos: el servidor no ve nombres, metas, fechas ni aportes. Son personales, no se
-comparten en los grupos. Si el servidor aún no tiene la migración `20261216010000_savings_goals.sql`, los objetivos
+comparten en los grupos. Si el servidor aún no tiene la migración `20261216000200_savings_goals.sql`, los objetivos
 funcionan en el dispositivo y se suben cuando se aplique.
 
 El cálculo está en `src/lib/savings.ts`, con pruebas en `src/lib/__tests__/savings.test.ts`.
