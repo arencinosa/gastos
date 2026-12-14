@@ -46,6 +46,8 @@ export interface Settings {
   groupAlerts?: boolean;
   /** Fase 3: avisar al acercarse o pasar los límites (por defecto sí). */
   budgetAlerts?: boolean;
+  /** Umbrales de los avisos de límites, en % (por defecto 80 y 100); se sincroniza. */
+  budgetAlertLevels?: number[];
   /** Avisos de límites ya mostrados (clave -> fecha), para no repetirlos. */
   budgetAlertsShown?: Record<string, string>;
   /**

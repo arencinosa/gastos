@@ -448,7 +448,6 @@ export const EN: Record<string, string> = {
   "Límites de gasto": "Spending limits",
   "Gastos de grupo": "Group expenses",
   "Avisos de límites": "Limit alerts",
-  "Notifica al llegar al 80 % y al 100 % del límite de un evento o de un día. Se calcula en este dispositivo.": "Notifies you at 80% and 100% of an event's or a day's limit. Calculated on this device.",
   "El límite debe ser un importe mayor que cero.": "The limit must be an amount greater than zero.",
   "Lo que no son reservas ni gastos excluidos del promedio se reparte por igual entre los días del evento. Luego puedes ajustar el límite de cada día. Te avisamos al llegar al 80 % y al 100 %.": "Everything except bookings and expenses left out of the average is split evenly across the event's days. You can then adjust each day's limit. We'll alert you at 80% and 100%.",
   "Límite de gasto ({c})": "Spending limit ({c})",
@@ -605,4 +604,9 @@ export const EN: Record<string, string> = {
   "Se enlazan con el gasto que ya anotaste; no se crea nada nuevo.": "Linked to the expense you already recorded; nothing new is created.",
   "Se crean como gastos con la categoría propuesta.": "Created as expenses with the suggested category.",
   "Pagos de la tarjeta, traspasos entre cuentas y otros movimientos que no son gastos.": "Card payments, transfers between accounts and other transactions that aren't expenses.",
+  "Notifica al llegar a cada umbral del límite de un evento o de un día. Se calcula en este dispositivo.": "Notifies you when you reach each threshold of an event's or a day's limit. Calculated on this device.",
+  "Avisar al llegar al": "Notify me at",
+  "Toca uno para quitarlo. Puedes poner los que quieras, también por encima del 100 % (p. ej. 120). Se aplica en todos tus dispositivos.": "Tap one to remove it. Add as many as you like, including above 100% (e.g. 120). Applies on all your devices.",
+  "Otro umbral, en %": "Another threshold, in %",
+  "Volver a 80 % y 100 %": "Reset to 80% and 100%",
 };

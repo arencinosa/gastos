@@ -448,7 +448,6 @@ export const FR: Record<string, string> = {
   "Límites de gasto": "Limites de dépenses",
   "Gastos de grupo": "Dépenses de groupe",
   "Avisos de límites": "Alertes de limite",
-  "Notifica al llegar al 80 % y al 100 % del límite de un evento o de un día. Se calcula en este dispositivo.": "Vous avertit à 80 % et à 100 % de la limite d'un événement ou d'une journée. Calculé sur cet appareil.",
   "El límite debe ser un importe mayor que cero.": "La limite doit être un montant supérieur à zéro.",
   "Lo que no son reservas ni gastos excluidos del promedio se reparte por igual entre los días del evento. Luego puedes ajustar el límite de cada día. Te avisamos al llegar al 80 % y al 100 %.": "Tout ce qui n'est ni réservation ni dépense exclue de la moyenne est réparti également entre les jours de l'événement. Vous pouvez ensuite ajuster la limite de chaque jour. Nous vous avertissons à 80 % et à 100 %.",
   "Límite de gasto ({c})": "Limite de dépenses ({c})",
@@ -605,4 +604,9 @@ export const FR: Record<string, string> = {
   "Se enlazan con el gasto que ya anotaste; no se crea nada nuevo.": "Liées à la dépense déjà saisie ; rien de nouveau n'est créé.",
   "Se crean como gastos con la categoría propuesta.": "Créées comme dépenses avec la catégorie proposée.",
   "Pagos de la tarjeta, traspasos entre cuentas y otros movimientos que no son gastos.": "Paiements de carte, virements entre comptes et autres opérations qui ne sont pas des dépenses.",
+  "Notifica al llegar a cada umbral del límite de un evento o de un día. Se calcula en este dispositivo.": "Vous avertit à chaque seuil de la limite d'un événement ou d'une journée. Calculé sur cet appareil.",
+  "Avisar al llegar al": "M'avertir à",
+  "Toca uno para quitarlo. Puedes poner los que quieras, también por encima del 100 % (p. ej. 120). Se aplica en todos tus dispositivos.": "Touchez-en un pour le retirer. Ajoutez-en autant que vous voulez, y compris au-delà de 100 % (p. ex. 120). S'applique sur tous vos appareils.",
+  "Otro umbral, en %": "Autre seuil, en %",
+  "Volver a 80 % y 100 %": "Revenir à 80 % et 100 %",
 };
