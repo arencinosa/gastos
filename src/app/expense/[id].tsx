@@ -6,6 +6,7 @@ import { DateField } from '../../components/DateField';
 import { PlacePicker, placeFromGeo } from '../../components/PlacePicker';
 import { ReceiptCapture, ReceiptViewer, type PendingReceipt, type ReceiptResult } from '../../components/ReceiptCapture';
 import { draftFromSplit, splitFromDraft, SplitEditor, type SplitDraft } from '../../components/SplitEditor';
+import { showUndo } from '../../components/Hint';
 import { Button, Card, Chip, ChipRow, colors, Field, Label, Muted, Row, Screen, styles } from '../../components/ui';
 import { addDays, combineLocal, formatDay, formatRange, isValidDay, isValidTime, localDay, localTime } from '../../lib/dates';
 import { newId, store, useStoreVersion } from '../../lib/db';
@@ -21,6 +22,7 @@ import { parentHref } from '../../lib/nav';
 import { resolveCountryCode } from '../../lib/countries';
 import { validateSplit } from '../../lib/splits';
 import { fillMissingRates } from '../../lib/sync';
+import { restoreExpense, trashExpense } from '../../lib/trash';
 import type { Category, Expense, Place } from '../../lib/types';
 import { categoryName, t } from '../../lib/i18n';
 
@@ -407,9 +409,10 @@ export default function ExpenseForm() {
 
   const remove = () => {
     if (!existing) return;
-    if (existing.receipt_id && existing.owner_id)
-      void deletePhoto(existing.receipt_id, existing.owner_id, existing.group_id).catch(() => undefined);
-    store.remove('expenses', existing.id);
+    // va a la papelera con su recibo: se puede deshacer aquí mismo o recuperar desde Ajustes
+    const id = existing.id;
+    trashExpense(store, id);
+    showUndo(t('Gasto movido a la papelera'), () => restoreExpense(store, id));
     close(params);
   };
 
@@ -417,6 +420,17 @@ export default function ExpenseForm() {
     return (
       <Screen>
         <Muted>{t('Este gasto ya no existe.')}</Muted>
+      </Screen>
+    );
+  if (existing?.deleted_at)
+    return (
+      <Screen>
+        <Muted>{existing.purged_at ? t('Este gasto ya no existe.') : t('Este gasto está en la papelera.')}</Muted>
+        {existing.purged_at ? null : (
+          <View style={{ marginTop: 12 }}>
+            <Button title={t('Recuperar')} onPress={() => restoreExpense(store, existing.id)} />
+          </View>
+        )}
       </Screen>
     );
 

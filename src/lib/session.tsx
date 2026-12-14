@@ -19,7 +19,8 @@ import { refreshGroups } from './groups';
 import { activeKey, groupKey, setActiveKey } from './keyring';
 import { deleteAccountKey, loadAccountKey, saveAccountKey } from './keystore';
 import { recoveryFromUrl, supabase } from './supabase';
-import { flushPendingUploads } from './photos';
+import { deletePhoto, flushPendingUploads } from './photos';
+import { expireTrash } from './trash';
 import { syncPrefs } from './prefs';
 import { fillMissingRates, syncAll, type KeyFor } from './sync';
 import { notifyGroupExpenses } from './groupWatch';
@@ -130,6 +131,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         const k = keyFor.current({ group_id: null });
         if (k) await syncPrefs(supabase, store, store.settings.userId, k);
         await flushPendingUploads().catch(() => undefined);
+        // lo que lleva más de 30 días en la papelera se borra para siempre, con su recibo
+        await expireTrash(store, deletePhoto).catch(() => undefined);
       } while (again.current);
       setSyncState('idle');
       setSyncError(null);

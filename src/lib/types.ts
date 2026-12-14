@@ -131,6 +131,11 @@ export interface Expense extends SyncRow {
   receipt_mime?: string | null;
   /** Fase 5: movimiento bancario al que corresponde ("cuenta:referencia"), para no importarlo dos veces. */
   bank_ref?: string | null;
+  /**
+   * Borrado definitivo desde la papelera (o al caducar): el gasto sigue
+   * borrado (deleted_at) pero ya no aparece en la papelera ni tiene recibo.
+   */
+  purged_at?: string | null;
 }
 
 /** Banco o emisor de la tarjeta (fase 5). */
