@@ -48,6 +48,11 @@ export interface Settings {
   budgetAlerts?: boolean;
   /** Avisos de límites ya mostrados (clave -> fecha), para no repetirlos. */
   budgetAlertsShown?: Record<string, string>;
+  /**
+   * Usuario cuyos avisos ya mostrados se bajaron del servidor. Hasta entonces
+   * no se avisa, para no repetir tras iniciar sesión los que ya se vieron.
+   */
+  alertsReadyFor?: string | null;
   /** Fotos y recibos guardados sin conexión, pendientes de subir. */
   pendingUploads?: { id: string; groupId: string | null }[];
 }

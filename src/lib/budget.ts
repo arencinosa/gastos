@@ -220,3 +220,13 @@ export function pruneSent(sent: Record<string, string>, today: string): Record<s
   const limit = addDays(today, -60);
   return Object.fromEntries(Object.entries(sent).filter(([, d]) => d >= limit));
 }
+
+/**
+ * Une los avisos mostrados de dos dispositivos (o de antes y después de
+ * cerrar sesión): basta con que uno lo haya mostrado. Se olvidan los viejos.
+ */
+export function mergeSent(a: Record<string, string>, b: Record<string, string>, today: string): Record<string, string> {
+  const out: Record<string, string> = { ...a };
+  for (const [k, d] of Object.entries(b)) if (!out[k] || d > out[k]) out[k] = d;
+  return pruneSent(out, today);
+}
