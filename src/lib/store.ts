@@ -15,6 +15,8 @@ export interface Settings {
   baseCurrency: string;
   lastCurrency: string;
   autoLocation: boolean;
+  /** Menú de navegación con nombres (true) o solo con íconos; propio de cada dispositivo. */
+  navLabels?: boolean;
   /** Cursor de descarga por tabla (synced_at del servidor). */
   cursors: Partial<Record<TableName, string>>;
   /** Usuario al que pertenecen los datos locales. */

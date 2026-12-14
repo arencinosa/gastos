@@ -7,6 +7,7 @@ import { EventPhoto } from '../../components/EventPhoto';
 import { ExpenseRow } from '../../components/ExpenseRow';
 import { PlacePicker } from '../../components/PlacePicker';
 import { BarRow, Button, Card, Chip, ChipRow, colors, Field, Label, Muted, Row, Screen, SectionTitle, styles } from '../../components/ui';
+import { goBack } from '../../lib/nav';
 import { computeBalance, dailyAverage } from '../../lib/balances';
 import { daysBetween } from '../../lib/spread';
 import { Analysis, StatTile } from '../../components/Analysis';
@@ -310,7 +311,7 @@ export default function EventScreen() {
                 for (const e of store.all('expenses').filter((x) => x.event_id === ev.id))
                   store.update('expenses', e.id, { event_id: null });
                 store.remove('events', ev.id);
-                router.back();
+                goBack('/events');
               }}
             />
           </>
