@@ -268,6 +268,14 @@ export class LocalStore {
           patch.default_category_id = catIds.get(anyRow.default_category_id);
         if (t === 'bank_rules' && anyRow.category_id && catIds.has(anyRow.category_id))
           patch.category_id = catIds.get(anyRow.category_id);
+        if (t === 'recurring') {
+          const tpl = (r as unknown as { template: Record<string, string | null> }).template;
+          const fixed = { ...tpl };
+          if (!tpl.paid_by) fixed.paid_by = userId;
+          if (tpl.category_id && catIds.has(tpl.category_id)) fixed.category_id = catIds.get(tpl.category_id)!;
+          if (tpl.merchant_id && merIds.has(tpl.merchant_id)) fixed.merchant_id = merIds.get(tpl.merchant_id)!;
+          if (Object.keys(fixed).some((k) => fixed[k] !== tpl[k])) patch.template = fixed;
+        }
         if (Object.keys(patch).length) {
           this.tables[t].set(r.id, { ...r, ...patch } as never);
           this.dirty[t].add(r.id);
