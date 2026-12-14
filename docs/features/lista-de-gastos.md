@@ -6,6 +6,9 @@ La pestaña **Gastos** es la pantalla de inicio.
 
 - **Tarjeta de resumen** con los totales del periodo y un indicador compacto del estado de la
   [sincronización](sincronizacion.md).
+- **Análisis** del mes en curso, debajo del resumen: gráfico circular por categoría, comercio, evento, semana o
+  país, con importe y porcentaje (tus gastos y tu parte de los compartidos). Tocar una fila abre su desglose.
+  «Este mes ▾» la pliega; el estado se guarda en cada dispositivo.
 - **Búsqueda** por nombre, comercio, categoría, evento o ciudad.
 - Gastos agrupados por día (o por grupo, evento, categoría o importe: ver [Ordenar](#ordenar)). Al tocar uno se
   abre para editarlo.
