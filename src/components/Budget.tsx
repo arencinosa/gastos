@@ -1,0 +1,367 @@
+import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { levelTone, pacePerDay, type BudgetStatus, type DayBudget } from '../lib/budget';
+import { eventBudgetStatus, setInAppAlertListener, type InAppAlert } from '../lib/budgetWatch';
+import { formatDay, localDay } from '../lib/dates';
+import { store } from '../lib/db';
+import { eventCurrency, eventStatus } from '../lib/events';
+import { t } from '../lib/i18n';
+import { formatMoney, parseAmount, plural, round2 } from '../lib/money';
+import { notifyPermission, requestNotifyPermission, type NotifyPermission } from '../lib/notify';
+import type { EventBudget, TripEvent } from '../lib/types';
+import { Sheet } from './Sheet';
+import { Button, colors, Field, Muted, Row, SectionTitle } from './ui';
+
+export const toneColor = (spent: number, limit: number): string => {
+  const t = levelTone(spent, limit);
+  return t === 'over' ? colors.danger : t === 'warn' ? colors.warn : colors.ok;
+};
+
+/** Barra de progreso de lo gastado frente al límite. */
+export function Progress({ spent, limit, height = 10 }: { spent: number; limit: number; height?: number }) {
+  const f = limit > 0 ? Math.min(1, Math.max(0, spent / limit)) : spent > 0 ? 1 : 0;
+  return (
+    <View style={{ height, backgroundColor: colors.border, borderRadius: height / 2, overflow: 'hidden' }}>
+      <View style={{ width: `${f * 100}%`, height, backgroundColor: toneColor(spent, limit), borderRadius: height / 2 }} />
+    </View>
+  );
+}
+
+const amountText = (n: number | undefined) => (n == null ? '' : String(n).replace('.', ','));
+
+/** Pide el límite total del evento. */
+export function LimitSheet({ ev, visible, onClose }: { ev: TripEvent; visible: boolean; onClose: () => void }) {
+  const cur = eventCurrency(ev, store.settings.baseCurrency);
+  const [text, setText] = useState(amountText(ev.budget?.total));
+  const [error, setError] = useState<string | null>(null);
+  const save = (budget: EventBudget | null) => {
+    store.update('events', ev.id, { budget });
+    if (budget && !ev.budget) void requestNotifyPermission();
+    onClose();
+  };
+  return (
+    <Sheet visible={visible} title={t('Límite del evento')} onClose={onClose}>
+      <Field
+        label={t('Límite total ({c})', { c: cur })}
+        value={text}
+        onChangeText={(t) => {
+          setText(t);
+          setError(null);
+        }}
+        keyboardType="decimal-pad"
+        placeholder={t('Ej. 3000')}
+        autoFocus
+      />
+      <Muted style={{ marginBottom: 12 }}>
+        {t('Cuenta todo lo del evento, también reservas y pagos posteriores. Lo que queda tras las reservas y los gastos excluidos del promedio se reparte por igual entre los días; luego puedes ajustar cada día.')}
+      </Muted>
+      {error ? <Text style={{ color: colors.danger, marginBottom: 12 }}>{error}</Text> : null}
+      <Button
+        title={t('Guardar')}
+        onPress={() => {
+          const n = parseAmount(text);
+          if (n == null || n <= 0) return setError(t('Escribe un importe mayor que cero.'));
+          save({ ...(ev.budget ?? {}), total: n });
+        }}
+      />
+      {ev.budget ? (
+        <>
+          <View style={{ height: 8 }} />
+          <Button kind="secondary" title={t('Quitar límite')} onPress={() => save(null)} />
+        </>
+      ) : null}
+    </Sheet>
+  );
+}
+
+/** Ajusta a mano el límite de un día, o lo devuelve al reparto automático. */
+function DayLimitSheet({ ev, day, onClose }: { ev: TripEvent; day: DayBudget | null; onClose: () => void }) {
+  const cur = eventCurrency(ev, store.settings.baseCurrency);
+  const [text, setText] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [shown, setShown] = useState<string | null>(null);
+  if (day && shown !== day.day) {
+    setShown(day.day);
+    setText(amountText(day.limit));
+    setError(null);
+  }
+  if (!day) return null;
+  const setDays = (days: Record<string, number>) => {
+    store.update('events', ev.id, { budget: { total: ev.budget!.total, days } });
+    onClose();
+  };
+  const others = Object.fromEntries(Object.entries(ev.budget?.days ?? {}).filter(([d]) => d !== day.day));
+  return (
+    <Sheet visible title={t('Límite del {d}', { d: formatDay(day.day) })} onClose={onClose}>
+      <Field
+        label={t('Límite del día ({c})', { c: cur })}
+        value={text}
+        onChangeText={(t) => {
+          setText(t);
+          setError(null);
+        }}
+        keyboardType="decimal-pad"
+        autoFocus
+      />
+      <Muted style={{ marginBottom: 12 }}>
+        {t('Los días que no ajustes se reparten lo que quede, a partes iguales. Gastado ese día: {x}.', { x: formatMoney(day.spent, cur) })}
+      </Muted>
+      {error ? <Text style={{ color: colors.danger, marginBottom: 12 }}>{error}</Text> : null}
+      <Button
+        title={t('Guardar')}
+        onPress={() => {
+          const n = parseAmount(text);
+          if (n == null || n < 0) return setError(t('Escribe un importe (0 o más).'));
+          setDays({ ...others, [day.day]: n });
+        }}
+      />
+      {day.manual ? (
+        <>
+          <View style={{ height: 8 }} />
+          <Button kind="secondary" title={t('Volver al reparto automático')} onPress={() => setDays(others)} />
+        </>
+      ) : null}
+    </Sheet>
+  );
+}
+
+/** Resumen del límite del evento, en su pantalla. */
+export function BudgetCard({ ev, s, onEdit }: { ev: TripEvent; s: BudgetStatus; onEdit: () => void }) {
+  const cur = eventCurrency(ev, store.settings.baseCurrency);
+  const fmt = (n: number) => formatMoney(n, cur);
+  const today = localDay(new Date());
+  const pace = eventStatus(ev, today) === 'active' ? pacePerDay(s, today) : null;
+  const auto = s.days.filter((d) => !d.manual);
+  const pct = s.limit > 0 ? Math.round((s.spent / s.limit) * 100) : 0;
+  return (
+    <View>
+      <SectionTitle right={<Button small kind="secondary" title={t('Cambiar')} onPress={onEdit} />}>{t('Límite')}</SectionTitle>
+      <Row style={{ justifyContent: 'space-between', marginBottom: 6 }}>
+        <Text style={{ color: colors.text, fontSize: 15 }}>
+          <Text style={{ fontWeight: '800' }}>{fmt(s.spent)}</Text> {t('de {x}', { x: fmt(s.limit) })}
+        </Text>
+        <Text style={{ color: toneColor(s.spent, s.limit), fontWeight: '700' }}>{t('{p} %', { p: pct })}</Text>
+      </Row>
+      <Progress spent={s.spent} limit={s.limit} />
+      <Text style={{ color: s.remaining < 0 ? colors.danger : colors.text, marginTop: 6, fontWeight: '600' }}>
+        {s.remaining < 0 ? t('{x} por encima del límite', { x: fmt(-s.remaining) }) : t('Quedan {x}', { x: fmt(s.remaining) })}
+      </Text>
+      {pace != null ? (
+        <Text style={{ color: colors.text, marginTop: 4 }}>
+          {t('Para no pasarte: {x} por día el resto del viaje.', { x: fmt(pace) })}
+        </Text>
+      ) : null}
+      <Muted style={{ marginTop: 6 }}>
+        {s.reserved
+          ? t('{x} son reservas, pagos fuera de las fechas o gastos excluidos del promedio; quedan {y} para el día a día.', { x: fmt(s.reserved), y: fmt(Math.max(0, s.pool)) }) + ' '
+          : ''}
+        {auto.length
+          ? (auto.length === s.days.length
+              ? t('Cada día: {x}', { x: fmt(auto[0].limit) })
+              : t('Días sin ajustar ({n}): {x}', { n: auto.length, x: fmt(auto[0].limit) })) +
+            (auto.some((d) => d.limit !== auto[0].limit) ? ' ' + t('aprox.') : '') +
+            '.'
+          : t('Todos los días están ajustados a mano.')}
+      </Muted>
+      {s.overAllocated ? (
+        <Text style={{ color: colors.warn, marginTop: 4 }}>
+          {t('Los días ajustados a mano suman más de lo disponible para el día a día ({x}).', { x: fmt(s.pool) })}
+        </Text>
+      ) : null}
+      {s.unconverted ? (
+        <Text style={{ color: colors.warn, marginTop: 4 }}>
+          {t('{n} aún sin convertir a {c} no cuentan todavía.', { n: plural(s.unconverted, 'gasto', 'gastos'), c: cur })}
+        </Text>
+      ) : null}
+      {store.settings.budgetAlerts !== false ? <NotifyPermissionPrompt /> : null}
+    </View>
+  );
+}
+
+/**
+ * Lista de días con su límite. En modo ajuste, tocar un día abre su límite;
+ * si no, abre el desglose del día.
+ */
+export function DayBudgetList({ ev, s, onOpen }: { ev: TripEvent; s: BudgetStatus; onOpen: (day: string) => void }) {
+  const cur = eventCurrency(ev, store.settings.baseCurrency);
+  const fmt = (n: number) => formatMoney(n, cur);
+  const today = localDay(new Date());
+  const [adjusting, setAdjusting] = useState(false);
+  const [editing, setEditing] = useState<DayBudget | null>(null);
+  return (
+    <View>
+      <SectionTitle
+        right={<Button small kind={adjusting ? 'primary' : 'secondary'} title={adjusting ? t('Listo') : t('Ajustar límites')} onPress={() => setAdjusting(!adjusting)} />}
+      >
+        {t('Por día')}
+      </SectionTitle>
+      {adjusting ? <Muted style={{ marginBottom: 8 }}>{t('Toca un día para cambiar su límite.')}</Muted> : null}
+      {s.days.map((d) => {
+        const over = round2(d.spent - d.limit);
+        return (
+          <Pressable
+            key={d.day}
+            onPress={() => (adjusting ? setEditing(d) : d.spent ? onOpen(d.day) : setEditing(d))}
+            style={({ pressed }) => ({ marginBottom: 12, opacity: pressed ? 0.6 : d.day > today && !d.spent ? 0.75 : 1 })}
+          >
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4, gap: 8 }}>
+              <Text style={{ flex: 1, color: colors.text, fontSize: 14, fontWeight: d.day === today ? '700' : '400' }} numberOfLines={1}>
+                {formatDay(d.day)}
+                {d.day === today ? ` · ${t('hoy')}` : ''}
+              </Text>
+              <Text style={{ color: colors.text, fontSize: 14 }}>
+                <Text style={{ fontWeight: '600' }}>{fmt(d.spent)}</Text>
+                <Text style={{ color: colors.muted }}>
+                  {' '}
+                  / {fmt(d.limit)}
+                  {d.manual ? ' ✎' : ''}
+                  {adjusting ? '  ›' : d.spent ? '  ›' : ''}
+                </Text>
+              </Text>
+            </View>
+            <Progress spent={d.spent} limit={d.limit} height={8} />
+            {over > 0 ? <Text style={{ color: colors.danger, fontSize: 12, marginTop: 2 }}>{t('{x} por encima', { x: fmt(over) })}</Text> : null}
+          </Pressable>
+        );
+      })}
+      <Muted>{t('✎ = límite ajustado a mano. Lo excluido del promedio no cuenta en el límite del día.')}</Muted>
+      <DayLimitSheet ev={ev} day={editing} onClose={() => setEditing(null)} />
+    </View>
+  );
+}
+
+/** Aviso en Inicio para los eventos en curso con límite. */
+export function BudgetBanner() {
+  const today = localDay(new Date());
+  const items = store
+    .all('events')
+    .filter((ev) => ev.budget && eventStatus(ev, today) === 'active')
+    .map((ev) => ({ ev, s: eventBudgetStatus(ev) }))
+    .filter((x): x is { ev: TripEvent; s: BudgetStatus } => !!x.s);
+  if (!items.length) return null;
+  return (
+    <View style={{ marginBottom: 8 }}>
+      {items.map(({ ev, s }) => {
+        const cur = eventCurrency(ev, store.settings.baseCurrency);
+        const fmt = (n: number) => formatMoney(n, cur);
+        const day = s.days.find((d) => d.day === today);
+        return (
+          <Pressable
+            key={ev.id}
+            onPress={() => router.push(`/event/${ev.id}`)}
+            style={({ pressed }) => ({
+              backgroundColor: colors.card,
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: colors.border,
+              padding: 12,
+              marginBottom: 8,
+              opacity: pressed ? 0.7 : 1,
+            })}
+          >
+            <Row style={{ justifyContent: 'space-between', marginBottom: 6 }}>
+              <Text style={{ fontWeight: '700', color: colors.text, flex: 1 }} numberOfLines={1}>
+                {ev.icon ? ev.icon + ' ' : ''}
+                {ev.name}
+              </Text>
+              <Text style={{ color: colors.muted }}>›</Text>
+            </Row>
+            {day ? (
+              <View style={{ marginBottom: 6 }}>
+                <Row style={{ justifyContent: 'space-between', marginBottom: 3 }}>
+                  <Text style={{ color: colors.muted, fontSize: 13 }}>{t('Hoy')}</Text>
+                  <Text style={{ color: toneColor(day.spent, day.limit), fontSize: 13, fontWeight: '600' }}>
+                    {fmt(day.spent)} / {fmt(day.limit)}
+                  </Text>
+                </Row>
+                <Progress spent={day.spent} limit={day.limit} height={6} />
+              </View>
+            ) : null}
+            <Row style={{ justifyContent: 'space-between', marginBottom: 3 }}>
+              <Text style={{ color: colors.muted, fontSize: 13 }}>{t('Viaje')}</Text>
+              <Text style={{ color: toneColor(s.spent, s.limit), fontSize: 13, fontWeight: '600' }}>
+                {fmt(s.spent)} / {fmt(s.limit)}
+              </Text>
+            </Row>
+            <Progress spent={s.spent} limit={s.limit} height={6} />
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** Muestra los avisos de límites dentro de la app, arriba, hasta tocarlos o a los 10 s. */
+export function AlertHost() {
+  const [items, setItems] = useState<(InAppAlert & { id: number })[]>([]);
+  useEffect(() => {
+    let n = 0;
+    setInAppAlertListener((a) => {
+      const id = ++n;
+      setItems((xs) => [...xs, { ...a, id }]);
+      setTimeout(() => setItems((xs) => xs.filter((x) => x.id !== id)), 10000);
+    });
+    return () => setInAppAlertListener(null);
+  }, []);
+  if (!items.length) return null;
+  return (
+    <View style={{ position: 'absolute', top: 48, left: 12, right: 12, alignItems: 'center', gap: 8 }} pointerEvents="box-none">
+      {items.map((a) => (
+        <Pressable
+          key={a.id}
+          accessibilityRole="alert"
+          onPress={() => {
+            setItems((xs) => xs.filter((x) => x.id !== a.id));
+            a.onPress?.();
+          }}
+          style={{
+            width: '100%',
+            maxWidth: 480,
+            backgroundColor: '#1B1F24F2',
+            borderRadius: 12,
+            paddingHorizontal: 14,
+            paddingVertical: 10,
+          }}
+        >
+          <Text style={{ color: '#fff', fontWeight: '700', fontSize: 15 }}>🔔 {a.title}</Text>
+          <Text style={{ color: '#fff', fontSize: 14, marginTop: 2 }}>{a.body}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+/**
+ * Botón para activar las notificaciones si aún no hay permiso. Tiene que
+ * pedirse con un toque: los navegadores ignoran la petición si no.
+ */
+export function NotifyPermissionPrompt({ compact }: { compact?: boolean }) {
+  const [perm, setPerm] = useState<NotifyPermission | null>(null);
+  useEffect(() => {
+    void notifyPermission().then(setPerm);
+  }, []);
+  if (!perm || perm === 'granted') return null;
+  if (perm === 'unsupported')
+    return <Muted style={{ marginTop: 6 }}>{t('Este navegador no admite notificaciones: los avisos se muestran dentro de la app.')}</Muted>;
+  if (perm === 'denied')
+    return (
+      <Text style={{ color: colors.warn, marginTop: 6 }}>
+        {t('Las notificaciones están bloqueadas para esta app. Actívalas en los ajustes del sistema o del navegador; mientras tanto, los avisos se muestran dentro de la app.')}
+      </Text>
+    );
+  return (
+    <View style={{ marginTop: 8 }}>
+      {compact ? null : <Muted style={{ marginBottom: 6 }}>{t('Este dispositivo aún no tiene permiso para notificar.')}</Muted>}
+      <Button
+        small
+        kind="secondary"
+        title={t('🔔 Activar notificaciones')}
+        onPress={async () => {
+          await requestNotifyPermission();
+          setPerm(await notifyPermission());
+        }}
+      />
+    </View>
+  );
+}

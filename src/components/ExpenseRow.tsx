@@ -2,8 +2,8 @@ import { router } from 'expo-router';
 import { Fragment } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { HintText } from './Hint';
-import { localTime } from '../lib/dates';
-import { DEFAULT_LIST_FIELDS, type ListField } from '../lib/listFields';
+import { formatShortDay, localDay, localTime } from '../lib/dates';
+import { effectiveListFields, type ListField } from '../lib/listFields';
 import { flagFor } from '../lib/places';
 import { store } from '../lib/db';
 import { formatMoney, plural } from '../lib/money';
@@ -18,7 +18,19 @@ interface Seg {
   hint?: string;
 }
 
-export function ExpenseRow({ e, showEvent = true }: { e: Expense; showEvent?: boolean }) {
+export function ExpenseRow({
+  e,
+  showEvent = true,
+  showDate = false,
+  hide = [],
+}: {
+  e: Expense;
+  showEvent?: boolean;
+  /** Fecha corta al principio: en las listas que no se agrupan por día. */
+  showDate?: boolean;
+  /** Datos que ya dice el encabezado de la sección. */
+  hide?: ListField[];
+}) {
   const known = store.get('categories', e.category_id);
   // gasto de otro miembro del grupo: su categoría solo está copiada en el gasto
   const cat = known ?? (e.category_snapshot ? { ...e.category_snapshot, kind: undefined } : undefined);
@@ -27,39 +39,35 @@ export function ExpenseRow({ e, showEvent = true }: { e: Expense; showEvent?: bo
   const me = store.settings.userId;
   const myPart = group ? myShareIn(e, me, e.currency) : null;
   const payer = group ? (e.paid_by === me ? t('tú') : memberName(group, e.paid_by, me)) : '';
-  // datos del gasto compartido como íconos: tocarlos explica qué son
-  const shared: Seg[] = group
-    ? [
-        { text: `👥 ${group.name}`, hint: t('Compartido en el grupo «{name}»', { name: group.name }) },
-        { text: `💳 ${payer}`, hint: e.paid_by === me ? t('Pagaste tú') : t('Pagó {who}', { who: payer }) },
-        ...(myPart != null
-          ? [{ text: `👤 ${formatMoney(myPart, e.currency)}`, hint: t('Tu parte: {x}', { x: formatMoney(myPart, e.currency) }) }]
-          : []),
-      ]
-    : [];
   const ev = store.get('events', e.event_id);
   const title = e.name || mer?.name || (cat ? categoryName(cat) : null) || t('Gasto');
   const income = cat?.kind === 'income';
-  const fields = store.settings.listFields ?? DEFAULT_LIST_FIELDS;
+  const fields = effectiveListFields(store.settings.listFields, store.settings.listFieldsVersion).filter(
+    (f) => !hide.includes(f) && (showEvent || f !== 'event'),
+  );
   const place = [e.city, e.city ? null : e.region, e.country && !e.city ? e.country : null].filter(Boolean).join(', ');
-  const parts: Record<ListField, string | null> = {
-    note: e.note,
-    place: place ? `${flagFor(e.country_code, e.country)} ${place}` : null,
-    category: cat && categoryName(cat) !== title ? `${cat.icon ? cat.icon + ' ' : ''}${categoryName(cat)}` : null,
-    merchant: mer && mer.name !== title ? mer.name : null,
-    event: showEvent && ev && !ev.deleted_at ? `${ev.icon ?? '🧳'} ${ev.name}` : null,
-    time: localTime(e.spent_at),
+  const n = spreadDays(e);
+  // los datos que se muestran como íconos llevan una explicación al tocarlos
+  const parts: Record<ListField, Seg | null> = {
+    group: group ? { text: `👥 ${group.name}`, hint: t('Compartido en el grupo «{name}»', { name: group.name }) } : null,
+    paidBy: group ? { text: `💳 ${payer}`, hint: e.paid_by === me ? t('Pagaste tú') : t('Pagó {who}', { who: payer }) } : null,
+    myShare:
+      myPart != null
+        ? { text: `👤 ${formatMoney(myPart, e.currency)}`, hint: t('Tu parte: {x}', { x: formatMoney(myPart, e.currency) }) }
+        : null,
+    spread: n > 1 ? { text: `↔ ${n}`, hint: t('Repartido en {n}', { n: plural(n, 'día', 'días') }) } : null,
+    noAverage: e.exclude_from_average ? { text: '⊘', hint: t('No cuenta en el promedio diario') } : null,
+    note: e.note ? { text: e.note } : null,
+    place: place ? { text: `${flagFor(e.country_code, e.country)} ${place}` } : null,
+    category: cat && categoryName(cat) !== title ? { text: `${cat.icon ? cat.icon + ' ' : ''}${categoryName(cat)}` } : null,
+    merchant: mer && mer.name !== title ? { text: mer.name } : null,
+    event: ev && !ev.deleted_at ? { text: `${ev.icon ?? '🧳'} ${ev.name}` } : null,
+    time: { text: localTime(e.spent_at) },
     currency: null,
   };
-  const n = spreadDays(e);
-  const flags: Seg[] = [
-    ...(n > 1 ? [{ text: `↔ ${n}`, hint: t('Repartido en {n}', { n: plural(n, 'día', 'días') }) }] : []),
-    ...(e.exclude_from_average ? [{ text: '⊘', hint: t('No cuenta en el promedio diario') }] : []),
-  ];
   const segs: Seg[] = [
-    ...shared,
-    ...flags,
-    ...fields.map((f) => parts[f]).filter((x): x is string => !!x).map((text) => ({ text })),
+    ...(showDate ? [{ text: formatShortDay(localDay(e.spent_at)) }] : []),
+    ...fields.map((f) => parts[f]).filter((x): x is Seg => !!x),
   ];
   const showConverted = fields.includes('currency') && e.currency !== e.base_currency;
   return (

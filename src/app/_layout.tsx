@@ -5,16 +5,26 @@ import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { colors } from '../components/ui';
 import { HintHost } from '../components/Hint';
+import { AlertHost } from '../components/Budget';
 import { LoginScreen, RecoveryCodeScreen, ResetPasswordScreen, UnlockScreen } from '../components/AuthScreens';
 import { getLocales } from 'expo-localization';
+import { useBudgetWatch } from '../lib/budgetWatch';
 import { store, useStoreVersion } from '../lib/db';
 import { applyLanguage, setDeviceLanguage, t } from '../lib/i18n';
+import { useGroupAlertOpen } from '../lib/groupWatch';
 import { SessionProvider, useSession } from '../lib/session';
 
 setDeviceLanguage(getLocales()[0]?.languageCode);
 
+/** Avisos de límites de gasto (fase 3). */
+function BudgetWatch() {
+  useBudgetWatch();
+  return null;
+}
+
 function Gate() {
   useStoreVersion();
+  useGroupAlertOpen();
   // el idioma se aplica antes de pintar; al cambiarlo se vuelve a montar la navegación
   const language = applyLanguage(store.settings.language);
   const { ready, session, localOnly, keyState, recoveryCode, passwordRecovery } = useSession();
@@ -31,6 +41,8 @@ function Gate() {
     if (recoveryCode) return <RecoveryCodeScreen />;
   }
   return (
+    <>
+    <BudgetWatch />
     <Stack key={language} screenOptions={{ headerTintColor: colors.primary, contentStyle: { backgroundColor: colors.bg } }}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="expense/[id]" options={{ title: t('Gasto'), presentation: 'modal' }} />
@@ -43,6 +55,7 @@ function Gate() {
       <Stack.Screen name="bank/review" options={{ title: t('Revisar importación') }} />
       <Stack.Screen name="bank/rules" options={{ title: t('Reglas de categorización') }} />
     </Stack>
+    </>
   );
 }
 
@@ -53,6 +66,7 @@ export default function RootLayout() {
         <StatusBar style="dark" />
         <Gate />
         <HintHost />
+        <AlertHost />
       </SessionProvider>
     </SafeAreaProvider>
   );

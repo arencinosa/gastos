@@ -202,7 +202,57 @@ describe('campos de la lista', () => {
     f = toggleField(f, 'time');
     expect(f).toEqual(['note', 'category', 'place', 'time']);
     expect(toggleField(f, 'note')).toEqual(['category', 'place', 'time']);
-    expect(listFieldOrder(['place']).map((x) => `${x.field}:${x.on}`).slice(0, 3)).toEqual(['place:true', 'note:false', 'category:false']);
+    expect(listFieldOrder(['place']).map((x) => `${x.field}:${x.on}`).slice(0, 3)).toEqual(['place:true', 'group:false', 'paidBy:false']);
+  });
+
+  it('los datos del grupo forman parte de la lista; las listas guardadas antes los reciben delante', async () => {
+    const { effectiveListFields, DEFAULT_LIST_FIELDS, LIST_FIELDS_VERSION } = await import('../listFields');
+    expect(effectiveListFields(undefined, undefined)).toBe(DEFAULT_LIST_FIELDS);
+    expect(DEFAULT_LIST_FIELDS.slice(0, 3)).toEqual(['group', 'paidBy', 'myShare']);
+    // lista de la versión 1: se mostraban siempre, así que siguen visibles
+    expect(effectiveListFields(['place', 'note'], undefined)).toEqual(['group', 'paidBy', 'myShare', 'spread', 'noAverage', 'place', 'note']);
+    // guardada con la versión actual: se respeta aunque oculte los del grupo
+    expect(effectiveListFields(['note', 'myShare'], LIST_FIELDS_VERSION)).toEqual(['note', 'myShare']);
+  });
+});
+
+describe('orden de la lista', () => {
+  const lookups = async () => {
+    const { buildSections } = await import('../listSort');
+    const groups: Record<string, { name: string }> = { g1: { name: 'Familia' }, g2: { name: 'Amigos' } };
+    const events: Record<string, { name: string; icon: string; start_date: string; deleted_at: string | null }> = {
+      e1: { name: 'Japón', icon: '🗾', start_date: '2026-03-01', deleted_at: null },
+      e2: { name: 'Roma', icon: '🏛', start_date: '2026-05-01', deleted_at: null },
+    };
+    const l = {
+      group: (gid: string) => groups[gid],
+      event: (eid: string) => events[eid],
+      category: (e: Expense) => (e.category_id ? { name: e.category_id, icon: null } : undefined),
+      mine: (e: Expense) => e.amount_base ?? 0,
+      labels: { personal: 'Personales', noEvent: 'Sin evento', noCategory: 'Sin categoría', byAmount: 'Por importe' },
+    };
+    return (list: Expense[], sort: Parameters<typeof buildSections>[1]) => buildSections(list, sort, l);
+  };
+  const list = [
+    exp('a', { spent_at: '2026-03-10T15:00:00Z', group_id: 'g1', event_id: 'e1', category_id: 'Comida', amount: 30, amount_base: 30 }),
+    exp('b', { spent_at: '2026-03-11T15:00:00Z', event_id: 'e2', category_id: 'Comida', amount: 5, amount_base: 5 }),
+    exp('c', { spent_at: '2026-03-10T16:00:00Z', group_id: 'g2', amount: 80, amount_base: 80 }),
+    exp('d', { spent_at: '2026-03-12T15:00:00Z', category_id: 'Taxi', amount: 20, amount_base: 20 }),
+  ];
+  const ids = (s: { data: Expense[] }[]) => s.map((x) => x.data.map((e) => e.id).join(''));
+
+  it('por fecha, grupo, evento, categoría e importe', async () => {
+    const build = await lookups();
+    expect(ids(build(list, 'date'))).toEqual(['d', 'b', 'ca']);
+    const byGroup = build(list, 'group');
+    expect(byGroup.map((s) => s.title)).toEqual(['Amigos', 'Familia', 'Personales']);
+    expect(ids(byGroup)).toEqual(['c', 'a', 'db']);
+    const byEvent = build(list, 'event');
+    expect(byEvent.map((s) => `${s.icon ?? ''}${s.title}`)).toEqual(['🏛Roma', '🗾Japón', 'Sin evento']);
+    const byCat = build(list, 'category');
+    expect(byCat.map((s) => `${s.title}:${s.total}`)).toEqual(['Comida:35', 'Taxi:20', 'Sin categoría:80']);
+    expect(ids(build(list, 'amount'))).toEqual(['cadb']);
+    expect(build([], 'amount')).toEqual([]);
   });
 });
 

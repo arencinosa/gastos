@@ -1,5 +1,6 @@
 import type { LangPref } from './i18n';
 import type { ListField } from './listFields';
+import type { ListSort } from './listSort';
 import { mergeRow } from './merge';
 import { TABLES, type GroupInfo, type SyncRow, type TableName, type Tables } from './types';
 
@@ -24,6 +25,10 @@ export interface Settings {
   categoriesVersion?: number;
   /** Datos visibles en la lista de gastos, en orden. */
   listFields?: ListField[];
+  /** Versión de listFields (ver LIST_FIELDS_VERSION). */
+  listFieldsVersion?: number;
+  /** Cómo se ordena y agrupa la lista de gastos. */
+  listSort?: ListSort;
   /** Última modificación de las preferencias sincronizadas, y si falta subirla. */
   prefsUpdatedAt?: string;
   prefsDirty?: boolean;
@@ -35,6 +40,12 @@ export interface Settings {
   displayName?: string | null;
   /** Idioma de la interfaz: el del dispositivo o uno elegido. */
   language?: LangPref;
+  /** Avisar cuando otro miembro añade un gasto en un grupo (por defecto sí). */
+  groupAlerts?: boolean;
+  /** Fase 3: avisar al acercarse o pasar los límites (por defecto sí). */
+  budgetAlerts?: boolean;
+  /** Avisos de límites ya mostrados (clave -> fecha), para no repetirlos. */
+  budgetAlertsShown?: Record<string, string>;
 }
 
 const DEFAULT_SETTINGS: Settings = {
