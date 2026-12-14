@@ -168,6 +168,12 @@ CI (`.github/workflows/ci.yml`) ejecuta en cada pull request y en `main`: `npm c
 La app se distribuye sin tiendas: una web estática (que en iPhone se instala con "Añadir a pantalla de inicio") y
 un APK de Android.
 
+### Migraciones nuevas
+
+Créalas con `npm run migracion -- <nombre>`, que les da una versión que no choca con la de otras ramas, y sigue
+las reglas de [CLAUDE.md](CLAUDE.md): en una rama, solo añadir; nunca tocar una ya fusionada. La CI rechaza un PR
+con versiones repetidas o anteriores a la última de `main`.
+
 ### Antes de publicar
 
 1. Crea `.env` con el proyecto de Supabase de producción (o déjalo sin `.env` para usar el de
