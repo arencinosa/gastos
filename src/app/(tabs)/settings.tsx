@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Linking, Switch, Text, View } from 'react-native';
 import { NotifyPermissionPrompt } from '../../components/Budget';
 import { showInAppAlert } from '../../lib/budgetWatch';
-import { notify, requestNotifyPermission } from '../../lib/notify';
+import { notify, notifyPermission, requestNotifyPermission } from '../../lib/notify';
 import { Button, Card, Chip, ChipRow, colors, Field, Label, Muted, Row, Screen } from '../../components/ui';
 import { DEFAULT_RECEIPT_MODEL, RECEIPT_MODELS } from '../../lib/claude';
 import { expensesToCsv } from '../../lib/csv';
@@ -119,9 +119,20 @@ export default function SettingsScreen() {
                 title={t('Probar aviso')}
                 onPress={async () => {
                   await requestNotifyPermission();
+                  const perm = await notifyPermission();
                   const title = t('Aviso de prueba');
-                  const body = t('Así te llegarán los avisos de límites en este dispositivo.');
-                  if (!(await notify(title, body, { key: 'test' }))) showInAppAlert({ title, body });
+                  const sent = await notify(title, t('Así te llegarán los avisos de límites en este dispositivo.'), { key: `test:${Date.now()}` });
+                  // siempre se confirma dentro de la app, con lo que pasó
+                  showInAppAlert({
+                    title,
+                    body: sent
+                      ? t('Notificación enviada. Si no la ves, revisa que el sistema permita las notificaciones de esta app o del navegador (y el modo «No molestar»).')
+                      : perm === 'denied'
+                        ? t('Las notificaciones están bloqueadas: los avisos se mostrarán así, dentro de la app. Para recibirlas fuera, permítelas en los ajustes del navegador o del sistema.')
+                        : perm === 'unsupported'
+                          ? t('Este navegador no admite notificaciones: los avisos se mostrarán así, dentro de la app.')
+                          : t('No se pudo mostrar la notificación: los avisos se mostrarán así, dentro de la app.'),
+                  });
                 }}
               />
             </View>

@@ -538,4 +538,8 @@ export const EN: Record<string, string> = {
   "Las notificaciones están bloqueadas para esta app. Actívalas en los ajustes del sistema o del navegador; mientras tanto, los avisos se muestran dentro de la app.": "Notifications are blocked for this app. Turn them on in your system or browser settings; until then, alerts are shown inside the app.",
   "Este dispositivo aún no tiene permiso para notificar.": "This device doesn't have permission to send notifications yet.",
   "🔔 Activar notificaciones": "🔔 Turn on notifications",
+  "Notificación enviada. Si no la ves, revisa que el sistema permita las notificaciones de esta app o del navegador (y el modo «No molestar»).": "Notification sent. If you don't see it, check that your system allows notifications from this app or browser (and Do Not Disturb).",
+  "Las notificaciones están bloqueadas: los avisos se mostrarán así, dentro de la app. Para recibirlas fuera, permítelas en los ajustes del navegador o del sistema.": "Notifications are blocked: alerts will be shown like this, inside the app. To get them outside the app, allow them in your browser or system settings.",
+  "Este navegador no admite notificaciones: los avisos se mostrarán así, dentro de la app.": "This browser doesn't support notifications: alerts will be shown like this, inside the app.",
+  "No se pudo mostrar la notificación: los avisos se mostrarán así, dentro de la app.": "The notification couldn't be shown: alerts will be shown like this, inside the app.",
 };
