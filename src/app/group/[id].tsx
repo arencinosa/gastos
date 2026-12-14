@@ -277,7 +277,7 @@ export default function GroupScreen() {
       <Card>
         <SectionTitle>{t('Gastos del grupo')}</SectionTitle>
         {expenses.slice(0, 100).map((e) => (
-          <ExpenseRow key={e.id} e={e} />
+          <ExpenseRow key={e.id} e={e} hide={['group']} />
         ))}
         {!expenses.length ? <Muted>{t('Aún no hay gastos compartidos.')}</Muted> : null}
       </Card>

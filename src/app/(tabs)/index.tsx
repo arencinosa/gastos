@@ -1,19 +1,21 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { RefreshControl, SectionList, Text, TextInput, View } from 'react-native';
+import { RefreshControl, ScrollView, SectionList, Text, TextInput, View } from 'react-native';
 import { BudgetBanner } from '../../components/Budget';
 import { ExpenseRow } from '../../components/ExpenseRow';
 import { Fab } from '../../components/Fab';
 import { SyncBadge } from '../../components/SyncBadge';
-import { colors, styles } from '../../components/ui';
+import { Chip, colors, styles } from '../../components/ui';
 import { formatDay, localDay, localMonth } from '../../lib/dates';
+import { buildSections, LIST_SORTS, type ListSort } from '../../lib/listSort';
+import { setSyncedPrefs } from '../../lib/prefs';
 import { store, useStoreVersion } from '../../lib/db';
 import { useSession } from '../../lib/session';
 import { formatMoney, round2 } from '../../lib/money';
 import { myShareIn } from '../../lib/splits';
 import { expandSpread } from '../../lib/spread';
 import type { Expense } from '../../lib/types';
-import { t } from '../../lib/i18n';
+import { categoryName, t } from '../../lib/i18n';
 
 export default function ExpensesScreen() {
   const v = useStoreVersion();
@@ -21,6 +23,7 @@ export default function ExpensesScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const { syncNow } = useSession();
   const base = store.settings.baseCurrency;
+  const sort: ListSort = store.settings.listSort ?? 'date';
 
   const { sections, monthTotal, todayTotal } = useMemo(() => {
     const term = q.trim().toLowerCase();
@@ -35,6 +38,7 @@ export default function ExpensesScreen() {
         store.get('merchants', e.merchant_id)?.name,
         store.get('categories', e.category_id)?.name,
         store.get('events', e.event_id)?.name,
+        store.group(e.group_id)?.name,
         e.note,
         e.city,
         e.country,
@@ -44,11 +48,6 @@ export default function ExpensesScreen() {
         .toLowerCase();
       return hay.includes(term);
     };
-    const byDay = new Map<string, Expense[]>();
-    for (const e of all.filter(matches)) {
-      const d = localDay(e.spent_at);
-      byDay.set(d, [...(byDay.get(d) ?? []), e]);
-    }
     const today = localDay(new Date());
     const month = localMonth(new Date());
     let monthTotal = 0;
@@ -64,14 +63,19 @@ export default function ExpensesScreen() {
     return {
       monthTotal: round2(monthTotal),
       todayTotal: round2(todayTotal),
-      sections: [...byDay.entries()].map(([day, data]) => ({
-        day,
-        total: round2(data.reduce((s, e) => s + mine(e), 0)),
-        data,
-      })),
+      sections: buildSections(all.filter(matches), sort, {
+        group: (id) => store.group(id),
+        event: (id) => store.get('events', id),
+        category: (e) => {
+          const c = store.get('categories', e.category_id) ?? e.category_snapshot ?? undefined;
+          return c ? { name: categoryName(c), icon: c.icon } : undefined;
+        },
+        mine,
+        labels: { personal: t('Personales'), noEvent: t('Sin evento'), noCategory: t('Sin categoría'), byAmount: t('Mayor importe primero') },
+      }),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [v, q]);
+  }, [v, q, sort]);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -103,15 +107,23 @@ export default function ExpensesScreen() {
               onChangeText={setQ}
               style={[styles.input, { marginBottom: 8 }]}
             />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, alignItems: 'center' }}>
+              <Text style={styles.muted}>{t('Ordenar por')}</Text>
+              {LIST_SORTS.map((o) => (
+                <Chip key={o.key} label={t(o.label)} selected={sort === o.key} onPress={() => setSyncedPrefs(store, { listSort: o.key })} />
+              ))}
+            </ScrollView>
           </View>
         }
         renderSectionHeader={({ section }) => (
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingTop: 14, paddingBottom: 2 }}>
-            <Text style={{ fontWeight: '700', color: colors.text }}>{formatDay(section.day)}</Text>
+            <Text style={{ fontWeight: '700', color: colors.text, flex: 1 }} numberOfLines={1}>
+              {section.day ? formatDay(section.day) : `${section.icon ? section.icon + ' ' : ''}${section.title}`}
+            </Text>
             <Text style={{ color: colors.muted }}>{formatMoney(section.total, base)}</Text>
           </View>
         )}
-        renderItem={({ item }) => <ExpenseRow e={item} />}
+        renderItem={({ item }) => <ExpenseRow e={item} showDate={sort !== 'date'} hide={sort === 'event' ? ['event'] : sort === 'group' ? ['group'] : []} />}
         ListEmptyComponent={
           <Text style={[styles.muted, { textAlign: 'center', marginTop: 40 }]}>
             {q ? t('Nada coincide con la búsqueda.') : t('Aún no hay gastos. Pulsa + para registrar el primero.')}

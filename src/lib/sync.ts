@@ -4,7 +4,7 @@ import { localDay } from './dates';
 import { fetchRate, fxKey } from './fx';
 import { toBase } from './money';
 import type { LocalStore } from './store';
-import { TABLES, type SyncRow, type TableName } from './types';
+import { TABLES, type Expense, type SyncRow, type TableName } from './types';
 
 /** Margen para no perder filas confirmadas fuera de orden en el servidor. */
 const OVERLAP_MS = 2 * 60 * 1000;
@@ -13,6 +13,8 @@ const PAGE = 500;
 export interface SyncResult {
   pushed: number;
   pulled: number;
+  /** Gastos recibidos que el dispositivo no tenía. */
+  newExpenses: Expense[];
 }
 
 /** Lo único que el servidor ve en claro de cada fila. */
@@ -88,7 +90,12 @@ export async function push(sb: SupabaseClient, store: LocalStore, keyFor: KeyFor
   return n;
 }
 
-export async function pull(sb: SupabaseClient, store: LocalStore, keyFor: KeyFor): Promise<number> {
+export async function pull(
+  sb: SupabaseClient,
+  store: LocalStore,
+  keyFor: KeyFor,
+  onNew?: (expenses: Expense[]) => void,
+): Promise<number> {
   let n = 0;
   for (const t of TABLES) {
     const cursor = store.settings.cursors[t];
@@ -101,6 +108,7 @@ export async function pull(sb: SupabaseClient, store: LocalStore, keyFor: KeyFor
       if (error) throw new Error(`Error al descargar ${t}: ${error.message}`);
       const rows = (data ?? []) as unknown as (ServerRow & { synced_at: string })[];
       const plain = rows.map((r) => decryptRow(t, r, keyFor)).filter((r): r is SyncRow => r != null);
+      if (onNew && t === 'expenses') onNew(plain.filter((r) => !store.get('expenses', r.id)) as Expense[]);
       store.applyRemote(t as TableName, plain as never);
       n += plain.length;
       if (rows.length) {
@@ -180,7 +188,8 @@ export async function fillMissingRates(store: LocalStore): Promise<number> {
 export async function syncAll(sb: SupabaseClient, store: LocalStore, keyFor: KeyFor): Promise<SyncResult> {
   await fillMissingRates(store);
   const pushed = await push(sb, store, keyFor);
-  const pulled = await pull(sb, store, keyFor);
+  const newExpenses: Expense[] = [];
+  const pulled = await pull(sb, store, keyFor, (rows) => newExpenses.push(...rows));
   await store.flush();
-  return { pushed, pulled };
+  return { pushed, pulled, newExpenses };
 }

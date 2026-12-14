@@ -2,12 +2,15 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { openJson, sealJson } from './crypto';
 import type { LangPref } from './i18n';
 import type { ListField } from './listFields';
+import type { ListSort } from './listSort';
 import type { LocalStore } from './store';
 import { t } from './i18n';
 
 /** Preferencias que se sincronizan entre dispositivos (cifradas). */
 export interface SyncedPrefs {
   listFields?: ListField[];
+  listFieldsVersion?: number;
+  listSort?: ListSort;
   language?: LangPref;
 }
 
@@ -23,7 +26,8 @@ export async function syncPrefs(sb: SupabaseClient, store: LocalStore, userId: s
   const localAt = store.settings.prefsUpdatedAt ?? null;
   const aad = `prefs:${userId}`;
   if (store.settings.prefsDirty && localAt && (!remoteAt || Date.parse(localAt) >= Date.parse(remoteAt))) {
-    const prefs: SyncedPrefs = { listFields: store.settings.listFields, language: store.settings.language };
+    const { listFields, listFieldsVersion, listSort, language } = store.settings;
+    const prefs: SyncedPrefs = { listFields, listFieldsVersion, listSort, language };
     const { error: upErr } = await sb
       .from('profiles')
       .update({ prefs: sealJson(key, prefs, aad), prefs_updated_at: localAt })

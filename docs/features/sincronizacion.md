@@ -14,7 +14,7 @@ igual sin conexión. Los cambios quedan en una cola y se suben al recuperar la c
 - **Conflictos**: gana la edición más reciente (`updated_at`).
 - **Borrados lógicos** (`deleted_at`), para que también lleguen a los otros dispositivos.
 - Se sincronizan gastos, eventos, categorías y comercios, además de los grupos y las preferencias (como los
-  [datos visibles de la lista](lista-de-gastos.md#datos-visibles)).
+  [datos visibles](lista-de-gastos.md#datos-visibles) y el [orden](lista-de-gastos.md#ordenar) de la lista).
 
 ## Al momento
 

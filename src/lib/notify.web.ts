@@ -32,7 +32,13 @@ export async function requestNotifyPermission(): Promise<boolean> {
   }
 }
 
-export async function notify(title: string, body: string, data: Record<string, string>, onOpen?: () => void): Promise<boolean> {
+export async function notify(
+  title: string,
+  body: string,
+  data: Record<string, string>,
+  onOpen?: () => void,
+  _channel?: 'limits' | 'groups',
+): Promise<boolean> {
   try {
     const N = api();
     if (!N || N.permission !== 'granted') return false;

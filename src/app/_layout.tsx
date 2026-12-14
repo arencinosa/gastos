@@ -11,6 +11,7 @@ import { getLocales } from 'expo-localization';
 import { useBudgetWatch } from '../lib/budgetWatch';
 import { store, useStoreVersion } from '../lib/db';
 import { applyLanguage, setDeviceLanguage, t } from '../lib/i18n';
+import { useGroupAlertOpen } from '../lib/groupWatch';
 import { SessionProvider, useSession } from '../lib/session';
 
 setDeviceLanguage(getLocales()[0]?.languageCode);
@@ -23,6 +24,7 @@ function BudgetWatch() {
 
 function Gate() {
   useStoreVersion();
+  useGroupAlertOpen();
   // el idioma se aplica antes de pintar; al cambiarlo se vuelve a montar la navegación
   const language = applyLanguage(store.settings.language);
   const { ready, session, localOnly, keyState, recoveryCode, passwordRecovery } = useSession();
