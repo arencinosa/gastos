@@ -5,6 +5,8 @@ import type { ListField } from './listFields';
 import type { ListSort } from './listSort';
 import type { LocalStore } from './store';
 import { t } from './i18n';
+import { mergeSent, pruneSent } from './budget';
+import { localDay } from './dates';
 
 /** Preferencias que se sincronizan entre dispositivos (cifradas). */
 export interface SyncedPrefs {
@@ -12,34 +14,65 @@ export interface SyncedPrefs {
   listFieldsVersion?: number;
   listSort?: ListSort;
   language?: LangPref;
+  /** Avisos de límites ya mostrados (clave -> fecha), unidos entre dispositivos. */
+  alertsShown?: Record<string, string>;
 }
 
 export function setSyncedPrefs(store: LocalStore, patch: SyncedPrefs, now = new Date()): void {
   store.setSettings({ ...patch, prefsUpdatedAt: now.toISOString(), prefsDirty: true });
 }
 
-/** Sube o baja las preferencias: gana la última modificación. */
-export async function syncPrefs(sb: SupabaseClient, store: LocalStore, userId: string, key: Uint8Array): Promise<void> {
+/**
+ * Sube o baja las preferencias: gana la última modificación. Los avisos de
+ * límites ya mostrados van en el mismo bloque cifrado, pero se unen (no gana
+ * uno u otro), para que un aviso visto en un dispositivo, o antes de cerrar
+ * sesión, no se repita.
+ */
+export async function syncPrefs(sb: SupabaseClient, store: LocalStore, userId: string, key: Uint8Array, now = new Date()): Promise<void> {
   const { data, error } = await sb.from('profiles').select('prefs, prefs_updated_at').eq('id', userId).maybeSingle();
   if (error) throw new Error(t('Error al leer preferencias: {e}', { e: error.message }));
   const remoteAt = (data?.prefs_updated_at as string | null) ?? null;
   const localAt = store.settings.prefsUpdatedAt ?? null;
   const aad = `prefs:${userId}`;
-  if (store.settings.prefsDirty && localAt && (!remoteAt || Date.parse(localAt) >= Date.parse(remoteAt))) {
+  let remote: SyncedPrefs | null = null;
+  let unreadable = false;
+  if (data?.prefs)
+    try {
+      remote = openJson<SyncedPrefs>(key, data.prefs as string, aad);
+    } catch {
+      // preferencias ilegibles: se conservan las locales y no se pisan
+      unreadable = true;
+    }
+  const today = localDay(now);
+  const remoteShown = remote?.alertsShown ?? {};
+  const shown = mergeSent(store.settings.budgetAlertsShown ?? {}, remoteShown, today);
+
+  const localWins = !!(store.settings.prefsDirty && localAt && (!remoteAt || Date.parse(localAt) >= Date.parse(remoteAt)));
+  const remoteWins = !localWins && !!remote && !!remoteAt && (!localAt || Date.parse(remoteAt) > Date.parse(localAt));
+  if (remoteWins) {
+    const { alertsShown: _ignored, ...rest } = remote!;
+    store.setSettings({ ...rest, prefsUpdatedAt: remoteAt!, prefsDirty: false });
+  }
+  const shownChanged = !sameKeys(shown, pruneSent(remoteShown, today));
+  if (localWins || (shownChanged && !unreadable)) {
     const { listFields, listFieldsVersion, listSort, language } = store.settings;
-    const prefs: SyncedPrefs = { listFields, listFieldsVersion, listSort, language };
+    const prefs: SyncedPrefs = { listFields, listFieldsVersion, listSort, language, alertsShown: shown };
+    const at = localWins ? localAt : (store.settings.prefsUpdatedAt ?? remoteAt);
     const { error: upErr } = await sb
       .from('profiles')
-      .update({ prefs: sealJson(key, prefs, aad), prefs_updated_at: localAt })
+      .update({ prefs: sealJson(key, prefs, aad), prefs_updated_at: at })
       .eq('id', userId);
     if (upErr) throw new Error(t('Error al guardar preferencias: {e}', { e: upErr.message }));
-    store.setSettings({ prefsDirty: false });
-  } else if (data?.prefs && remoteAt && (!localAt || Date.parse(remoteAt) > Date.parse(localAt))) {
-    try {
-      const prefs = openJson<SyncedPrefs>(key, data.prefs as string, aad);
-      store.setSettings({ ...prefs, prefsUpdatedAt: remoteAt, prefsDirty: false });
-    } catch {
-      // preferencias ilegibles: se conservan las locales
-    }
+    if (localWins) store.setSettings({ prefsDirty: false });
   }
+  // se une con lo actual: mientras se subía pudo mostrarse otro aviso
+  store.setSettings({
+    budgetAlertsShown: mergeSent(store.settings.budgetAlertsShown ?? {}, shown, today),
+    alertsReadyFor: userId,
+  });
+}
+
+function sameKeys(a: Record<string, string>, b: Record<string, string>): boolean {
+  const ka = Object.keys(a);
+  return ka.length === Object.keys(b).length && ka.every((k) => b[k] === a[k]);
 }

@@ -288,6 +288,64 @@ describe('preferencias sincronizadas', () => {
   });
 });
 
+describe('avisos de límites ya mostrados', () => {
+  const fakeSb = () => {
+    const row: Record<string, unknown> = { prefs: null, prefs_updated_at: null };
+    const sb = {
+      from: () => ({
+        select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { ...row }, error: null }) }) }),
+        update: (patch: Record<string, unknown>) => ({
+          eq: async () => {
+            Object.assign(row, patch);
+            return { error: null };
+          },
+        }),
+      }),
+    } as never;
+    return { sb, row };
+  };
+  const now = new Date('2026-12-14T12:00:00');
+
+  it('sobreviven a cerrar sesión y pasan a otros dispositivos', async () => {
+    const { syncPrefs } = await import('../prefs');
+    const { randomBytes } = await import('@noble/hashes/utils.js');
+    const key = randomBytes(32);
+    const { sb, row } = fakeSb();
+    const phone = await newStore();
+    phone.setSettings({ userId: 'u1', budgetAlertsShown: { 'e1:total:500:80': '2026-12-14' } });
+    await syncPrefs(sb, phone, 'u1', key, now);
+    expect(phone.settings.alertsReadyFor).toBe('u1');
+    expect(String(row.prefs)).not.toContain('e1:total');
+    // al cerrar sesión se borra todo; al volver, la lista vuelve del servidor
+    await phone.reset();
+    expect(phone.settings.budgetAlertsShown).toBeUndefined();
+    expect(phone.settings.alertsReadyFor).toBeUndefined();
+    phone.setSettings({ userId: 'u1' });
+    await syncPrefs(sb, phone, 'u1', key, now);
+    expect(phone.settings.budgetAlertsShown).toEqual({ 'e1:total:500:80': '2026-12-14' });
+    expect(phone.settings.alertsReadyFor).toBe('u1');
+  });
+
+  it('se unen entre dispositivos sin perder ninguno ni pisar las preferencias', async () => {
+    const { setSyncedPrefs, syncPrefs } = await import('../prefs');
+    const { randomBytes } = await import('@noble/hashes/utils.js');
+    const key = randomBytes(32);
+    const { sb } = fakeSb();
+    const phone = await newStore();
+    const web = await newStore();
+    setSyncedPrefs(phone, { listFields: ['place'] }, new Date('2026-12-14T10:00:00Z'));
+    phone.setSettings({ budgetAlertsShown: { a: '2026-12-14' } });
+    await syncPrefs(sb, phone, 'u1', key, now);
+    web.setSettings({ budgetAlertsShown: { b: '2026-12-13', old: '2026-01-01' } });
+    await syncPrefs(sb, web, 'u1', key, now);
+    expect(web.settings.listFields).toEqual(['place']);
+    expect(web.settings.budgetAlertsShown).toEqual({ a: '2026-12-14', b: '2026-12-13' });
+    await syncPrefs(sb, phone, 'u1', key, now);
+    expect(phone.settings.budgetAlertsShown).toEqual({ a: '2026-12-14', b: '2026-12-13' });
+    expect(phone.settings.listFields).toEqual(['place']);
+  });
+});
+
 describe('gastos repartidos y promedio diario', () => {
   const at = (day: string) => new Date(`${day}T12:00:00`).toISOString();
   const lookups = { categories: new Map(), merchants: new Map(), events: new Map() };

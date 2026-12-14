@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
 import { useEffect } from 'react';
-import { budgetStatus, newAlerts, pruneSent, sentKeys, type BudgetStatus } from './budget';
+import { budgetStatus, mergeSent, newAlerts, sentKeys, type BudgetStatus } from './budget';
 import { localDay } from './dates';
 import { store } from './db';
 import { eventAmount, eventCurrency } from './events';
 import { formatMoney } from './money';
 import { notify, onNotificationOpen } from './notify';
+import { hasBackend } from './supabase';
 import type { TripEvent } from './types';
 
 export interface InAppAlert {
@@ -44,6 +45,9 @@ let running = false;
 /** Revisa los límites y avisa de los que se han alcanzado desde la última vez. */
 export async function checkBudgets(): Promise<void> {
   if (running || store.settings.budgetAlerts === false) return;
+  // con cuenta, se espera a saber qué avisos se mostraron ya (en este u otro dispositivo)
+  const { userId, alertsReadyFor } = store.settings;
+  if (hasBackend && userId && alertsReadyFor !== userId) return;
   running = true;
   try {
     const today = localDay(new Date());
@@ -51,15 +55,18 @@ export async function checkBudgets(): Promise<void> {
     const base = store.settings.baseCurrency;
     const alerts = newAlerts(store.all('events'), eventBudgetStatus, sent, today, (ev) => (n) => formatMoney(n, eventCurrency(ev, base)));
     if (!alerts.length) return;
-    const next = { ...pruneSent(sent, today) };
+    // se guardan como mostrados antes de avisar: si la app se cierra a medias
+    // (p. ej. con la petición de permiso abierta) no se repiten al volver.
+    const next: Record<string, string> = {};
+    for (const a of alerts) for (const k of sentKeys(a)) next[k] = today;
+    store.setSettings({ budgetAlertsShown: mergeSent(store.settings.budgetAlertsShown ?? {}, next, today) });
+    await store.flush();
     for (const a of alerts) {
       const open = () => router.push(`/event/${a.eventId}`);
       // sin permiso (o si falla), el aviso se muestra dentro de la app
       const shown = await notify(a.title, a.body, { key: a.key, eventId: a.eventId }, open);
       if (!shown) showInAppAlert({ title: a.title, body: a.body, onPress: open });
-      for (const k of sentKeys(a)) next[k] = today;
     }
-    store.setSettings({ budgetAlertsShown: next });
   } finally {
     running = false;
   }
