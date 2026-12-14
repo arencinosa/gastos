@@ -59,6 +59,7 @@ Cada funcionalidad tiene su propio documento:
 | [Eventos y viajes](docs/features/eventos.md) | Viajes con fechas, foto, lugares, moneda propia, tarjetas de resumen y análisis |
 | [Límites y avisos](docs/features/limites-y-avisos.md) | Límite por evento con límite diario automático y ajustable, ritmo, presupuestos mensuales y anuales (total y por categoría) y avisos en umbrales configurables |
 | [Balances](docs/features/balances.md) | Resúmenes por día, semana, mes, evento, categoría, país, ciudad y comercio, con desglose |
+| [Informe mensual](docs/features/informe-mensual.md) | Resumen automático al empezar cada mes, histórico de todos los meses y envío por correo |
 | [Objetivos de ahorro](docs/features/objetivos-de-ahorro.md) | Metas con fecha límite opcional, aportes y retiradas, progreso, cuánto apartar al mes y si vas al ritmo |
 | [Grupos y gastos compartidos](docs/features/grupos.md) | Invitaciones, quién pagó, repartos, saldos, mínimo de transferencias y avisos de gastos nuevos |
 | [Navegación](docs/features/navegacion.md) | Menú siempre a mano (barra lateral o abajo, con nombres o solo íconos) y flecha de volver también tras recargar |
@@ -175,7 +176,9 @@ un APK de Android.
 1. Crea `.env` con el proyecto de Supabase de producción (o déjalo sin `.env` para usar el de
    `src/lib/supabase.ts`) y, si hay web publicada, `EXPO_PUBLIC_WEB_URL`.
 2. Aplica en ese proyecto las migraciones nuevas (`npx supabase db push`) **antes** de publicar la versión que las
-   necesita.
+   necesita, y publica las funciones de `supabase/functions/` (`npx supabase functions deploy`). El envío del
+   informe mensual por correo necesita además el secreto `RESEND_API_KEY` (ver
+   [Informe mensual](docs/features/informe-mensual.md#puesta-en-marcha-del-envío-automático)).
 3. Comprueba que la confirmación por correo esté activada y que la URL de la web esté en **Authentication → URL
    Configuration**.
 4. Sube `version` en `app.json` si quieres distinguir la versión.
