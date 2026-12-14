@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { computeBalance, type BalanceFilter, type BalanceRow, type Dimension, type Lookups } from '../lib/balances';
+import { deltaOf, type Delta } from '../lib/compare';
 import { formatMoney } from '../lib/money';
 import { flagOf } from '../lib/places';
 import type { Expense } from '../lib/types';
@@ -12,6 +13,13 @@ import { t } from '../lib/i18n';
 const PALETTE = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
 const OTHER = '#9CA3AF';
 const MAX_SLICES = 7;
+
+/** Periodo con el que comparar (p. ej. el mismo tramo del mes anterior). */
+export interface AnalysisCompare {
+  filter: BalanceFilter;
+  /** Cómo se llama ese periodo («Mes anterior (1–14 nov)»). */
+  label: string;
+}
 
 export interface AnalysisOption {
   dim: Dimension;
@@ -97,6 +105,7 @@ export function Analysis({
   onOpen,
   right,
   collapsed,
+  compare,
 }: {
   expenses: Expense[];
   lookups: Lookups;
@@ -109,10 +118,18 @@ export function Analysis({
   right?: ReactNode;
   /** Solo el título, sin el gráfico. */
   collapsed?: boolean;
+  /** Si se da, cada fila y el total muestran cuánto cambian respecto a ese periodo. */
+  compare?: AnalysisCompare;
 }) {
   const [dim, setDim] = useState<Dimension>(options[0].dim);
   const result = computeBalance(expenses, dim, lookups, filter, valueOf);
   const slices = slicesOf(result.rows, result.total, dim);
+  const prev = compare ? computeBalance(expenses, dim, lookups, compare.filter, valueOf) : null;
+  // las semanas o días de un periodo no tienen pareja en el otro: ahí solo se compara el total
+  const perRow = !!prev && dim !== 'day' && dim !== 'week' && dim !== 'month';
+  const prevByKey = new Map(prev?.rows.map((r) => [r.key, r.total]) ?? []);
+  const rowDelta = (s: Slice): Delta | null => (perRow && !s.other ? deltaOf(s.row.total, prevByKey.get(s.row.key) ?? 0) : null);
+  const totalDelta = prev ? deltaOf(result.total, prev.total) : null;
   const label = (s: Slice) =>
     dim === 'country' && !s.other ? `${flagOf(s.row.key.length === 2 ? s.row.key : null)} ${s.row.label}` : `${s.row.icon ? s.row.icon + ' ' : ''}${s.row.label}`;
   return (
@@ -145,18 +162,42 @@ export function Analysis({
                     <Text style={{ color: colors.muted, fontSize: 13, width: 42, textAlign: 'right' }}>
                       {Math.round(s.fraction * 100)}%
                     </Text>
+                    {perRow ? <DeltaText delta={rowDelta(s)} width={58} /> : null}
                     <Text style={{ color: colors.text, fontSize: 14, fontWeight: '600', minWidth: 80, textAlign: 'right' }}>
                       {formatMoney(s.row.total, currency)}
                       {onOpen && !s.other ? <Text style={{ color: colors.muted }}>{' ›'}</Text> : null}
                     </Text>
                   </Pressable>
                 ))}
+                {prev && compare ? (
+                  <View
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 8, marginTop: 4, borderTopWidth: 1, borderTopColor: colors.border }}
+                  >
+                    <Text style={{ flex: 1, color: colors.muted, fontSize: 13 }} numberOfLines={2}>
+                      {compare.label}: {formatMoney(prev.total, currency)}
+                    </Text>
+                    <DeltaText delta={totalDelta} />
+                  </View>
+                ) : null}
               </View>
             </View>
           )}
         </>
       )}
     </View>
+  );
+}
+
+/** Diferencia con el periodo anterior («▲ 12%» en rojo, «▼ 5%» en verde). */
+export function DeltaText({ delta, width, size = 12 }: { delta: Delta | null; width?: number; size?: number }) {
+  return (
+    <Text
+      style={{ color: delta?.color ?? colors.muted, fontSize: size, fontWeight: '600', width, textAlign: 'right' }}
+      numberOfLines={1}
+      accessibilityLabel={delta?.label}
+    >
+      {delta?.text ?? ''}
+    </Text>
   );
 }
 
