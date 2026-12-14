@@ -6,6 +6,7 @@ import { DateField } from '../../components/DateField';
 import { PlacePicker, placeFromGeo } from '../../components/PlacePicker';
 import { ReceiptCapture, ReceiptViewer, type PendingReceipt, type ReceiptResult } from '../../components/ReceiptCapture';
 import { draftFromSplit, splitFromDraft, SplitEditor, type SplitDraft } from '../../components/SplitEditor';
+import { showUndo } from '../../components/Hint';
 import { Button, Card, Chip, ChipRow, colors, Field, Label, Muted, Row, Screen, styles } from '../../components/ui';
 import { addDays, combineLocal, formatDay, formatRange, isValidDay, isValidTime, localDay, localTime } from '../../lib/dates';
 import { newId, store, useStoreVersion } from '../../lib/db';
@@ -14,6 +15,7 @@ import { fetchRate, fxKey } from '../../lib/fx';
 import { currentPlace } from '../../lib/location';
 import { normalizeMerchant } from '../../lib/merchants';
 import { deletePhoto, photoBase64, savePhoto } from '../../lib/photos';
+import { formatTags, parseTags, tagKey, tagsInUse, toggleTagText } from '../../lib/tags';
 import { findDuplicates } from '../../lib/receipts';
 import { amountInput, formatMoney, parseAmount, toBase } from '../../lib/money';
 import { flagFor } from '../../lib/places';
@@ -22,6 +24,7 @@ import { resolveCountryCode } from '../../lib/countries';
 import { validateSplit } from '../../lib/splits';
 import { fillMissingRates } from '../../lib/sync';
 import { frequencyLabel, generateRecurring, RECURRENCE_OPTIONS, templateFrom } from '../../lib/recurring';
+import { restoreExpense, trashExpense } from '../../lib/trash';
 import type { Category, Expense, Place, RecurringFrequency } from '../../lib/types';
 import { categoryName, t } from '../../lib/i18n';
 
@@ -67,6 +70,7 @@ export default function ExpenseForm() {
   const [chosenEventId, setEventId] = useState<string | null>(existing ? existing.event_id : (params.event ?? null));
   const [eventTouched, setEventTouched] = useState(!isNew || !!params.event);
   const [note, setNote] = useState(existing?.note ?? '');
+  const [tagsText, setTagsText] = useState(formatTags(existing?.tags));
   const [spread, setSpread] = useState((existing?.spread_days ?? 1) > 1);
   const [spreadText, setSpreadText] = useState(String(Math.max(existing?.spread_days ?? 2, 2)));
   const [noAverage, setNoAverage] = useState(!!existing?.exclude_from_average);
@@ -118,6 +122,9 @@ export default function ExpenseForm() {
   const incomeCats = allCategories.filter((c) => c.kind === 'income');
   const events = store.all('events').sort((a, b) => b.start_date.localeCompare(a.start_date));
   const suggested = isValidDay(day) ? suggestEvent(events, day) : null;
+  // etiquetas ya usadas, para añadirlas con un toque (las más usadas primero)
+  const knownTags = useMemo(() => tagsInUse(store.all('expenses')).slice(0, 12).map((x) => x.tag), []);
+  const typedTags = parseTags(tagsText);
 
   // Ubicación automática al crear un gasto.
   useEffect(() => {
@@ -397,6 +404,7 @@ export default function ExpenseForm() {
       ...place,
       country_code: resolveCountryCode(place.country_code, place.country),
       note: note.trim() || null,
+      tags: typedTags.length ? typedTags : null,
       source,
       receipt_id: finalReceiptId,
       receipt_mime: finalReceiptId ? receiptMime : null,
@@ -432,9 +440,10 @@ export default function ExpenseForm() {
 
   const remove = () => {
     if (!existing) return;
-    if (existing.receipt_id && existing.owner_id)
-      void deletePhoto(existing.receipt_id, existing.owner_id, existing.group_id).catch(() => undefined);
-    store.remove('expenses', existing.id);
+    // va a la papelera con su recibo: se puede deshacer aquí mismo o recuperar desde Ajustes
+    const id = existing.id;
+    trashExpense(store, id);
+    showUndo(t('Gasto movido a la papelera'), () => restoreExpense(store, id));
     close(params);
   };
 
@@ -442,6 +451,17 @@ export default function ExpenseForm() {
     return (
       <Screen>
         <Muted>{t('Este gasto ya no existe.')}</Muted>
+      </Screen>
+    );
+  if (existing?.deleted_at)
+    return (
+      <Screen>
+        <Muted>{existing.purged_at ? t('Este gasto ya no existe.') : t('Este gasto está en la papelera.')}</Muted>
+        {existing.purged_at ? null : (
+          <View style={{ marginTop: 12 }}>
+            <Button title={t('Recuperar')} onPress={() => restoreExpense(store, existing.id)} />
+          </View>
+        )}
       </Screen>
     );
 
@@ -584,6 +604,28 @@ export default function ExpenseForm() {
           </View>
         ) : null}
         <Field label={t('Nota')} value={note} onChangeText={setNote} placeholder={t('Opcional')} />
+        <Field
+          label={t('Etiquetas')}
+          value={tagsText}
+          onChangeText={setTagsText}
+          placeholder={t('Ej. #deducible #trabajo')}
+          autoCapitalize="none"
+          autoCorrect={false}
+        />
+        {knownTags.length ? (
+          <View style={{ marginTop: -6, marginBottom: 12 }}>
+            <ChipRow>
+              {knownTags.map((tag) => (
+                <Chip
+                  key={tagKey(tag)}
+                  label={`#${tag}`}
+                  selected={typedTags.some((x) => tagKey(x) === tagKey(tag))}
+                  onPress={() => setTagsText(toggleTagText(tagsText, tag))}
+                />
+              ))}
+            </ChipRow>
+          </View>
+        ) : null}
         <Label>{t('Recibo')}</Label>
         {receiptId || pendingReceipt ? (
           <Row style={{ flexWrap: 'wrap' }}>
