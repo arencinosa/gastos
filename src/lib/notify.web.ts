@@ -14,6 +14,13 @@ const api = (): WebNotificationApi | null =>
     ? ((globalThis as Record<string, unknown>).Notification as WebNotificationApi)
     : null;
 
+export type NotifyPermission = 'granted' | 'denied' | 'default' | 'unsupported';
+
+export async function notifyPermission(): Promise<NotifyPermission> {
+  const N = api();
+  return N ? N.permission : 'unsupported';
+}
+
 export async function requestNotifyPermission(): Promise<boolean> {
   try {
     const N = api();

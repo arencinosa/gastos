@@ -531,4 +531,11 @@ export const EN: Record<string, string> = {
   "La clave empieza por «sk-ant-».": "The key starts with “sk-ant-”.",
   "Crear una clave en console.anthropic.com": "Create a key at console.anthropic.com",
   "Modelo": "Model",
+  "Probar aviso": "Test alert",
+  "Aviso de prueba": "Test alert",
+  "Así te llegarán los avisos de límites en este dispositivo.": "This is how limit alerts will reach you on this device.",
+  "Este navegador no admite notificaciones: los avisos se muestran dentro de la app.": "This browser doesn't support notifications: alerts are shown inside the app.",
+  "Las notificaciones están bloqueadas para esta app. Actívalas en los ajustes del sistema o del navegador; mientras tanto, los avisos se muestran dentro de la app.": "Notifications are blocked for this app. Turn them on in your system or browser settings; until then, alerts are shown inside the app.",
+  "Este dispositivo aún no tiene permiso para notificar.": "This device doesn't have permission to send notifications yet.",
+  "🔔 Activar notificaciones": "🔔 Turn on notifications",
 };

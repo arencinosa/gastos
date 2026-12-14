@@ -1,14 +1,14 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { levelTone, pacePerDay, type BudgetStatus, type DayBudget } from '../lib/budget';
-import { eventBudgetStatus } from '../lib/budgetWatch';
+import { eventBudgetStatus, setInAppAlertListener, type InAppAlert } from '../lib/budgetWatch';
 import { formatDay, localDay } from '../lib/dates';
 import { store } from '../lib/db';
 import { eventCurrency, eventStatus } from '../lib/events';
 import { t } from '../lib/i18n';
 import { formatMoney, parseAmount, plural, round2 } from '../lib/money';
-import { requestNotifyPermission } from '../lib/notify';
+import { notifyPermission, requestNotifyPermission, type NotifyPermission } from '../lib/notify';
 import type { EventBudget, TripEvent } from '../lib/types';
 import { Sheet } from './Sheet';
 import { Button, colors, Field, Muted, Row, SectionTitle } from './ui';
@@ -174,6 +174,7 @@ export function BudgetCard({ ev, s, onEdit }: { ev: TripEvent; s: BudgetStatus; 
           {t('{n} aún sin convertir a {c} no cuentan todavía.', { n: plural(s.unconverted, 'gasto', 'gastos'), c: cur })}
         </Text>
       ) : null}
+      {store.settings.budgetAlerts !== false ? <NotifyPermissionPrompt /> : null}
     </View>
   );
 }
@@ -287,6 +288,80 @@ export function BudgetBanner() {
           </Pressable>
         );
       })}
+    </View>
+  );
+}
+
+/** Muestra los avisos de límites dentro de la app, arriba, hasta tocarlos o a los 10 s. */
+export function AlertHost() {
+  const [items, setItems] = useState<(InAppAlert & { id: number })[]>([]);
+  useEffect(() => {
+    let n = 0;
+    setInAppAlertListener((a) => {
+      const id = ++n;
+      setItems((xs) => [...xs, { ...a, id }]);
+      setTimeout(() => setItems((xs) => xs.filter((x) => x.id !== id)), 10000);
+    });
+    return () => setInAppAlertListener(null);
+  }, []);
+  if (!items.length) return null;
+  return (
+    <View style={{ position: 'absolute', top: 48, left: 12, right: 12, alignItems: 'center', gap: 8 }} pointerEvents="box-none">
+      {items.map((a) => (
+        <Pressable
+          key={a.id}
+          accessibilityRole="alert"
+          onPress={() => {
+            setItems((xs) => xs.filter((x) => x.id !== a.id));
+            a.onPress?.();
+          }}
+          style={{
+            width: '100%',
+            maxWidth: 480,
+            backgroundColor: '#1B1F24F2',
+            borderRadius: 12,
+            paddingHorizontal: 14,
+            paddingVertical: 10,
+          }}
+        >
+          <Text style={{ color: '#fff', fontWeight: '700', fontSize: 15 }}>🔔 {a.title}</Text>
+          <Text style={{ color: '#fff', fontSize: 14, marginTop: 2 }}>{a.body}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+/**
+ * Botón para activar las notificaciones si aún no hay permiso. Tiene que
+ * pedirse con un toque: los navegadores ignoran la petición si no.
+ */
+export function NotifyPermissionPrompt({ compact }: { compact?: boolean }) {
+  const [perm, setPerm] = useState<NotifyPermission | null>(null);
+  useEffect(() => {
+    void notifyPermission().then(setPerm);
+  }, []);
+  if (!perm || perm === 'granted') return null;
+  if (perm === 'unsupported')
+    return <Muted style={{ marginTop: 6 }}>{t('Este navegador no admite notificaciones: los avisos se muestran dentro de la app.')}</Muted>;
+  if (perm === 'denied')
+    return (
+      <Text style={{ color: colors.warn, marginTop: 6 }}>
+        {t('Las notificaciones están bloqueadas para esta app. Actívalas en los ajustes del sistema o del navegador; mientras tanto, los avisos se muestran dentro de la app.')}
+      </Text>
+    );
+  return (
+    <View style={{ marginTop: 8 }}>
+      {compact ? null : <Muted style={{ marginBottom: 6 }}>{t('Este dispositivo aún no tiene permiso para notificar.')}</Muted>}
+      <Button
+        small
+        kind="secondary"
+        title={t('🔔 Activar notificaciones')}
+        onPress={async () => {
+          await requestNotifyPermission();
+          setPerm(await notifyPermission());
+        }}
+      />
     </View>
   );
 }
