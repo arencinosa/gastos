@@ -135,6 +135,28 @@ All,2026-03-11,Deposit,PAYROLL,posted,Credit,800.00
     ]);
   });
 
+  it('Wealthsimple: cabeceras con guion bajo, tipo, estado, moneda y categoría del banco', () => {
+    const csv = `transaction_date,account_name,transaction_type,status,merchant,amount,currency,notes,category,tags
+2026-12-11,Wealthsimple credit card,Purchase,Completed,Piri-Piri Longue-Pointe,-77.73,CAD,,Restaurants,
+2026-12-10,Wealthsimple credit card,Purchase,Completed,Esso Couche-Tard1265,-10.11,CAD,,"Gas, parking, and tolls",
+2026-12-09,Wealthsimple credit card,Refund,Completed,Ryanair     000000Yuc8Tb0,167.93,CAD,,Flights,
+2026-12-09,Wealthsimple credit card,Purchase,Declined,Garage Auto St Leonard,-68.99,CAD,,Maintenance,
+`;
+    const s = parseStatement(csv, { credit: true });
+    expect(s.currency).toBe('CAD');
+    expect(s.signGuessed).toBe(false);
+    expect(s.txns.map((x) => [x.date, x.amount, x.description, x.bankCategory])).toEqual([
+      ['2026-12-11', -77.73, 'Piri-Piri Longue-Pointe', 'Restaurants'],
+      ['2026-12-10', -10.11, 'Esso Couche-Tard1265', 'Gas, parking, and tolls'],
+      ['2026-12-09', 167.93, 'Ryanair 000000Yuc8Tb0', 'Flights'],
+    ]);
+    const categories = [cat('res', 'Restaurantes'), cat('tra', 'Transporte'), cat('vue', 'Vuelos')];
+    const ctx = { rules: [], merchants: [], categories };
+    expect(s.txns.map((x) => categorize(x.description, ctx, x.bankCategory).categoryId)).toEqual(['res', 'tra', 'vue']);
+    expect(prettyName('Esso Couche-Tard1265')).toBe('Esso Couche Tard');
+    expect(prettyName('Ryanair     000000Yuc8Tb0')).toBe('Ryanair');
+  });
+
   it('fechas día/mes detectadas por el contenido y huellas estables', () => {
     const csv = `Date,Description,Amount
 25/03/2026,CAFE X,-3.00

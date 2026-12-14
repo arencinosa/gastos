@@ -17,6 +17,8 @@ export interface BankTxn {
   /** Negativo = gasto o cargo; positivo = ingreso, abono o pago de la tarjeta. */
   amount: number;
   description: string;
+  /** Categoría que da el propio banco (Wealthsimple, BNC...), como pista. */
+  bankCategory?: string | null;
 }
 
 export interface BankStatement {
@@ -271,9 +273,11 @@ const norm = (s: string) =>
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
+    .replace(/[_-]+/g, ' ') // "transaction_date" (Wealthsimple)
+    .replace(/\s+/g, ' ')
     .trim();
 
-type Role = 'date' | 'posted' | 'desc' | 'amount' | 'debit' | 'credit' | 'type' | 'ref' | 'account';
+type Role = 'date' | 'posted' | 'desc' | 'amount' | 'debit' | 'credit' | 'type' | 'ref' | 'account' | 'currency' | 'status' | 'category';
 
 /** Qué representa cada columna según su cabecera (en inglés, francés o español). */
 function headerRole(h: string): Role | null {
@@ -281,6 +285,9 @@ function headerRole(h: string): Role | null {
   if (!s) return null;
   if (/^(posted|posting) date|date (d'inscription|de comptabilisation|de report)|fecha de (registro|contabilizacion)/.test(s)) return 'posted';
   if (/(^|\b)(transaction )?date|^date|fecha|^jour/.test(s) && !/balance|solde/.test(s)) return 'date';
+  if (/^(currency|devise|moneda)$/.test(s)) return 'currency';
+  if (/^(status|statut|estado)$/.test(s)) return 'status';
+  if (/^(category|categorie|categoria)$/.test(s)) return 'category';
   if (/^type|transaction type|type of transaction|type d'operation|tipo/.test(s)) return 'type';
   if (/debit|withdraw|retrait|paid out|money out|cargo|^sortie/.test(s)) return 'debit';
   if (/credit|deposit|depot|paid in|money in|abono|^entree/.test(s) && !/card|carte/.test(s)) return 'credit';
@@ -300,6 +307,9 @@ interface Layout {
   type: number | null;
   ref: number | null;
   account: number[];
+  currencyCol: number | null;
+  status: number | null;
+  category: number | null;
   /** Moneda de la columna de importe ("CAD$" en RBC). */
   currency: string | null;
 }
@@ -334,6 +344,9 @@ function layoutFromHeader(header: string[], body: string[][], accountCurrency: s
     type: idx('type') >= 0 ? idx('type') : null,
     ref: idx('ref') >= 0 ? idx('ref') : null,
     account: all('account'),
+    currencyCol: idx('currency') >= 0 ? idx('currency') : null,
+    status: idx('status') >= 0 ? idx('status') : null,
+    category: idx('category') >= 0 ? idx('category') : null,
     currency,
   };
 }
@@ -385,11 +398,11 @@ function layoutWithoutHeader(rows: string[][]): Layout | null {
     if (b !== a + 1) continue;
     const exclusive = rows.every((r) => !((r[a] ?? '').trim() && (r[b] ?? '').trim()));
     const used = rows.filter((r) => (r[a] ?? '').trim() || (r[b] ?? '').trim()).length / rows.length;
-    if (exclusive && used > 0.9) return { date, desc, amount: null, debit: a, credit: b, type: null, ref: null, account: [], currency: null };
+    if (exclusive && used > 0.9) return { date, desc, amount: null, debit: a, credit: b, type: null, ref: null, account: [], currencyCol: null, status: null, category: null, currency: null };
   }
   const amount = after[0] ?? numeric[0];
   if (amount == null) return null;
-  return { date, desc, amount, debit: null, credit: null, type: null, ref: null, account: [], currency: null };
+  return { date, desc, amount, debit: null, credit: null, type: null, ref: null, account: [], currencyCol: null, status: null, category: null, currency: null };
 }
 
 export function parseBankCsv(text: string, opts: { credit?: boolean; currency?: string | null } = {}): BankStatement {
@@ -415,7 +428,14 @@ export function parseBankCsv(text: string, opts: { credit?: boolean; currency?: 
   const seen = new Map<string, number>();
   const txns: BankTxn[] = [];
   let last4: string | null = null;
+  let fileCurrency = layout.currency;
   for (const r of body) {
+    // movimientos rechazados o anulados no son gastos
+    if (layout.status != null && /declin|rejet|refus|cancel|annul|fail|echou/.test(norm(r[layout.status] ?? ''))) continue;
+    if (layout.currencyCol != null && !fileCurrency) {
+      const c = (r[layout.currencyCol] ?? '').trim().toUpperCase();
+      if (/^[A-Z]{3}$/.test(c)) fileCurrency = c;
+    }
     const date = parseBankDate(r[layout.date] ?? '', order);
     if (!date) continue;
     let amount: number | null;
@@ -429,8 +449,8 @@ export function parseBankCsv(text: string, opts: { credit?: boolean; currency?: 
       if (amount == null) continue;
       if (layout.type != null) {
         const ty = norm(r[layout.type] ?? '');
-        if (/debit|retrait|withdraw|purchase|achat|cargo/.test(ty)) amount = -Math.abs(amount);
-        else if (/credit|depot|deposit|payment|paiement|abono/.test(ty)) amount = Math.abs(amount);
+        if (/debit|retrait|withdraw|purchase|achat|cargo|compra/.test(ty)) amount = -Math.abs(amount);
+        else if (/credit|depot|deposit|payment|paiement|abono|refund|rembourse|reembolso/.test(ty)) amount = Math.abs(amount);
       }
     }
     const description = layout.desc
@@ -441,7 +461,8 @@ export function parseBankCsv(text: string, opts: { credit?: boolean; currency?: 
     const given = layout.ref != null ? (r[layout.ref] ?? '').trim() : '';
     const ref = given ? `r${given}` : fingerprint(date, amount, description, seen);
     for (const i of layout.account) last4 ??= last4Of(r[i] ?? '');
-    txns.push({ ref, date, amount, description });
+    const bankCategory = layout.category != null ? (r[layout.category] ?? '').trim() || null : null;
+    txns.push(bankCategory ? { ref, date, amount, description, bankCategory } : { ref, date, amount, description });
   }
   if (!txns.length) throw new Error(t('No se encontraron movimientos con fecha en el archivo.'));
 
@@ -452,7 +473,7 @@ export function parseBankCsv(text: string, opts: { credit?: boolean; currency?: 
     const positive = txns.filter((x) => x.amount > 0).length;
     if (positive > txns.length * 0.6) for (const x of txns) x.amount = -x.amount;
   }
-  return { format: 'csv', currency: layout.currency, last4, txns, signGuessed: single };
+  return { format: 'csv', currency: fileCurrency, last4, txns, signGuessed: single };
 }
 
 /** Invierte el signo de todos los movimientos (si el banco usa el criterio contrario). */

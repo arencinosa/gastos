@@ -30,6 +30,7 @@ export function cleanDescription(description: string): string {
     .replace(/[_*/\\]+/g, ' ');
   for (const re of NOISE) s = s.replace(re, ' ');
   s = normalizeMerchant(s)
+    .replace(/\b([a-z]{3,})\d+\b/g, '$1') // "tard1265" → "tard"
     .replace(/\b[a-z]*\d[a-z\d]*\b/g, ' ') // referencias como "c12345" o "4521ab"
     .replace(/\s+/g, ' ')
     .trim();
@@ -114,6 +115,37 @@ const HINTS: [RegExp, string][] = [
   [/\b(payroll|paie|salaire|salary|depot de paie|pay deposit)\b/, 'Salario'],
 ];
 
+/** Categorías que dan algunos bancos (Wealthsimple, BNC...) → nombre de categoría por defecto. */
+const BANK_CATEGORIES: [RegExp, string][] = [
+  [/restaurant|dining|fast food|food|restauration|repas/, 'Restaurantes'],
+  [/coffee|cafe/, 'Cafés'],
+  [/alcohol|bars?\b|alcool/, 'Bebidas'],
+  [/grocer|supermarket|epicerie|alimentation|mercado/, 'Mercado'],
+  [/flight|airline|vol|avion/, 'Vuelos'],
+  [/hotel|lodging|accommodation|hebergement/, 'Alojamiento'],
+  [/gas|fuel|parking|toll|transport|transit|taxi|rideshare|essence|stationnement|carburant/, 'Transporte'],
+  [/entertainment|streaming|divertissement|loisir/, 'Entretenimiento'],
+  [/travel|voyage/, 'Turismo'],
+  [/shopping|retail|clothing|electronics|magasinage|vetements/, 'Shopping'],
+  [/fee|interest|frais|interet|tax/, 'Cargos e impuestos'],
+  [/salary|payroll|paie|salaire/, 'Salario'],
+];
+
+/** Categoría a partir de la que propone el banco en el propio extracto. */
+export function bankCategoryHint(bankCategory: string | null | undefined, categories: Category[]): Category | null {
+  if (!bankCategory) return null;
+  const s = bankCategory.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const live = categories.filter((x) => !x.deleted_at && !x.archived);
+  const same = live.find((c) => c.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase() === s);
+  if (same) return same;
+  for (const [re, name] of BANK_CATEGORIES) {
+    if (!re.test(s)) continue;
+    const c = live.find((x) => x.name.toLowerCase() === name.toLowerCase());
+    if (c) return c;
+  }
+  return null;
+}
+
 export function hintCategory(description: string, categories: Category[]): Category | null {
   const s = ` ${cleanDescription(description)} `;
   for (const [re, name] of HINTS) {
@@ -138,6 +170,7 @@ export interface Categorized {
 export function categorize(
   description: string,
   ctx: { rules: BankRule[]; merchants: Merchant[]; categories: Category[] },
+  bankCategory?: string | null,
 ): Categorized {
   const rule = findRule(ctx.rules, description);
   const name = rule?.name || prettyName(description);
@@ -145,6 +178,6 @@ export function categorize(
   const key = normalizeMerchant(name);
   const merchant = ctx.merchants.find((m) => !m.deleted_at && m.normalized_name === key && m.default_category_id);
   if (merchant) return { categoryId: merchant.default_category_id, name: merchant.name, source: 'merchant', ignore: false, rule: null };
-  const hint = hintCategory(description, ctx.categories);
+  const hint = bankCategoryHint(bankCategory, ctx.categories) ?? hintCategory(description, ctx.categories);
   return { categoryId: hint?.id ?? null, name, source: hint ? 'hint' : null, ignore: false, rule: null };
 }

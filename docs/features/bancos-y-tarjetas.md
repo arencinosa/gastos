@@ -15,7 +15,7 @@ si se quiere, los últimos 4 dígitos para reconocerla. Bancos previstos:
 
 | Banco | Moneda |
 | --- | --- |
-| RBC, BNC, MBNA, CIBC, Desjardins, Scotiabank | CAD |
+| RBC, BNC, MBNA, CIBC, Desjardins, Scotiabank, Wealthsimple | CAD |
 | RBC Bank (EE. UU.) | USD |
 | Otro banco | CAD o USD |
 
@@ -27,11 +27,14 @@ si se quiere, los últimos 4 dígitos para reconocerla. Bancos previstos:
   columnas de fecha, descripción e importe (una sola columna con signo, débito y crédito por separado, o tipo de
   movimiento más importe), las fechas en formato año-mes-día, mes/día/año o día/mes/año (lo deduce del archivo) y
   los importes con coma o punto decimal. Las pruebas cubren la forma de los CSV de RBC (columnas `CAD$` y `USD$`), CIBC y
-  Desjardins (sin cabecera), BNC (en francés, con punto y coma), MBNA y Scotiabank, con archivos de ejemplo: si el
+  Desjardins (sin cabecera), BNC (en francés, con punto y coma), MBNA y Scotiabank con archivos de ejemplo, y
+  Wealthsimple con las primeras líneas de un extracto real (cabeceras como `transaction_date`, tipo, estado y moneda): si el
   extracto real de algún banco no se reconoce, hay que añadir su caso a `src/lib/bankFormats.ts`.
 - Cuando el CSV tiene una sola columna de importe, cada banco usa su propio criterio de signo. En una tarjeta, si
   la mayoría de los importes son positivos, se entiende que son compras. En la revisión se pueden **invertir los
   signos** si la app se equivocó.
+- Si el CSV trae el estado del movimiento, los rechazados o anulados no se importan. Si trae la categoría del banco
+  (Wealthsimple), se usa como pista.
 - Los archivos en Windows-1252 (habitual en Desjardins y BNC) se leen con sus acentos.
 
 El extracto se lee y se procesa en el dispositivo: el archivo no se sube a ningún sitio.
@@ -77,7 +80,9 @@ La categoría propuesta sale de, por orden:
 1. **Tus reglas**: si la descripción contiene las palabras de una regla, se aplica su categoría (o se ignora el
    movimiento). Si varias coinciden, gana la más larga.
 2. **La categoría aprendida del comercio**, la misma que se usa al registrar a mano.
-3. **Pistas** para comercios frecuentes en Canadá (Tim Hortons → Cafés, IGA/Metro/Provigo → Mercado, SAQ → Bebidas,
+3. **La categoría que pone el banco** en el extracto, si la trae (Wealthsimple: Restaurants → Restaurantes, «Gas,
+   parking, and tolls» → Transporte, Flights → Vuelos…).
+4. **Pistas** para comercios frecuentes en Canadá (Tim Hortons → Cafés, IGA/Metro/Provigo → Mercado, SAQ → Bebidas,
    Uber/STM/Opus → Transporte, Netflix → Entretenimiento, depósito de nómina → Salario…).
 
 Las reglas se aprenden solas:

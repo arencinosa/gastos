@@ -16,6 +16,7 @@ export const INSTITUTIONS: InstitutionInfo[] = [
   { id: 'cibc', name: 'CIBC', currency: 'CAD', kind: 'bank' },
   { id: 'desjardins', name: 'Desjardins', currency: 'CAD', kind: 'bank' },
   { id: 'scotiabank', name: 'Scotiabank', currency: 'CAD', kind: 'bank' },
+  { id: 'wealthsimple', name: 'Wealthsimple', currency: 'CAD', kind: 'credit' },
   { id: 'rbc_us', name: 'RBC Bank (US)', currency: 'USD', kind: 'bank' },
   { id: 'other', name: 'Otro', currency: 'CAD', kind: 'bank' },
 ];

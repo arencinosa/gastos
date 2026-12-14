@@ -122,7 +122,7 @@ export interface Expense extends SyncRow {
 }
 
 /** Banco o emisor de la tarjeta (fase 5). */
-export type BankInstitution = 'rbc' | 'bnc' | 'mbna' | 'cibc' | 'desjardins' | 'scotiabank' | 'rbc_us' | 'other';
+export type BankInstitution = 'rbc' | 'bnc' | 'mbna' | 'cibc' | 'desjardins' | 'scotiabank' | 'wealthsimple' | 'rbc_us' | 'other';
 
 /** Cuenta bancaria o tarjeta de la que se importan extractos (fase 5). */
 export interface BankAccount extends SyncRow {

@@ -102,7 +102,7 @@ export function buildProposals(ctx: ImportContext, txns: BankTxn[]): Proposal[] 
   const proposals: Proposal[] = txns.map((txn) => {
     const key = refKey(account, txn);
     const done = imported.has(key) || ignored.has(key);
-    const c = categorize(txn.description, { rules, merchants, categories });
+    const c = categorize(txn.description, { rules, merchants, categories }, txn.bankCategory);
     const category = categories.find((x) => x.id === c.categoryId);
     let action: ProposalAction = 'new';
     if (c.ignore) action = 'ignore';
