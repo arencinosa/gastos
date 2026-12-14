@@ -19,6 +19,8 @@ o se puede completar después.
 | Lugar | País y ciudad, con bandera. |
 | Nota | Texto libre. |
 
+Los gastos también pueden llegar de un extracto del banco, ya categorizados. Ver [Bancos y tarjetas](bancos-y-tarjetas.md).
+
 ## Lugar automático
 
 Al crear un gasto, la app toma el país y la ciudad del GPS (con permiso de ubicación), y se pueden editar. También

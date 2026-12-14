@@ -62,6 +62,7 @@ Cada funcionalidad tiene su propio documento:
 | [Privacidad y cuenta](docs/features/privacidad-y-cuenta.md) | Cifrado de extremo a extremo, código de recuperación |
 | [Exportar a CSV](docs/features/exportar-csv.md) | Todos los gastos o los de un evento, compatible con Excel |
 | [Idiomas](docs/features/idiomas.md) | Español, inglés y francés: idioma del dispositivo o elegido, con fechas, importes y categorías traducidos |
+| [Bancos y tarjetas](docs/features/bancos-y-tarjetas.md) | Importar extractos CSV/OFX de RBC, BNC, MBNA, CIBC, Desjardins, Scotiabank y Wealthsimple, conciliarlos con los gastos ya registrados y categorizarlos con reglas que aprenden |
 
 En desarrollo, en pull requests abiertos (se documentarán aquí al fusionarse):
 [límites por evento y avisos](https://github.com/arencinosa/gastos/pull/4) y
