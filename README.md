@@ -57,7 +57,7 @@ Cada funcionalidad tiene su propio documento:
 | [Categorías](docs/features/categorias.md) | Categorías de gasto e ingreso con íconos, editables y aprendidas por comercio |
 | [Lista de gastos](docs/features/lista-de-gastos.md) | Inicio con búsqueda, resumen, orden por fecha, grupo, evento, categoría o importe, datos visibles configurables (también los del grupo) y selección de varios gastos para pasarlos a un evento o grupo |
 | [Eventos y viajes](docs/features/eventos.md) | Viajes con fechas, foto, lugares, moneda propia, tarjetas de resumen, análisis y búsqueda de gastos en sus fechas |
-| [Límites y avisos](docs/features/limites-y-avisos.md) | Límite por evento con límite diario automático y ajustable, ritmo, presupuesto mensual por categoría y avisos en umbrales configurables |
+| [Límites y avisos](docs/features/limites-y-avisos.md) | Límite por evento con límite diario automático y ajustable, ritmo, presupuestos mensuales y anuales (total y por categoría) y avisos en umbrales configurables |
 | [Balances](docs/features/balances.md) | Resúmenes por día, semana, mes, evento, categoría, país, ciudad y comercio, con desglose |
 | [Informe mensual](docs/features/informe-mensual.md) | Resumen automático al empezar cada mes, histórico de todos los meses y envío por correo |
 | [Objetivos de ahorro](docs/features/objetivos-de-ahorro.md) | Metas con fecha límite opcional, aportes y retiradas, progreso, cuánto apartar al mes y si vas al ritmo |
