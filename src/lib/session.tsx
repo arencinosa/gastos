@@ -18,7 +18,7 @@ import { seedCategoriesIfEmpty as seed, upgradeCategories } from './categories';
 import { refreshGroups } from './groups';
 import { activeKey, groupKey, setActiveKey } from './keyring';
 import { deleteAccountKey, loadAccountKey, saveAccountKey } from './keystore';
-import { supabase } from './supabase';
+import { recoveryFromUrl, supabase } from './supabase';
 import { syncPrefs } from './prefs';
 import { fillMissingRates, syncAll, type KeyFor } from './sync';
 import { notifyGroupExpenses } from './groupWatch';
@@ -84,7 +84,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // Estado de la clave, ligado al usuario al que pertenece.
   const [keyInfo, setKeyInfo] = useState<{ userId: string; state: KeyState; key: Uint8Array | null } | null>(null);
   const [recoveryCode, setRecoveryCode] = useState<string | null>(null);
-  const [passwordRecovery, setPasswordRecovery] = useState(false);
+  const [passwordRecovery, setPasswordRecovery] = useState(recoveryFromUrl);
   const [syncState, setSyncState] = useState<SyncState>(supabase ? 'idle' : 'local');
   const [lastSyncAt, setLastSyncAt] = useState<Date | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
