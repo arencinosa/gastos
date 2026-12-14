@@ -14,7 +14,7 @@ export type PickedReceipt =
   | { kind: 'pdf'; base64: string; mime: 'application/pdf'; name: string }
   | { kind: 'email'; email: ParsedEmail; name: string };
 
-/** Límite de tamaño: la API de Claude acepta hasta 32 MB por petición. */
+/** Límite de tamaño de los archivos de recibos. */
 const MAX_BYTES = 20 * 1024 * 1024;
 
 async function shrink(uri: string): Promise<string | null> {

@@ -3,10 +3,10 @@ import type { Category, Expense } from './types';
 
 /**
  * Fase 4: lógica pura de los recibos (sin red ni dispositivo), con pruebas.
- * La lectura con Claude está en claude.ts y el archivo cifrado en photos.ts.
+ * La lectura del texto está en ocr.ts y receiptText.ts, y el archivo cifrado en photos.ts.
  */
 
-/** Lo que Claude devuelve al leer un recibo (antes de validarlo). */
+/** Datos leídos de un recibo (antes de validarlos). */
 export interface ReceiptReading {
   is_receipt: boolean;
   total: number | null;
@@ -21,40 +21,6 @@ export interface ReceiptReading {
   city: string | null;
   is_refund: boolean;
 }
-
-/** Esquema JSON para la salida estructurada de Claude. */
-export const RECEIPT_SCHEMA = {
-  type: 'object',
-  additionalProperties: false,
-  required: [
-    'is_receipt',
-    'total',
-    'currency',
-    'date',
-    'time',
-    'merchant_raw',
-    'merchant',
-    'name',
-    'category',
-    'country_code',
-    'city',
-    'is_refund',
-  ],
-  properties: {
-    is_receipt: { type: 'boolean', description: 'false si no es un recibo, factura o confirmación de compra' },
-    total: { type: ['number', 'null'], description: 'Importe total pagado, positivo, con impuestos y propina' },
-    currency: { type: ['string', 'null'], description: 'Código ISO 4217 de la moneda, p. ej. CAD' },
-    date: { type: ['string', 'null'], description: 'Fecha de la compra, YYYY-MM-DD' },
-    time: { type: ['string', 'null'], description: 'Hora de la compra, HH:MM en 24 h' },
-    merchant_raw: { type: ['string', 'null'], description: 'Nombre del comercio tal como aparece' },
-    merchant: { type: ['string', 'null'], description: 'Nombre limpio y conocido del comercio' },
-    name: { type: ['string', 'null'], description: 'Descripción corta del gasto, en español' },
-    category: { type: ['string', 'null'], description: 'Una de las categorías dadas, exactamente como está escrita' },
-    country_code: { type: ['string', 'null'], description: 'Código ISO 3166-1 alfa-2 del país del comercio' },
-    city: { type: ['string', 'null'], description: 'Ciudad del comercio' },
-    is_refund: { type: 'boolean', description: 'true si es una devolución o reembolso' },
-  },
-} as const;
 
 /** Datos del recibo listos para rellenar el formulario. */
 export interface ReceiptFields {
@@ -78,7 +44,7 @@ function validDay(s: string | null): string | null {
   return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== s ? null : s;
 }
 
-/** Valida lo que devolvió Claude y lo lleva a las categorías y comercios del usuario. */
+/** Valida lo leído y lo lleva a las categorías y comercios del usuario. */
 export function toReceiptFields(
   r: Partial<ReceiptReading>,
   categories: Pick<Category, 'id' | 'name' | 'archived'>[],

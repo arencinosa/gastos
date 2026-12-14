@@ -16,19 +16,16 @@ el formulario; tú los revisas antes de guardar.
 
 ## Cómo se lee
 
-En **Ajustes › Lectura de recibos** hay dos opciones:
+Todo se lee **en el dispositivo**, gratis y sin cuentas: el recibo no sale de tu móvil u ordenador.
 
-- **En el dispositivo** (por defecto): gratis y privado. El texto de las fotos se saca con OCR
-  ([Tesseract](https://github.com/naptha/tesseract.js), inglés, francés y español) y el de los PDF con
-  [pdf.js](https://mozilla.github.io/pdf.js/); si el PDF es escaneado, también con OCR. Luego unas reglas buscan el
-  total («Total», «Montant», «Importe»…, sin subtotales ni impuestos), la fecha en varios formatos, la hora, el
-  comercio (las primeras líneas que no son dirección ni teléfono; en los correos, el remitente), la moneda y el país
-  (códigos postales, TPS/TVQ, símbolos), y adivinan la categoría por palabras clave. La primera vez se descargan el
-  lector y los idiomas (unos 6 MB, de jsDelivr); después funciona sin conexión. El recibo no sale del dispositivo.
-- **Con Claude**: más preciso con fotos difíciles, y sugiere también el nombre. Usa tu propia clave de API de
-  Anthropic ([console.anthropic.com](https://console.anthropic.com/settings/keys)) y el modelo que elijas (Opus 5.5
-  o Haiku 5.5). La llamada va directa del dispositivo a Anthropic: el servidor de la app nunca ve el recibo. La clave
-  se sincroniza cifrada entre tus dispositivos.
+- El texto de las fotos se saca con OCR ([Tesseract](https://github.com/naptha/tesseract.js), inglés, francés y
+  español) y el de los PDF con [pdf.js](https://mozilla.github.io/pdf.js/); si el PDF es escaneado, también con OCR.
+- Luego unas reglas buscan el total («Total», «Montant», «Importe»…, sin subtotales ni impuestos), la fecha en
+  varios formatos, la hora, el comercio (las primeras líneas que no son dirección ni teléfono; en los correos, el
+  remitente), la moneda y el país (códigos postales, TPS/TVQ, símbolos), y adivinan la categoría por palabras clave.
+- En el móvil corre en una vista web oculta, así que funciona en Expo Go; en la web, en un iframe oculto.
+- La primera vez se descargan el lector y los idiomas (unos 6 MB, de jsDelivr); después funciona sin conexión.
+- Con fotos torcidas, arrugadas o con poca luz puede fallar: revisa los datos antes de guardar.
 
 ## Recibos por correo
 
@@ -54,7 +51,6 @@ En **Ajustes › Lectura de recibos** hay dos opciones:
 
 - Lectura en el dispositivo: `src/lib/ocrEngine.ts` (página con Tesseract y pdf.js), `src/lib/ocr.ts`,
   `src/components/OcrHost.tsx` (WebView oculta) y `src/lib/receiptText.ts` (reglas)
-- Claude: `src/lib/claude.ts`
 - Validación, comercios, duplicados y correos: `src/lib/receipts.ts`; archivos: `src/lib/receiptFiles.ts`
 - Pantalla: `src/components/ReceiptCapture.tsx`, `src/app/expense/[id].tsx`
 - Pruebas: `src/lib/__tests__/receipts.test.ts`, `src/lib/__tests__/receiptText.test.ts`

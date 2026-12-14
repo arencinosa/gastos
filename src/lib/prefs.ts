@@ -9,10 +9,6 @@ import { t } from './i18n';
 export interface SyncedPrefs {
   listFields?: ListField[];
   language?: LangPref;
-  /** Clave de API de Anthropic para leer recibos: viaja cifrada con la clave de la cuenta. */
-  anthropicKey?: string | null;
-  receiptModel?: string | null;
-  receiptEngine?: 'device' | 'claude' | null;
 }
 
 export function setSyncedPrefs(store: LocalStore, patch: SyncedPrefs, now = new Date()): void {
@@ -27,8 +23,7 @@ export async function syncPrefs(sb: SupabaseClient, store: LocalStore, userId: s
   const localAt = store.settings.prefsUpdatedAt ?? null;
   const aad = `prefs:${userId}`;
   if (store.settings.prefsDirty && localAt && (!remoteAt || Date.parse(localAt) >= Date.parse(remoteAt))) {
-    const { listFields, language, anthropicKey, receiptModel, receiptEngine } = store.settings;
-    const prefs: SyncedPrefs = { listFields, language, anthropicKey, receiptModel, receiptEngine };
+    const prefs: SyncedPrefs = { listFields: store.settings.listFields, language: store.settings.language };
     const { error: upErr } = await sb
       .from('profiles')
       .update({ prefs: sealJson(key, prefs, aad), prefs_updated_at: localAt })

@@ -39,11 +39,6 @@ export interface Settings {
   budgetAlerts?: boolean;
   /** Avisos de límites ya mostrados (clave -> fecha), para no repetirlos. */
   budgetAlertsShown?: Record<string, string>;
-  /** Fase 4: clave de API de Anthropic para leer recibos (se sincroniza cifrada) y modelo. */
-  anthropicKey?: string | null;
-  receiptModel?: string | null;
-  /** Cómo se leen los recibos: en el dispositivo (por defecto) o con Claude. */
-  receiptEngine?: 'device' | 'claude' | null;
   /** Fotos y recibos guardados sin conexión, pendientes de subir. */
   pendingUploads?: { id: string; groupId: string | null }[];
 }

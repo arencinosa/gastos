@@ -1,12 +1,11 @@
 import { router } from 'expo-router';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { useState } from 'react';
-import { Linking, Switch, Text, View } from 'react-native';
+import { Switch, Text, View } from 'react-native';
 import { NotifyPermissionPrompt } from '../../components/Budget';
 import { showInAppAlert } from '../../lib/budgetWatch';
 import { notify, notifyPermission, requestNotifyPermission } from '../../lib/notify';
 import { Button, Card, Chip, ChipRow, colors, Field, Label, Muted, Row, Screen } from '../../components/ui';
-import { DEFAULT_RECEIPT_MODEL, RECEIPT_MODELS } from '../../lib/claude';
 import { expensesToCsv } from '../../lib/csv';
 import { localDay, localTime } from '../../lib/dates';
 import { store, useStoreVersion } from '../../lib/db';
@@ -140,8 +139,6 @@ export default function SettingsScreen() {
         ) : null}
       </Card>
 
-      <ReceiptSettings />
-
       <Card>
         <Label>{t('Lista de gastos')}</Label>
         <Muted style={{ marginBottom: 8 }}>{t('Qué se muestra bajo el nombre de cada gasto, y en qué orden. Se aplica en todos tus dispositivos.')}</Muted>
@@ -214,88 +211,5 @@ function DisplayName({ userId }: { userId: string | null }) {
       {status ? <Muted>{status}</Muted> : null}
       <Muted>{t('Este nombre no se cifra: lo ve el servidor, igual que tu correo.')}</Muted>
     </View>
-  );
-}
-
-/** Fase 4: cómo se leen los recibos (en el dispositivo o con Claude). */
-function ReceiptSettings() {
-  const saved = store.settings.anthropicKey ?? '';
-  const [draft, setDraft] = useState<string | null>(null);
-  const engine = store.settings.receiptEngine ?? 'device';
-  const model = store.settings.receiptModel ?? DEFAULT_RECEIPT_MODEL;
-  const value = draft ?? (saved ? '•'.repeat(12) + saved.slice(-4) : '');
-  const trimmed = draft?.trim() ?? '';
-  return (
-    <Card>
-      <Label>{t('Lectura de recibos')}</Label>
-      <ChipRow>
-        <Chip label={t('En el dispositivo')} selected={engine === 'device'} onPress={() => setSyncedPrefs(store, { receiptEngine: 'device' })} />
-        <Chip label={t('Con Claude')} selected={engine === 'claude'} onPress={() => setSyncedPrefs(store, { receiptEngine: 'claude' })} />
-      </ChipRow>
-      {engine === 'device' ? (
-        <Muted>
-          {t(
-            'Gratis y privado: el texto del recibo se lee en este dispositivo (OCR) y la app saca el total, la fecha y el comercio. La primera vez descarga el lector, unos 6 MB. Con fotos torcidas o arrugadas puede fallar: revisa los datos antes de guardar.',
-          )}
-        </Muted>
-      ) : (
-        <>
-          <Muted style={{ marginBottom: 8 }}>
-            {t(
-              'Más preciso, también con fotos difíciles, y sugiere nombre y categoría. Usa tu propia clave de API de Anthropic (cada recibo cuesta 1 o 2 céntimos con Opus). El recibo va directo de este dispositivo a Anthropic: el servidor de la app nunca lo ve. La clave se guarda cifrada y se sincroniza con tus otros dispositivos.',
-            )}
-          </Muted>
-          <Field
-            label={t('Clave de API de Anthropic')}
-            value={value}
-            onFocus={() => {
-              if (draft == null) setDraft('');
-            }}
-            onChangeText={setDraft}
-            placeholder="sk-ant-…"
-            autoCapitalize="none"
-            autoCorrect={false}
-            secureTextEntry={draft != null && draft.length > 0}
-          />
-          {draft != null ? (
-            <Row>
-              <Button
-                small
-                title={t('Guardar clave')}
-                disabled={!trimmed || !trimmed.startsWith('sk-ant-')}
-                onPress={() => {
-                  setSyncedPrefs(store, { anthropicKey: trimmed });
-                  setDraft(null);
-                }}
-              />
-              <Button small kind="secondary" title={t('Cancelar')} onPress={() => setDraft(null)} />
-            </Row>
-          ) : saved ? (
-            <Row>
-              <Button small kind="secondary" title={t('Quitar clave')} onPress={() => setSyncedPrefs(store, { anthropicKey: null })} />
-            </Row>
-          ) : null}
-          {draft && !trimmed.startsWith('sk-ant-') ? <Muted>{t('La clave empieza por «sk-ant-».')}</Muted> : null}
-          <Text
-            style={{ color: colors.primary, marginTop: 8 }}
-            onPress={() => void Linking.openURL('https://console.anthropic.com/settings/keys')}
-          >
-            {t('Crear una clave en console.anthropic.com')}
-          </Text>
-          <View style={{ height: 12 }} />
-          <Label>{t('Modelo')}</Label>
-          <ChipRow>
-            {RECEIPT_MODELS.map((m) => (
-              <Chip
-                key={m.id}
-                label={`${m.label} · ${t(m.hint)}`}
-                selected={model === m.id}
-                onPress={() => setSyncedPrefs(store, { receiptModel: m.id })}
-              />
-            ))}
-          </ChipRow>
-        </>
-      )}
-    </Card>
   );
 }

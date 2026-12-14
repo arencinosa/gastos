@@ -1,7 +1,5 @@
-import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
-import { DEFAULT_RECEIPT_MODEL, readReceipt, ReceiptError, type ReceiptInput } from '../lib/claude';
+import { ActivityIndicator, Image, Modal, Platform, ScrollView, Text, View } from 'react-native';
 import { fromB64, toB64 } from '../lib/crypto';
 import { localDay } from '../lib/dates';
 import { store } from '../lib/db';
@@ -39,16 +37,6 @@ function fileFor(picked: PickedReceipt): PendingReceipt | null {
   return { base64: utf8ToB64(`${head}\n\n${email.text}`.trim()), mime: 'text/plain' };
 }
 
-function inputFor(picked: PickedReceipt): ReceiptInput {
-  if (picked.kind === 'image') return { kind: 'image', base64: picked.base64, mediaType: 'image/jpeg' };
-  if (picked.kind === 'pdf') return { kind: 'pdf', base64: picked.base64 };
-  const { email } = picked;
-  const head = [email.from && `De: ${email.from}`, email.subject && `Asunto: ${email.subject}`, email.date && `Fecha: ${email.date}`]
-    .filter(Boolean)
-    .join('\n');
-  return { kind: 'text', text: `${head}\n\n${email.text}`.trim(), pdfs: email.pdfs.map((p) => p.base64) };
-}
-
 /** Tarjeta para escanear un recibo (cámara, galería, PDF o correo) y rellenar el gasto. */
 export function ReceiptCapture({
   onRead,
@@ -63,8 +51,6 @@ export function ReceiptCapture({
   const [message, setMessage] = useState<string | null>(null);
   const [stage, setStage] = useState<OcrStage | null>(null);
   const started = useRef(false);
-  const apiKey = store.settings.anthropicKey;
-  const useClaude = store.settings.receiptEngine === 'claude';
 
   /** Lectura en el dispositivo: OCR o texto del PDF/correo, y reglas. */
   const readOnDevice = async (picked: PickedReceipt): Promise<ReceiptReading> => {
@@ -101,27 +87,10 @@ export function ReceiptCapture({
     const file = fileFor(picked);
     const source = picked.kind === 'email' ? 'email' : 'receipt';
     const note = picked.kind === 'email' ? picked.email.subject : null;
-    if (useClaude && !apiKey) {
-      onRead({ fields: null, file, source, note });
-      setStatus('done');
-      setMessage(t('Recibo adjuntado. Para leerlo automáticamente, añade tu clave de Claude en Ajustes.'));
-      return;
-    }
     setStatus('reading');
     setStage(null);
     try {
-      const reading = !useClaude ? await readOnDevice(picked) : await readReceipt(
-        apiKey!,
-        inputFor(picked),
-        {
-          categories: store.all('categories').filter((c) => !c.archived).map((c) => c.name),
-          merchants: store.all('merchants').map((m) => m.name),
-          baseCurrency: store.settings.baseCurrency,
-          today: localDay(new Date()),
-          countryCode,
-        },
-        store.settings.receiptModel ?? DEFAULT_RECEIPT_MODEL,
-      );
+      const reading = await readOnDevice(picked);
       if (!reading.is_receipt) {
         onRead({ fields: null, file, source, note });
         setStatus('error');
@@ -134,19 +103,13 @@ export function ReceiptCapture({
       setMessage(
         fields.amount == null
           ? t('No pude leer el importe: complétalo a mano.')
-          : useClaude
-            ? t('Revisa los datos antes de guardar.')
-            : t('Revisa los datos antes de guardar: la lectura automática puede equivocarse.'),
+          : t('Revisa los datos antes de guardar: la lectura automática puede equivocarse.'),
       );
     } catch (e) {
       onRead({ fields: null, file, source, note });
       setStatus('error');
       const msg = e instanceof Error ? e.message : String(e);
-      setMessage(
-        e instanceof ReceiptError
-          ? t('{e} El recibo quedó adjuntado.', { e: msg })
-          : t('No se pudo leer el recibo ({e}). Quedó adjuntado; completa los datos a mano.', { e: msg }),
-      );
+      setMessage(t('No se pudo leer el recibo ({e}). Quedó adjuntado; completa los datos a mano.', { e: msg }));
     }
   };
 
@@ -165,13 +128,11 @@ export function ReceiptCapture({
         <Row>
           <ActivityIndicator color={colors.primary} />
           <Muted>
-            {useClaude
-              ? t('Leyendo el recibo con Claude…')
-              : stage === 'load'
-                ? t('Preparando el lector (la primera vez descarga unos 6 MB)…')
-                : stage === 'pdf'
-                  ? t('Leyendo el PDF…')
-                  : t('Leyendo el recibo…')}
+            {stage === 'load'
+              ? t('Preparando el lector (la primera vez descarga unos 6 MB)…')
+              : stage === 'pdf'
+                ? t('Leyendo el PDF…')
+                : t('Leyendo el recibo…')}
           </Muted>
         </Row>
       ) : (
@@ -183,17 +144,9 @@ export function ReceiptCapture({
       )}
       {message ? (
         <Text style={{ marginTop: 8, color: status === 'error' ? colors.danger : colors.text }}>{message}</Text>
-      ) : useClaude && !apiKey ? (
-        <Pressable onPress={() => router.push('/settings')}>
-          <Muted style={{ marginTop: 8 }}>
-            {t('Sin clave de Claude el recibo solo se adjunta. Añádela en Ajustes o cambia a la lectura en el dispositivo.')}
-          </Muted>
-        </Pressable>
       ) : (
         <Muted style={{ marginTop: 8 }}>
-          {useClaude
-            ? t('Claude lee el importe, la fecha y el comercio. Tú confirmas antes de guardar.')
-            : t('La app lee en tu dispositivo el importe, la fecha y el comercio. Tú confirmas antes de guardar.')}
+          {t('La app lee en tu dispositivo el importe, la fecha y el comercio. Tú confirmas antes de guardar.')}
         </Muted>
       )}
     </Card>

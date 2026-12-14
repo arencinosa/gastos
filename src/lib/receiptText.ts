@@ -224,7 +224,7 @@ function guessCategory(text: string): string | null {
   return null;
 }
 
-/** Lee el texto de un recibo y devuelve los datos con el mismo formato que la lectura con Claude. */
+/** Lee el texto de un recibo y devuelve sus datos. */
 export function parseReceiptText(raw: string, hints: TextHints): ReceiptReading {
   const text = raw.replace(/\r/g, '');
   const lines = text
