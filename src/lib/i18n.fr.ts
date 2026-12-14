@@ -631,4 +631,13 @@ export const FR: Record<string, string> = {
   "Al momento": "Immédiatement",
   "Tras 1 minuto": "Après 1 minute",
   "Tras 5 minutos": "Après 5 minutes",
+  "Entrar con {x}": "Se connecter avec {x}",
+  "Entrar con {x} la próxima vez": "Se connecter avec {x} la prochaine fois",
+  "Tras cerrar sesión, vuelves a entrar con {x} sin escribir el correo ni la contraseña. Se guarda en este dispositivo, protegido por el sistema.": "Après la déconnexion, vous pouvez vous reconnecter avec {x} sans saisir l’e-mail ni le mot de passe. C’est enregistré sur cet appareil, protégé par le système.",
+  "Confirma tu contraseña": "Confirmez votre mot de passe",
+  "Comprobando…": "Vérification…",
+  "Activar": "Activer",
+  "El acceso con huella ya no sirve en este dispositivo. Entra con tu contraseña para volver a activarlo.": "La connexion biométrique ne fonctionne plus sur cet appareil. Connectez-vous avec votre mot de passe pour la réactiver.",
+  "Tu contraseña cambió. Entra con la nueva para volver a activar la huella.": "Votre mot de passe a changé. Connectez-vous avec le nouveau pour réactiver la connexion biométrique.",
+  "La contraseña no es correcta.": "Le mot de passe est incorrect.",
 };

@@ -631,4 +631,13 @@ export const EN: Record<string, string> = {
   "Al momento": "Immediately",
   "Tras 1 minuto": "After 1 minute",
   "Tras 5 minutos": "After 5 minutes",
+  "Entrar con {x}": "Sign in with {x}",
+  "Entrar con {x} la próxima vez": "Sign in with {x} next time",
+  "Tras cerrar sesión, vuelves a entrar con {x} sin escribir el correo ni la contraseña. Se guarda en este dispositivo, protegido por el sistema.": "After signing out, you can sign back in with {x} without typing your email or password. It is stored on this device, protected by the system.",
+  "Confirma tu contraseña": "Confirm your password",
+  "Comprobando…": "Checking…",
+  "Activar": "Turn on",
+  "El acceso con huella ya no sirve en este dispositivo. Entra con tu contraseña para volver a activarlo.": "Biometric sign-in no longer works on this device. Sign in with your password to turn it back on.",
+  "Tu contraseña cambió. Entra con la nueva para volver a activar la huella.": "Your password changed. Sign in with the new one to turn biometric sign-in back on.",
+  "La contraseña no es correcta.": "The password is incorrect.",
 };

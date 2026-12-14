@@ -1,9 +1,25 @@
-import { useState, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, Text, View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { KeyboardAvoidingView, Platform, Switch, Text, View } from 'react-native';
 import { useSession } from '../lib/session';
-import { Button, Card, Field, Muted, colors } from './ui';
+import { Button, Card, Field, Muted, Row, colors } from './ui';
 import { t } from '../lib/i18n';
 import { linkErrorFromUrl, recoveryFromUrl } from '../lib/supabase';
+import { bioLoginAvailable, bioLoginEmail } from '../lib/bioLogin';
+import { biometricName, biometricSupport, type BiometricKind } from '../lib/biometric';
+
+/** Qué ofrece el dispositivo para entrar con huella: si se puede, cómo se llama y con qué correo hay acceso guardado. */
+function useBioLogin() {
+  const [state, setState] = useState<{ available: boolean; kind: BiometricKind; email: string | null } | null>(null);
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    void (async () => {
+      const [available, support, email] = await Promise.all([bioLoginAvailable(), biometricSupport(), bioLoginEmail()]);
+      setState({ available, kind: support.kind, email: available ? email : null });
+    })();
+  }, [version]);
+  return { bio: state, refreshBio: () => setVersion((v) => v + 1) };
+}
 
 function Shell({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
   return (
@@ -29,7 +45,9 @@ const PRIVACY = () =>
   t('Tus gastos se cifran en tu dispositivo antes de subirse. Nadie más puede leerlos, ni siquiera quien administra el servidor.');
 
 export function LoginScreen() {
-  const { signIn, requestPasswordReset } = useSession();
+  const { signIn, signInWithBiometrics, requestPasswordReset } = useSession();
+  const { bio, refreshBio } = useBioLogin();
+  const [remember, setRemember] = useState(false);
   const [mode, setMode] = useState<'signin' | 'signup' | 'forgot'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -67,15 +85,33 @@ export function LoginScreen() {
     }
     if (mode === 'signup' && password !== password2) return setMsg({ text: t('Las contraseñas no coinciden.'), error: true });
     setBusy(true);
-    const r = await signIn(email, password, mode);
+    const r = await signIn(email, password, mode, mode === 'signin' && remember);
     setBusy(false);
     if (r.error) setMsg({ text: r.error, error: true });
     else if (r.info) setMsg({ text: r.info, error: false });
   };
 
+  const bioSignIn = async () => {
+    setMsg(null);
+    setBusy(true);
+    const r = await signInWithBiometrics();
+    setBusy(false);
+    if (r?.error) {
+      setMsg({ text: r.error, error: true });
+      refreshBio();
+    }
+  };
+
   const minLen = mode === 'signup' ? 10 : 1;
+  const bioName = bio ? biometricName(bio.kind) : '';
   return (
     <Shell title="Gastos" subtitle={PRIVACY()}>
+      {mode === 'signin' && bio?.email ? (
+        <View style={{ marginBottom: 16 }}>
+          <Button title={t('Entrar con {x}', { x: bioName })} onPress={() => void bioSignIn()} disabled={busy} />
+          <Muted style={{ marginTop: 4 }}>{bio.email}</Muted>
+        </View>
+      ) : null}
       <Field
         label={t('Correo')}
         value={email}
@@ -94,6 +130,12 @@ export function LoginScreen() {
           autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
           onSubmitEditing={mode === 'signin' ? submit : undefined}
         />
+      ) : null}
+      {mode === 'signin' && bio?.available && bio.email?.toLowerCase() !== email.trim().toLowerCase() ? (
+        <Row style={{ marginBottom: 12 }}>
+          <Switch value={remember} onValueChange={setRemember} />
+          <Text style={{ flex: 1, color: colors.text }}>{t('Entrar con {x} la próxima vez', { x: bioName })}</Text>
+        </Row>
       ) : null}
       {mode === 'signup' ? (
         <>
@@ -131,7 +173,8 @@ export function LoginScreen() {
 
 /** Hay sesión pero este dispositivo no tiene la clave: se pide la contraseña. */
 export function UnlockScreen() {
-  const { unlock, signOut, session, keyState, syncError } = useSession();
+  const { unlock, unlockWithBiometrics, signOut, session, keyState, syncError } = useSession();
+  const { bio, refreshBio } = useBioLogin();
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -146,8 +189,21 @@ export function UnlockScreen() {
     setError(await unlock(password));
     setBusy(false);
   };
+  const bioGo = async () => {
+    setBusy(true);
+    const err = await unlockWithBiometrics();
+    setBusy(false);
+    setError(err);
+    if (err) refreshBio();
+  };
+  const canBio = !!bio?.email && bio.email.toLowerCase() === session?.user.email?.toLowerCase();
   return (
     <Shell title={t('Desbloquear')} subtitle={t('Escribe tu contraseña para descifrar tus datos en este dispositivo ({email}).', { email: session?.user.email ?? '' })}>
+      {canBio ? (
+        <View style={{ marginBottom: 16 }}>
+          <Button title={t('Desbloquear con {x}', { x: biometricName(bio?.kind ?? 'fingerprint') })} onPress={() => void bioGo()} disabled={busy} />
+        </View>
+      ) : null}
       <Field label={t('Contraseña')} value={password} onChangeText={setPassword} secureTextEntry onSubmitEditing={go} />
       <Message msg={error || syncError ? { text: (error ?? syncError)!, error: true } : null} />
       <Button title={busy ? t('Descifrando…') : t('Desbloquear')} onPress={go} disabled={busy || !password} />

@@ -21,6 +21,7 @@ import { THEMES } from '../../lib/theme';
 import { lockDelay, LOCK_DELAYS } from '../../lib/appLock';
 import { authenticate, biometricName, biometricSupport, type BiometricSupport } from '../../lib/biometric';
 import { markUnlocked } from '../../components/LockScreen';
+import { bioLoginAvailable, bioLoginEmail, forgetBioLogin } from '../../lib/bioLogin';
 
 export default function SettingsScreen() {
   useStoreVersion();
@@ -96,6 +97,7 @@ export default function SettingsScreen() {
       </Card>
 
       <AppLockCard />
+      <BioLoginCard />
 
       <Card>
         <Label>{t('Moneda principal')}</Label>
@@ -354,6 +356,67 @@ function AppLockCard() {
               <Chip key={d.seconds} label={t(d.label)} selected={delay === d.seconds} onPress={() => store.setSettings({ appLockDelay: d.seconds })} />
             ))}
           </ChipRow>
+        </View>
+      ) : null}
+      {msg ? <Muted style={{ marginTop: 8 }}>{msg}</Muted> : null}
+    </Card>
+  );
+}
+
+/** Entrar con huella o Face ID tras cerrar sesión, sin escribir la contraseña (solo con cuenta, en Android e iOS). */
+function BioLoginCard() {
+  const { session, localOnly, enableBioLogin } = useSession();
+  const email = session?.user.email ?? null;
+  const [state, setState] = useState<{ name: string; on: boolean } | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const read = async (): Promise<{ name: string; on: boolean } | null> => {
+    if (Platform.OS === 'web' || localOnly || !email || !(await bioLoginAvailable())) return null;
+    const [support, saved] = await Promise.all([biometricSupport(), bioLoginEmail()]);
+    return { name: biometricName(support.kind), on: saved?.toLowerCase() === email.toLowerCase() };
+  };
+  const refresh = () => read().then(setState);
+  useEffect(() => {
+    void refresh();
+  }, [email]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!state) return null;
+  const confirm = async () => {
+    setBusy(true);
+    const err = await enableBioLogin(password);
+    setBusy(false);
+    setMsg(err);
+    if (!err) {
+      setAsking(false);
+      setPassword('');
+      await refresh();
+    }
+  };
+  return (
+    <Card>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <View style={{ flex: 1 }}>
+          <Label>{t('Entrar con {x}', { x: state.name })}</Label>
+          <Muted>
+            {t('Tras cerrar sesión, vuelves a entrar con {x} sin escribir el correo ni la contraseña. Se guarda en este dispositivo, protegido por el sistema.', { x: state.name })}
+          </Muted>
+        </View>
+        <Switch
+          value={state.on || asking}
+          onValueChange={async (next) => {
+            setMsg(null);
+            if (next) return setAsking(true);
+            setAsking(false);
+            await forgetBioLogin();
+            await refresh();
+          }}
+        />
+      </Row>
+      {asking && !state.on ? (
+        <View style={{ marginTop: 12 }}>
+          <Field label={t('Confirma tu contraseña')} value={password} onChangeText={setPassword} secureTextEntry onSubmitEditing={() => void confirm()} />
+          <Button small title={busy ? t('Comprobando…') : t('Activar')} disabled={busy || !password} onPress={() => void confirm()} />
         </View>
       ) : null}
       {msg ? <Muted style={{ marginTop: 8 }}>{msg}</Muted> : null}
