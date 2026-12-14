@@ -266,7 +266,7 @@ export class LocalStore {
         if (t === 'expenses' && !anyRow.paid_by) patch.paid_by = userId;
         if (t === 'merchants' && anyRow.default_category_id && catIds.has(anyRow.default_category_id))
           patch.default_category_id = catIds.get(anyRow.default_category_id);
-        if (t === 'bank_rules' && anyRow.category_id && catIds.has(anyRow.category_id))
+        if ((t === 'bank_rules' || t === 'expense_templates') && anyRow.category_id && catIds.has(anyRow.category_id))
           patch.category_id = catIds.get(anyRow.category_id);
         if (Object.keys(patch).length) {
           this.tables[t].set(r.id, { ...r, ...patch } as never);

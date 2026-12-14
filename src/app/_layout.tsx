@@ -64,6 +64,7 @@ function Gate() {
       <Stack.Screen name="expense/[id]" options={{ title: t('Gasto'), presentation: 'modal' }} />
       <Stack.Screen name="event/[id]" options={{ title: t('Evento') }} />
       <Stack.Screen name="categories" options={{ title: t('Categorías') }} />
+      <Stack.Screen name="templates" options={{ title: t('Plantillas de gastos') }} />
       <Stack.Screen name="breakdown" options={{ title: t('Desglose') }} />
       <Stack.Screen name="group/[id]" options={{ title: t('Grupo') }} />
       <Stack.Screen name="join" options={{ title: t('Unirme a un grupo') }} />

@@ -167,6 +167,30 @@ export interface BankRule extends SyncRow {
   hits: number;
 }
 
+/**
+ * Plantilla de un gasto que se repite (café, metro, alquiler...): al usarla,
+ * rellena el formulario de un gasto nuevo con estos datos. Es personal.
+ */
+export interface ExpenseTemplate extends SyncRow {
+  /** Nombre del gasto que crea; también identifica la plantilla. */
+  name: string;
+  /** Importe con signo (negativo = reembolso); null si cambia cada vez. */
+  amount: number | null;
+  currency: string | null;
+  category_id: string | null;
+  merchant_name: string | null;
+  note: string | null;
+  /** Grupo con el que se comparte, quién paga y el reparto (group_id queda null: la plantilla es tuya). */
+  share_group_id?: string | null;
+  paid_by?: string | null;
+  split?: Split | null;
+  spread_days?: number | null;
+  exclude_from_average?: boolean | null;
+  /** Veces usada y última vez: las más usadas salen primero. */
+  uses: number;
+  last_used_at: string | null;
+}
+
 export interface Tables {
   categories: Category;
   merchants: Merchant;
@@ -174,15 +198,16 @@ export interface Tables {
   expenses: Expense;
   bank_accounts: BankAccount;
   bank_rules: BankRule;
+  expense_templates: ExpenseTemplate;
 }
 
 export type TableName = keyof Tables;
 
 /** Orden de subida: respeta las claves foráneas. */
-export const TABLES: TableName[] = ['categories', 'merchants', 'events', 'expenses', 'bank_accounts', 'bank_rules'];
+export const TABLES: TableName[] = ['categories', 'merchants', 'events', 'expenses', 'bank_accounts', 'bank_rules', 'expense_templates'];
 
 /**
  * Tablas añadidas después del esquema inicial: si el servidor aún no tiene la
  * migración, se sincroniza el resto y estas esperan en el dispositivo.
  */
-export const OPTIONAL_TABLES: TableName[] = ['bank_accounts', 'bank_rules'];
+export const OPTIONAL_TABLES: TableName[] = ['bank_accounts', 'bank_rules', 'expense_templates'];

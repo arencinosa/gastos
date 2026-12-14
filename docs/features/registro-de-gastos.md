@@ -21,6 +21,21 @@ o se puede completar después.
 
 Los gastos también pueden llegar de un extracto del banco, ya categorizados. Ver [Bancos y tarjetas](bancos-y-tarjetas.md).
 
+## Plantillas
+
+Para los gastos que se repiten (el café de cada mañana, el metro, el alquiler), se rellena el gasto una vez y se
+pulsa **Guardar como plantilla**. Al añadir un gasto, las plantillas salen arriba del formulario, las más usadas
+primero: un toque rellena nombre, importe, moneda, categoría, comercio, nota, grupo y reparto, y solo queda
+revisar y guardar. La fecha, la hora, el lugar y el evento son siempre los del momento. Si una plantilla no lleva
+importe, se escribe cada vez.
+
+Guardar otra plantilla con el mismo nombre la actualiza. En **Ajustes → Plantillas de gastos** se ven todas, con
+cuántas veces se usaron, y se pueden usar o borrar. Se sincronizan cifradas entre tus dispositivos y son personales:
+si dejas un grupo, la plantilla sigue funcionando pero sin el reparto.
+
+Requiere la migración `20261216000000_expense_templates.sql`. Hasta entonces, las plantillas funcionan en el
+dispositivo y se suben al aplicarla.
+
 ## Lugar automático
 
 Al crear un gasto, la app toma el país y la ciudad del GPS (con permiso de ubicación), y se pueden editar. También
@@ -49,3 +64,4 @@ en los totales.
 - Pantalla: `src/app/expense/[id].tsx`
 - Comercios: `src/lib/merchants.ts`; lugares: `src/lib/location.ts`, `src/lib/places.ts`, `src/lib/countries.ts`
 - Reparto en días: `src/lib/spread.ts`
+- Plantillas: `src/lib/templates.ts`, `src/app/templates.tsx`; migración `supabase/migrations/20261216000000_expense_templates.sql`
