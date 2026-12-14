@@ -134,7 +134,7 @@ export default function SettingsScreen() {
         <Row style={{ justifyContent: 'space-between' }}>
           <View style={{ flex: 1 }}>
             <Label>{t('Avisos de límites')}</Label>
-            <Muted>{t('Notifica al llegar a cada umbral del límite de un evento o de un día y del presupuesto mensual de cada categoría. Se calcula en este dispositivo.')}</Muted>
+            <Muted>{t('Notifica al llegar a cada umbral del límite de un evento o de un día y de los presupuestos mensuales y anuales. Se calcula en este dispositivo.')}</Muted>
           </View>
           <Switch
             value={store.settings.budgetAlerts !== false}

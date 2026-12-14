@@ -3,7 +3,8 @@
 [← Volver al README](../../README.md)
 
 Cada [evento](eventos.md) puede tener un límite de gasto, con un límite diario automático y avisos al acercarse o
-pasarse. Cada [categoría](categorias.md) de gasto puede tener además un [presupuesto mensual](#presupuesto-mensual-por-categoría).
+pasarse. Además puedes poner [presupuestos mensuales y anuales](#presupuestos-mensuales-y-anuales), para todos los
+gastos y para cada [categoría](categorias.md).
 
 ## Límite del evento
 
@@ -32,25 +33,27 @@ pasarse. Cada [categoría](categorias.md) de gasto puede tener además un [presu
 - Cada día muestra gastado frente a su límite, en verde, naranja (desde el 80 %) o rojo (pasado).
 - En **Inicio**, una tarjeta por cada viaje en curso con el progreso de hoy y del viaje.
 
-## Presupuesto mensual por categoría
+## Presupuestos mensuales y anuales
 
-- En **Ajustes → Editar categorías**, cada categoría de gasto tiene un campo **Presupuesto mensual**, en tu moneda principal.
-  Vacío, no tiene presupuesto. Las categorías de ingreso y las archivadas no lo usan.
-- Cuenta tus gastos de esa categoría en el mes natural: tu parte de los compartidos y, de los
-  [repartidos en varios días](registro-de-gastos.md#repartir-en-varios-días), solo los días de ese mes. Los gastos sin
-  tipo de cambio aún no cuentan.
-- Debajo del campo, gastado este mes frente al presupuesto, con el mismo color que los límites.
-- En **Inicio**, la tarjeta **Presupuestos de {mes}** muestra todas las categorías con presupuesto; tocar una abre sus
-  gastos del mes y «Editar» lleva a Categorías.
-- No necesita migración: el presupuesto viaja cifrado dentro de la categoría y se sincroniza entre tus dispositivos.
+- En **Ajustes → Editar categorías**, la tarjeta **Todos los gastos** tiene un **Presupuesto mensual** y un
+  **Presupuesto anual** para el total, y cada categoría de gasto tiene los mismos dos campos. Todos en tu moneda
+  principal; vacío, no hay presupuesto. Las categorías de ingreso y las archivadas no lo usan.
+- Cuentan tus gastos en el mes o el año natural: tu parte de los compartidos y, de los
+  [repartidos en varios días](registro-de-gastos.md#repartir-en-varios-días), solo los días de ese periodo. Los gastos
+  sin tipo de cambio aún no cuentan. El total cuenta todos los gastos (también los sin categoría) menos los ingresos.
+- Debajo de cada campo, gastado este mes o este año frente al presupuesto, con el mismo color que los límites.
+- En **Inicio**, las tarjetas **Presupuestos de {mes}** y **Presupuestos de {año}** muestran el total y las categorías
+  con presupuesto; tocar uno abre sus gastos del periodo y «Editar» lleva a Categorías.
+- No necesitan migración: el de cada categoría viaja cifrado dentro de la categoría y el total, en las preferencias
+  cifradas; ambos se sincronizan entre tus dispositivos.
 
 ## Avisos
 
-- Al llegar a cada umbral (por defecto **80 %** y **100 %**) del límite del evento, del límite de hoy y del
-  presupuesto mensual de cada categoría, una sola vez por nivel. Si cambias el límite o el presupuesto, o empieza un
-  mes nuevo, se vuelve a avisar.
+- Al llegar a cada umbral (por defecto **80 %** y **100 %**) del límite del evento, del límite de hoy y de cada
+  presupuesto mensual o anual, una sola vez por nivel. Si cambias el límite o el presupuesto, o empieza un mes o un
+  año nuevo, se vuelve a avisar. Los avisos anuales se recuerdan todo el año (los demás, 60 días).
 - En el móvil, notificación del sistema (`expo-notifications`, funciona en Expo Go); en la web, notificación del
-  navegador. Tocarla abre el evento, o los gastos de la categoría en el mes.
+  navegador. Tocarla abre el evento, o los gastos del presupuesto en el mes o el año.
 - Como los datos están cifrados de extremo a extremo, los avisos se calculan en cada dispositivo: llegan con la app
   abierta o al abrirla, también por cambios sincronizados de otros miembros del grupo.
 - Se desactivan en **Ajustes → Avisos de límites**.
@@ -59,5 +62,5 @@ pasarse. Cada [categoría](categorias.md) de gasto puede tener además un [presu
 
 - Lógica: `src/lib/budget.ts` (reparto, estado y avisos), pruebas en `src/lib/__tests__/budget.test.ts`
 - Vigilancia y notificaciones: `src/lib/budgetWatch.ts`, `src/lib/notify.ts`, `src/lib/notify.web.ts`
-- Presupuesto por categoría: `categoryBudgets` y `categoryAlerts` en `src/lib/budget.ts`
+- Presupuestos mensuales y anuales: `categoryBudgets` y `categoryAlerts` en `src/lib/budget.ts`; el total se guarda en `totalBudget` (preferencias sincronizadas)
 - Interfaz: `src/components/Budget.tsx`, `src/app/event/[id].tsx`, `src/app/categories.tsx`

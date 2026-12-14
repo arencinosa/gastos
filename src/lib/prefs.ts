@@ -5,7 +5,7 @@ import type { ListField } from './listFields';
 import type { ListSort } from './listSort';
 import type { LocalStore } from './store';
 import { t } from './i18n';
-import { mergeSent, pruneSent } from './budget';
+import { mergeSent, pruneSent, type TotalBudget } from './budget';
 import { localDay } from './dates';
 
 /** Preferencias que se sincronizan entre dispositivos (cifradas). */
@@ -16,6 +16,8 @@ export interface SyncedPrefs {
   language?: LangPref;
   /** Umbrales de los avisos de límites, en %. */
   budgetAlertLevels?: number[];
+  /** Presupuesto total de todos los gastos (mensual y anual). */
+  totalBudget?: TotalBudget;
   /** Avisos de límites ya mostrados (clave -> fecha), unidos entre dispositivos. */
   alertsShown?: Record<string, string>;
 }
@@ -57,8 +59,8 @@ export async function syncPrefs(sb: SupabaseClient, store: LocalStore, userId: s
   }
   const shownChanged = !sameKeys(shown, pruneSent(remoteShown, today));
   if (localWins || (shownChanged && !unreadable)) {
-    const { listFields, listFieldsVersion, listSort, language, budgetAlertLevels } = store.settings;
-    const prefs: SyncedPrefs = { listFields, listFieldsVersion, listSort, language, budgetAlertLevels, alertsShown: shown };
+    const { listFields, listFieldsVersion, listSort, language, budgetAlertLevels, totalBudget } = store.settings;
+    const prefs: SyncedPrefs = { listFields, listFieldsVersion, listSort, language, budgetAlertLevels, totalBudget, alertsShown: shown };
     const at = localWins ? localAt : (store.settings.prefsUpdatedAt ?? remoteAt);
     const { error: upErr } = await sb
       .from('profiles')

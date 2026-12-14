@@ -20,6 +20,8 @@ export interface Category extends SyncRow {
   archived: boolean;
   /** Presupuesto mensual en la moneda principal; viaja cifrado dentro de la categoría. */
   budget?: number | null;
+  /** Presupuesto anual en la moneda principal; viaja cifrado dentro de la categoría. */
+  budget_year?: number | null;
 }
 
 export interface Merchant extends SyncRow {
