@@ -16,6 +16,23 @@ propietario, grupo y marcas de tiempo. Ni quien administra Supabase puede leer l
   (web). Los datos locales no se cifran aparte del cifrado del propio sistema.
 - Cada usuario tiene también un par de claves **X25519** para recibir las claves de los [grupos](grupos.md).
 
+## Bloqueo con huella o Face ID
+
+En Ajustes → **Bloqueo de la app** se puede pedir la huella, el rostro (Face ID) o el código del dispositivo al
+abrir la app. Es opcional y propio de cada dispositivo (no se sincroniza); solo existe en Android e iOS, no en la
+web.
+
+- Antes de activarlo se pide una vez, para comprobar que funciona.
+- Se vuelve a pedir al regresar a la app tras el tiempo elegido fuera de ella: al momento, tras 1 minuto (por
+  defecto) o tras 5 minutos.
+- Si la huella o el rostro fallan varias veces, el sistema deja usar el PIN o código del dispositivo, así que
+  nadie se queda fuera. Si el dispositivo deja de tener cualquier bloqueo de pantalla, el bloqueo de la app se
+  desactiva solo, porque ya no protegería nada.
+- Mientras la app no está en primer plano se tapa su contenido, para que no se vean los gastos al cambiar de app.
+- La pantalla de bloqueo va por encima de la app, sin cerrarla: lo que se estaba haciendo (por ejemplo, un gasto a
+  medias mientras se elige la foto del recibo) sigue ahí al desbloquear.
+- Es una barrera para quien tenga el móvil en la mano; no cambia el cifrado de los datos.
+
 ## Recuperar la cuenta
 
 Si se olvida la contraseña, el enlace de restablecimiento pide el código de recuperación. **Sin contraseña ni
@@ -36,4 +53,5 @@ sus grupos. Las fotos van a un almacenamiento privado, ya cifradas.
 
 - `src/lib/crypto.ts` (derivación, cifrado, código de recuperación), `src/lib/keystore.ts`, `src/lib/keyring.ts`
 - Pantallas de acceso: `src/components/AuthScreens.tsx`
+- Bloqueo con huella o Face ID: `src/lib/appLock.ts`, `src/lib/biometric.ts`, `src/components/LockScreen.tsx`
 - Migraciones: `20261212010000_e2ee.sql`, `20261213000000_photos.sql`

@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
-import { useState } from 'react';
-import { Switch, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Platform, Switch, Text, View } from 'react-native';
 import { NotifyPermissionPrompt } from '../../components/Budget';
 import { showInAppAlert } from '../../lib/budgetWatch';
 import { notify, notifyPermission, requestNotifyPermission } from '../../lib/notify';
@@ -18,6 +18,9 @@ import { useSession } from '../../lib/session';
 import { supabase } from '../../lib/supabase';
 import { LANGUAGES, t } from '../../lib/i18n';
 import { THEMES } from '../../lib/theme';
+import { lockDelay, LOCK_DELAYS } from '../../lib/appLock';
+import { authenticate, biometricName, biometricSupport, type BiometricSupport } from '../../lib/biometric';
+import { markUnlocked } from '../../components/LockScreen';
 
 export default function SettingsScreen() {
   useStoreVersion();
@@ -91,6 +94,8 @@ export default function SettingsScreen() {
         </ChipRow>
         <Muted>{t('«Automático» sigue el modo claro u oscuro del dispositivo o del navegador. Se aplica solo en este dispositivo.')}</Muted>
       </Card>
+
+      <AppLockCard />
 
       <Card>
         <Label>{t('Moneda principal')}</Label>
@@ -297,5 +302,61 @@ function AlertLevelsEditor() {
       </Row>
       {!isDefault ? <Button small kind="secondary" title={t('Volver a 80 % y 100 %')} onPress={() => save([...ALERT_LEVELS])} /> : null}
     </View>
+  );
+}
+
+/** Bloqueo con huella, rostro o código al abrir la app (solo Android e iOS). */
+function AppLockCard() {
+  const [support, setSupport] = useState<BiometricSupport | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => {
+    if (Platform.OS !== 'web') void biometricSupport().then(setSupport);
+  }, []);
+  // en la web no hay; hasta saber qué ofrece el dispositivo, no se muestra
+  if (!support) return null;
+  const on = store.settings.appLock === true;
+  if (!support.available && !on)
+    return (
+      <Card>
+        <Label>{t('Bloqueo de la app')}</Label>
+        <Muted>{t('Para proteger la app con la huella o el rostro, configura primero un bloqueo de pantalla en el dispositivo.')}</Muted>
+      </Card>
+    );
+  const name = biometricName(support.kind);
+  const delay = lockDelay(store.settings.appLockDelay);
+  return (
+    <Card>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <View style={{ flex: 1 }}>
+          <Label>{t('Bloqueo de la app')}</Label>
+          <Muted>{t('Pide {x} al abrir la app. Si no te reconoce, puedes usar el PIN o código del dispositivo. Se aplica solo en este dispositivo.', { x: name })}</Muted>
+        </View>
+        <Switch
+          value={on}
+          onValueChange={async (next) => {
+            setMsg(null);
+            if (!next) return store.setSettings({ appLock: false });
+            // se comprueba antes de activarlo, para no quedarse fuera
+            const r = await authenticate();
+            if (r === 'ok') {
+              markUnlocked();
+              store.setSettings({ appLock: true });
+            } else if (r === 'failed') setMsg(t('No se reconoció. Inténtalo de nuevo.'));
+            else if (r === 'unavailable') setMsg(t('Para proteger la app con la huella o el rostro, configura primero un bloqueo de pantalla en el dispositivo.'));
+          }}
+        />
+      </Row>
+      {on ? (
+        <View style={{ marginTop: 12 }}>
+          <Label>{t('Volver a pedirlo al regresar a la app')}</Label>
+          <ChipRow>
+            {LOCK_DELAYS.map((d) => (
+              <Chip key={d.seconds} label={t(d.label)} selected={delay === d.seconds} onPress={() => store.setSettings({ appLockDelay: d.seconds })} />
+            ))}
+          </ChipRow>
+        </View>
+      ) : null}
+      {msg ? <Muted style={{ marginTop: 8 }}>{msg}</Muted> : null}
+    </Card>
   );
 }

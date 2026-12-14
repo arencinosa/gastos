@@ -56,7 +56,13 @@
           "cameraPermission": "Gastos usa la cámara para fotografiar recibos y leer sus datos."
         }
       ],
-      "expo-localization"
+      "expo-localization",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Gastos usa Face ID para que solo tú puedas abrir la app."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false
