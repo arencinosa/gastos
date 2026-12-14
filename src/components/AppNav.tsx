@@ -71,9 +71,12 @@ export function NavShell({ routes, children }: { routes: StackRoute[]; children:
     );
   });
 
-  if (wide)
-    return (
-      <View style={styles.row}>
+  // misma estructura en los dos modos: al cruzar el ancho no se vuelven a montar las pantallas
+  // (row-reverse pone la barra lateral a la izquierda aunque vaya después del contenido)
+  return (
+    <View style={[styles.flex, { flexDirection: wide ? 'row-reverse' : 'column' }]}>
+      <View style={styles.flex}>{children}</View>
+      {wide ? (
         <View
           accessibilityRole="navigation"
           style={[styles.side, labels ? styles.sideWide : styles.sideNarrow, { paddingTop: insets.top + 8, paddingLeft: insets.left + 8 }]}
@@ -90,15 +93,11 @@ export function NavShell({ routes, children }: { routes: StackRoute[]; children:
           </Pressable>
           {items}
         </View>
-        <View style={styles.flex}>{children}</View>
-      </View>
-    );
-
-  return (
-    <View style={styles.flex}>
-      <View style={styles.flex}>{children}</View>
-      {keyboard ? null : (
-        <View accessibilityRole="navigation" style={[styles.bottom, { paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }]}>
+      ) : keyboard ? null : (
+        <View
+          accessibilityRole="navigation"
+          style={[styles.bottom, { paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }]}
+        >
           {items}
           <Pressable
             onPress={toggle}
@@ -152,7 +151,6 @@ export function backFallback(route: { name: string; params?: object }, canGoBack
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  row: { flex: 1, flexDirection: 'row' },
   side: {
     backgroundColor: colors.card,
     borderRightWidth: StyleSheet.hairlineWidth,
