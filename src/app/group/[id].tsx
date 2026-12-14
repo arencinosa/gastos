@@ -4,6 +4,7 @@ import { Platform, Pressable, Share, Text, View } from 'react-native';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { ExpenseRow } from '../../components/ExpenseRow';
 import { Button, Card, Chip, ChipRow, colors, Field, Label, Muted, Row, Screen, SectionTitle } from '../../components/ui';
+import { goBack } from '../../lib/nav';
 import { formatDay, localDay } from '../../lib/dates';
 import { newId, store, useStoreVersion } from '../../lib/db';
 import { createInvite, removeMember, revokeInvites, updateGroup } from '../../lib/groups';
@@ -292,7 +293,7 @@ export default function GroupScreen() {
             ? void run(async () => {
                 await removeMember(supabase!, group.id, me!);
                 await syncNow();
-                router.back();
+                goBack('/groups');
               })
             : setConfirm('leave')
         }

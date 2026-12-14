@@ -13,6 +13,7 @@ import { store, useStoreVersion } from '../lib/db';
 import { applyLanguage, setDeviceLanguage, t } from '../lib/i18n';
 import { useGroupAlertOpen } from '../lib/groupWatch';
 import { SessionProvider, useSession } from '../lib/session';
+import { backFallback, NavShell } from '../components/AppNav';
 
 setDeviceLanguage(getLocales()[0]?.languageCode);
 
@@ -43,7 +44,16 @@ function Gate() {
   return (
     <>
     <BudgetWatch />
-    <Stack key={language} screenOptions={{ headerTintColor: colors.primary, contentStyle: { backgroundColor: colors.bg } }}>
+    <Stack
+      key={language}
+      // menú siempre a mano (barra lateral o de abajo) y flecha de volver aunque no haya historial
+      layout={({ state, children }) => <NavShell routes={state.routes}>{children}</NavShell>}
+      screenOptions={({ route, navigation }) => ({
+        headerTintColor: colors.primary,
+        contentStyle: { backgroundColor: colors.bg },
+        ...backFallback(route, navigation.canGoBack(), colors.primary),
+      })}
+    >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="expense/[id]" options={{ title: t('Gasto'), presentation: 'modal' }} />
       <Stack.Screen name="event/[id]" options={{ title: t('Evento') }} />

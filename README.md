@@ -57,6 +57,7 @@ Cada funcionalidad tiene su propio documento:
 | [Límites y avisos](docs/features/limites-y-avisos.md) | Límite por evento con límite diario automático y ajustable, ritmo y avisos al 80 % y 100 % |
 | [Balances](docs/features/balances.md) | Resúmenes por día, semana, mes, evento, categoría, país, ciudad y comercio, con desglose |
 | [Grupos y gastos compartidos](docs/features/grupos.md) | Invitaciones, quién pagó, repartos, saldos, mínimo de transferencias y avisos de gastos nuevos |
+| [Navegación](docs/features/navegacion.md) | Menú siempre a mano (barra lateral o abajo, con nombres o solo íconos) y flecha de volver también tras recargar |
 | [Sincronización y modo sin conexión](docs/features/sincronizacion.md) | Local primero, avisos en tiempo real, modo sin cuenta |
 | [Privacidad y cuenta](docs/features/privacidad-y-cuenta.md) | Cifrado de extremo a extremo, código de recuperación |
 | [Exportar a CSV](docs/features/exportar-csv.md) | Todos los gastos o los de un evento, compatible con Excel |
