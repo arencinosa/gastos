@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { store, useStoreVersion } from '../lib/db';
 import { t } from '../lib/i18n';
 import { goBack, parentHref, tabFor, TABS, type TabHref } from '../lib/nav';
-import { colors } from './ui';
+import { themed } from '../lib/theme';
 
 /** A partir de este ancho el menú va en una barra lateral; por debajo, abajo. */
 export const WIDE_NAV = 768;
@@ -24,6 +24,7 @@ type StackRoute = { name: string; params?: object };
  */
 export function NavShell({ routes, children }: { routes: StackRoute[]; children: ReactNode }) {
   useStoreVersion();
+  const styles = navStyles();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
@@ -152,7 +153,8 @@ export function backFallback(route: { name: string; params?: object }, canGoBack
   };
 }
 
-const styles = StyleSheet.create({
+const navStyles = themed((colors) =>
+  StyleSheet.create({
   flex: { flex: 1 },
   side: {
     backgroundColor: colors.card,
@@ -190,4 +192,5 @@ const styles = StyleSheet.create({
   iconIdle: { opacity: 0.55 },
   labelSelected: { color: colors.primary, fontWeight: '600' },
   labelIdle: { color: colors.muted },
-});
+}),
+);

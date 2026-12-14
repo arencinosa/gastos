@@ -97,7 +97,7 @@ export function DateField({
       </Pressable>
       {Platform.OS === 'ios' ? (
         <Modal visible={iosOpen} transparent animationType="slide" onRequestClose={() => setIosOpen(false)}>
-          <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0006' }}>
+          <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: colors.backdrop }}>
             <View style={{ backgroundColor: colors.card, padding: 16, borderTopLeftRadius: 16, borderTopRightRadius: 16 }}>
               <DateTimePicker
                 value={iosValue}

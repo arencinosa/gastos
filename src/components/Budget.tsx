@@ -318,7 +318,9 @@ export function AlertHost() {
           style={{
             width: '100%',
             maxWidth: 480,
-            backgroundColor: '#1B1F24F2',
+            backgroundColor: colors.toast,
+            borderWidth: 1,
+            borderColor: colors.toastBorder,
             borderRadius: 12,
             paddingHorizontal: 14,
             paddingVertical: 10,

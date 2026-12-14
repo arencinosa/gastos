@@ -1,7 +1,10 @@
 import '../lib/polyfills';
 import { Stack } from 'expo-router/stack';
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, View } from 'react-native';
+import { useLayoutEffect } from 'react';
+import { ActivityIndicator, Appearance, Platform, useColorScheme, View } from 'react-native';
+import { setBackgroundColorAsync } from 'expo-system-ui';
+import { DarkTheme, DefaultTheme, ThemeProvider, type Theme } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { OcrHost } from '../components/OcrHost';
 import { colors } from '../components/ui';
@@ -13,6 +16,7 @@ import { useBudgetWatch } from '../lib/budgetWatch';
 import { store, useStoreVersion } from '../lib/db';
 import { applyLanguage, setDeviceLanguage, t } from '../lib/i18n';
 import { useGroupAlertOpen } from '../lib/groupWatch';
+import { applyTheme, currentScheme, notifyTheme, themed, type ThemePref } from '../lib/theme';
 import { SessionProvider, useSession } from '../lib/session';
 import { backFallback, NavShell } from '../components/AppNav';
 
@@ -45,6 +49,7 @@ function Gate() {
   return (
     <>
     <BudgetWatch />
+    <ThemeProvider value={navTheme()}>
     <Stack
       key={language}
       // menú siempre a mano (barra lateral o de abajo) y flecha de volver aunque no haya historial
@@ -66,16 +71,68 @@ function Gate() {
       <Stack.Screen name="bank/review" options={{ title: t('Revisar importación') }} />
       <Stack.Screen name="bank/rules" options={{ title: t('Reglas de categorización') }} />
     </Stack>
+    </ThemeProvider>
     <OcrHost />
     </>
   );
 }
 
+/** Tema de la navegación (cabeceras, fondos de pantalla) a partir de los colores en uso. */
+const navTheme = themed((colors): Theme => {
+  const base = currentScheme() === 'dark' ? DarkTheme : DefaultTheme;
+  return {
+    ...base,
+    colors: {
+      ...base.colors,
+      primary: colors.primary,
+      background: colors.bg,
+      card: colors.card,
+      text: colors.text,
+      border: colors.border,
+      notification: colors.danger,
+    },
+  };
+});
+
+/** En Android/iOS los diálogos nativos (fecha, alertas) siguen el tema elegido. */
+function useNativeAppearance(pref: ThemePref) {
+  useLayoutEffect(() => {
+    if (Platform.OS === 'web') return;
+    try {
+      Appearance.setColorScheme(pref === 'system' ? 'unspecified' : pref);
+    } catch {
+      // versiones sin «unspecified»: se queda como esté
+    }
+  }, [pref]);
+}
+
+/** Tema claro/oscuro: el del sistema salvo que se elija uno en Ajustes. */
+function useAppTheme() {
+  useStoreVersion();
+  const pref = store.settings.theme ?? 'system';
+  useNativeAppearance(pref);
+  const system = useColorScheme();
+  // se aplica antes de pintar, como el idioma; las pantallas se repintan al avisar
+  applyTheme(pref, system);
+  const scheme = currentScheme();
+  useLayoutEffect(() => {
+    notifyTheme();
+    void setBackgroundColorAsync(colors.bg).catch(() => {});
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      // controles del navegador (fecha, barras de desplazamiento) y fondo al estirar la página
+      document.documentElement.style.colorScheme = scheme;
+      document.body.style.backgroundColor = colors.bg;
+    }
+  }, [scheme]);
+  return scheme;
+}
+
 export default function RootLayout() {
+  const scheme = useAppTheme();
   return (
     <SafeAreaProvider>
       <SessionProvider>
-        <StatusBar style="dark" />
+        <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
         <Gate />
         <HintHost />
         <AlertHost />

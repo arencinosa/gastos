@@ -1,6 +1,7 @@
 import type { LangPref } from './i18n';
 import type { ListField } from './listFields';
 import type { ListSort } from './listSort';
+import type { ThemePref } from './theme';
 import { mergeRow } from './merge';
 import { TABLES, type GroupInfo, type SyncRow, type TableName, type Tables } from './types';
 
@@ -42,6 +43,8 @@ export interface Settings {
   displayName?: string | null;
   /** Idioma de la interfaz: el del dispositivo o uno elegido. */
   language?: LangPref;
+  /** Tema: el del sistema (por defecto), claro u oscuro; propio de cada dispositivo. */
+  theme?: ThemePref;
   /** Avisar cuando otro miembro añade un gasto en un grupo (por defecto sí). */
   groupAlerts?: boolean;
   /** Fase 3: avisar al acercarse o pasar los límites (por defecto sí). */
