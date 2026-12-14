@@ -22,7 +22,8 @@ import { parentHref } from '../../lib/nav';
 import { resolveCountryCode } from '../../lib/countries';
 import { validateSplit } from '../../lib/splits';
 import { fillMissingRates } from '../../lib/sync';
-import type { Category, Expense, Place } from '../../lib/types';
+import { frequencyLabel, generateRecurring, RECURRENCE_OPTIONS, templateFrom } from '../../lib/recurring';
+import type { Category, Expense, Place, RecurringFrequency } from '../../lib/types';
 import { categoryName, t } from '../../lib/i18n';
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
@@ -101,6 +102,11 @@ export default function ExpenseForm() {
   const [source, setSource] = useState<Expense['source']>(existing?.source ?? 'manual');
   const [scanned, setScanned] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Gasto recurrente: la serie de la que sale este gasto, o la que se crea al guardar.
+  const series = store.get('recurring', existing?.recurring_id);
+  const activeSeries = series && !series.deleted_at ? series : undefined;
+  const [repeat, setRepeat] = useState<{ frequency: RecurringFrequency; interval: number } | null>(null);
+  const [applyToSeries, setApplyToSeries] = useState(false);
   const changeDay = (d: string) => {
     setDay(d);
     setManualRate(null);
@@ -404,8 +410,27 @@ export default function ExpenseForm() {
       exclude_from_average: noAverage || null,
       ...sharedFields,
     };
-    if (existing) store.update('expenses', existing.id, { ...data, group_id: group ? group.id : null });
-    else store.insert('expenses', { id: newId(), ...data, group_id: group ? group.id : null });
+    const newSeriesId = repeat && !activeSeries ? newId() : null;
+    const recurring_id = newSeriesId ?? existing?.recurring_id ?? null;
+    const saved = existing
+      ? store.update('expenses', existing.id, { ...data, recurring_id, group_id: group ? group.id : null })!
+      : store.insert('expenses', { id: newId(), ...data, recurring_id, group_id: group ? group.id : null });
+    if (newSeriesId && repeat)
+      store.insert('recurring', {
+        id: newSeriesId,
+        frequency: repeat.frequency,
+        interval: repeat.interval,
+        start_date: day,
+        end_date: null,
+        time,
+        // este gasto es la primera repetición; si la fecha es pasada, las que faltan se crean al sincronizar
+        last_date: day,
+        paused: false,
+        template: templateFrom(saved),
+      });
+    // si empieza en el pasado, se anotan ya las repeticiones que faltan hasta hoy
+    if (newSeriesId) generateRecurring(store, new Date(), newSeriesId);
+    else if (activeSeries && applyToSeries) store.update('recurring', activeSeries.id, { template: templateFrom(saved), time });
     store.setSettings({ lastCurrency: currency });
     void fillMissingRates(store).catch(() => undefined);
     close(params);
@@ -671,6 +696,46 @@ export default function ExpenseForm() {
           <Switch value={noAverage} onValueChange={setNoAverage} />
           <Text style={{ color: colors.text, flex: 1 }} onPress={() => setNoAverage(!noAverage)}>{t('No incluir en el promedio diario')}</Text>
         </Row>
+      </Card>
+
+      <Card>
+        <Label>{t('Repetir')}</Label>
+        {activeSeries ? (
+          <>
+            <Pressable onPress={() => router.push('/recurring')} accessibilityRole="link">
+              <Text style={{ color: colors.primary }}>
+                {`🔁 ${frequencyLabel(activeSeries.frequency, activeSeries.interval)}${activeSeries.paused ? ` (${t('en pausa')})` : ''} · ${t('Gestionar gastos recurrentes')}`}
+              </Text>
+            </Pressable>
+            <Row style={{ marginTop: 12 }}>
+              <Switch value={applyToSeries} onValueChange={setApplyToSeries} />
+              <Text style={{ color: colors.text, flex: 1 }} onPress={() => setApplyToSeries(!applyToSeries)}>
+                {t('Aplicar los cambios también a las próximas repeticiones')}
+              </Text>
+            </Row>
+          </>
+        ) : (
+          <>
+            <ChipRow>
+              <Chip label={t('No se repite')} selected={!repeat} onPress={() => setRepeat(null)} />
+              {RECURRENCE_OPTIONS.map((o) => (
+                <Chip
+                  key={`${o.frequency}${o.interval}`}
+                  label={frequencyLabel(o.frequency, o.interval)}
+                  selected={repeat?.frequency === o.frequency && repeat.interval === o.interval}
+                  onPress={() => setRepeat(o)}
+                />
+              ))}
+            </ChipRow>
+            <Muted>
+              {repeat
+                ? t('Se anotará solo cada periodo a partir del {day}, con estos mismos datos. Si la fecha es pasada, se anotan también las repeticiones que faltan hasta hoy. Puedes pausarlo o terminarlo en Ajustes › Gastos recurrentes.', {
+                    day: isValidDay(day) ? formatDay(day) : '…',
+                  })
+                : t('Para el alquiler, las suscripciones o las cuotas: se anotan solos cada periodo.')}
+            </Muted>
+          </>
+        )}
       </Card>
 
       <Card>
