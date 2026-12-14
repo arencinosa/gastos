@@ -9,11 +9,26 @@ La pestaña **Gastos** es la pantalla de inicio.
 - **Análisis** del mes en curso, debajo del resumen: gráfico circular por categoría, comercio, evento, semana o
   país, con importe y porcentaje (tus gastos y tu parte de los compartidos). Tocar una fila abre su desglose.
   «Este mes ▾» la pliega; el estado se guarda en cada dispositivo.
+- **Comparación con el mes anterior**: ver [Mes anterior](#mes-anterior).
 - **Búsqueda** por nombre, comercio, categoría, evento o ciudad.
 - Gastos agrupados por día (o por grupo, evento, categoría o importe: ver [Ordenar](#ordenar)). Al tocar uno se
   abre para editarlo.
 - **Deslizar hacia abajo** sincroniza al momento.
 - Botón flotante para añadir un gasto.
+
+## Mes anterior
+
+El resumen y el Análisis comparan el mes en curso con **el mismo tramo del mes anterior**: el 14 de diciembre se
+compara del 1 al 14 de diciembre con del 1 al 14 de noviembre (si el mes anterior es más corto, hasta su último día).
+Así, a mitad de mes no se compara lo que llevas con un mes entero.
+
+- Bajo «Este mes», la variación del total: «▼ 8% vs. 1–14 nov». Solo aparece si el mes anterior tuvo gastos.
+- En el Análisis, cada fila muestra su variación por categoría, comercio, evento o país, y debajo de la leyenda el
+  total del mes anterior con su variación. Por semana solo se compara el total, porque las semanas no tienen pareja.
+- **▲ en rojo** = gastas más; **▼ en verde** = gastas menos; **=** = menos de un 1 % de diferencia; **nuevo** = no
+  había gastos de esa fila en el mes anterior.
+
+Se cuentan igual que los totales: tus gastos personales y tu parte de los compartidos, sin ingresos.
 
 ## Ordenar
 
@@ -63,3 +78,4 @@ Por defecto, Inicio muestra tus gastos personales más **tu parte** de los gasto
 - Pantalla: `src/app/(tabs)/index.tsx`, fila: `src/components/ExpenseRow.tsx`, explicaciones: `src/components/Hint.tsx`
 - Campos visibles: `src/lib/listFields.ts`, `src/lib/prefs.ts`
 - Orden y secciones: `src/lib/listSort.ts`
+- Comparación con el mes anterior: `src/lib/compare.ts`, `src/components/Analysis.tsx`
