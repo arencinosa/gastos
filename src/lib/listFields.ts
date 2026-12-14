@@ -1,7 +1,25 @@
 /** Datos que se pueden mostrar bajo el nombre de cada gasto en las listas. */
-export type ListField = 'note' | 'place' | 'category' | 'merchant' | 'event' | 'time' | 'currency';
+export type ListField =
+  | 'group'
+  | 'paidBy'
+  | 'myShare'
+  | 'spread'
+  | 'noAverage'
+  | 'note'
+  | 'place'
+  | 'category'
+  | 'merchant'
+  | 'event'
+  | 'time'
+  | 'currency';
 
+/** Los que se muestran como ícono: el texto explica qué significa cada uno en Ajustes. */
 export const LIST_FIELD_LABELS: Record<ListField, string> = {
+  group: '👥 Grupo',
+  paidBy: '💳 Quién pagó',
+  myShare: '👤 Tu parte',
+  spread: '↔ Días repartidos',
+  noAverage: '⊘ Fuera del promedio diario',
   note: 'Nota',
   place: 'Lugar',
   category: 'Categoría',
@@ -11,10 +29,41 @@ export const LIST_FIELD_LABELS: Record<ListField, string> = {
   currency: 'Importe en otra moneda',
 };
 
-export const ALL_LIST_FIELDS: ListField[] = ['note', 'place', 'category', 'merchant', 'event', 'time', 'currency'];
+/** Datos que solo tienen los gastos compartidos en un grupo. */
+export const GROUP_FIELDS: ListField[] = ['group', 'paidBy', 'myShare'];
 
-/** Por defecto: nota, lugar y categoría primero; la hora, oculta. */
-export const DEFAULT_LIST_FIELDS: ListField[] = ['note', 'place', 'category', 'merchant', 'event', 'currency'];
+export const ALL_LIST_FIELDS: ListField[] = [
+  'group',
+  'paidBy',
+  'myShare',
+  'spread',
+  'noAverage',
+  'note',
+  'place',
+  'category',
+  'merchant',
+  'event',
+  'time',
+  'currency',
+];
+
+/** Por defecto: los datos del grupo y los íconos primero, luego nota, lugar y categoría; la hora, oculta. */
+export const DEFAULT_LIST_FIELDS: ListField[] = ALL_LIST_FIELDS.filter((f) => f !== 'time');
+
+/**
+ * Versión de la lista de datos. En la 1 los datos del grupo y los íconos
+ * ↔ y ⊘ se mostraban siempre, fuera de la lista.
+ */
+export const LIST_FIELDS_VERSION = 2;
+const ADDED_IN_V2: ListField[] = ['group', 'paidBy', 'myShare', 'spread', 'noAverage'];
+
+/** Lista que se aplica: la guardada (de una versión anterior, con los datos nuevos delante) o la de por defecto. */
+export function effectiveListFields(saved: ListField[] | undefined, version: number | undefined): ListField[] {
+  if (!saved) return DEFAULT_LIST_FIELDS;
+  const known = saved.filter((f) => ALL_LIST_FIELDS.includes(f));
+  if ((version ?? 1) >= LIST_FIELDS_VERSION) return known;
+  return [...ADDED_IN_V2.filter((f) => !known.includes(f)), ...known];
+}
 
 /** Orden completo para el editor: primero los visibles, luego los ocultos. */
 export function listFieldOrder(visible: ListField[]): { field: ListField; on: boolean }[] {

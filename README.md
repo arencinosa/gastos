@@ -52,10 +52,10 @@ Cada funcionalidad tiene su propio documento:
 | [Registro de gastos](docs/features/registro-de-gastos.md) | Alta rápida con autocompletado, comercios, lugar automático, reembolsos, gastos repartidos en varios días y fuera del promedio |
 | [Varias monedas](docs/features/monedas.md) | Moneda original y conversión a la principal con el tipo de cambio de la fecha |
 | [Categorías](docs/features/categorias.md) | Categorías de gasto e ingreso con íconos, editables y aprendidas por comercio |
-| [Lista de gastos](docs/features/lista-de-gastos.md) | Inicio con búsqueda, resumen y datos visibles configurables |
+| [Lista de gastos](docs/features/lista-de-gastos.md) | Inicio con búsqueda, resumen, orden por fecha, grupo, evento, categoría o importe, y datos visibles configurables (también los del grupo) |
 | [Eventos y viajes](docs/features/eventos.md) | Viajes con fechas, foto, lugares, moneda propia, tarjetas de resumen y análisis |
 | [Balances](docs/features/balances.md) | Resúmenes por día, semana, mes, evento, categoría, país, ciudad y comercio, con desglose |
-| [Grupos y gastos compartidos](docs/features/grupos.md) | Invitaciones, quién pagó, repartos, saldos y mínimo de transferencias |
+| [Grupos y gastos compartidos](docs/features/grupos.md) | Invitaciones, quién pagó, repartos, saldos, mínimo de transferencias y avisos de gastos nuevos |
 | [Sincronización y modo sin conexión](docs/features/sincronizacion.md) | Local primero, avisos en tiempo real, modo sin cuenta |
 | [Privacidad y cuenta](docs/features/privacidad-y-cuenta.md) | Cifrado de extremo a extremo, código de recuperación |
 | [Exportar a CSV](docs/features/exportar-csv.md) | Todos los gastos o los de un evento, compatible con Excel |

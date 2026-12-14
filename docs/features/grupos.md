@@ -42,6 +42,24 @@ El nombre del grupo, sus eventos, gastos y fotos se cifran con una **clave del g
 
 Los cambios de otros miembros llegan al momento: ver [Sincronización](sincronizacion.md).
 
+## Avisos de gastos nuevos
+
+Cuando otro miembro añade un gasto en uno de tus grupos, recibes una notificación: «Nuevo gasto en «Familia» · Ana
+añadió «Cena» (120,00 $). Tu parte: 40,00 $». Al tocarla se abre el gasto. Si llegan más de tres a la vez del
+mismo grupo, se resumen en un solo aviso que abre el grupo. Se activa o desactiva en **Ajustes → Avisos de gastos
+de grupo** (aparece cuando tienes algún grupo).
+
+- **Cómo funciona**: el aviso se genera en tu dispositivo al recibir el gasto, porque el servidor no puede leerlo
+  (está cifrado) y por tanto no puede redactarlo. Llega al momento mientras la app está abierta
+  (con los cambios en tiempo real), o al abrirla la próxima vez.
+- **No avisa** de tus propios gastos, de los que llegan al unirte a un grupo (su historial), ni de gastos creados
+  hace más de tres días.
+- **Con la app cerrada** no hay aviso: haría falta que el servidor enviara notificaciones push (con un token por
+  dispositivo y una función en Supabase), y como no puede leer el gasto, solo podría decir «Hay un gasto nuevo en
+  uno de tus grupos». Queda como mejora posible.
+- En Android, los avisos de grupo tienen su propio canal («Gastos de grupo») y se pueden silenciar aparte en los
+  ajustes del sistema.
+
 ## Limitaciones
 
 - Al quitar a alguien de un grupo, sus copias locales ya descargadas no se pueden borrar a distancia y la clave del
@@ -51,4 +69,5 @@ Los cambios de otros miembros llegan al momento: ver [Sincronización](sincroniz
 
 - Pantallas: `src/app/(tabs)/groups.tsx`, `src/app/group/[id].tsx`, `src/app/join.tsx`
 - Lógica: `src/lib/groups.ts`, `src/lib/splits.ts`, `src/lib/keyring.ts`; editor: `src/components/SplitEditor.tsx`
+- Avisos: `src/lib/groupAlerts.ts` (texto), `src/lib/groupWatch.ts` (envío), `src/lib/notify.ts`
 - Migración: `supabase/migrations/20261214000000_groups.sql`

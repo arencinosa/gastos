@@ -88,3 +88,12 @@ export function formatRange(start: string, end: string): string {
   if (ys === ye) return `${ds} ${M[ms - 1]} – ${de} ${M[me - 1]} ${ye}`;
   return `${ds} ${M[ms - 1]} ${ys} – ${de} ${M[me - 1]} ${ye}`;
 }
+
+/** Día corto sin año («13 dic»): para filas fuera de la lista por fecha. Añade el año si no es el actual. */
+export function formatShortDay(day: string, today = localDay(new Date())): string {
+  const [y, m, d] = day.split('-').map(Number);
+  const year = String(y) === today.slice(0, 4) ? '' : ` ${y}`;
+  if (lang() === 'en') return `${MONTHS_EN[m - 1]} ${d}${year ? ',' + year : ''}`;
+  if (lang() === 'fr') return `${d} ${MONTHS_FR[m - 1]}${year}`;
+  return `${d} ${MONTHS[m - 1]}${year}`;
+}

@@ -7,7 +7,8 @@ import { expensesToCsv } from '../../lib/csv';
 import { localDay, localTime } from '../../lib/dates';
 import { store, useStoreVersion } from '../../lib/db';
 import { shareTextFile } from '../../lib/exportFile';
-import { DEFAULT_LIST_FIELDS, LIST_FIELD_LABELS, listFieldOrder, moveField, toggleField, type ListField } from '../../lib/listFields';
+import { effectiveListFields, LIST_FIELD_LABELS, LIST_FIELDS_VERSION, listFieldOrder, moveField, toggleField, type ListField } from '../../lib/listFields';
+import { requestNotifyPermission } from '../../lib/notify';
 import { setSyncedPrefs } from '../../lib/prefs';
 import { setDisplayName } from '../../lib/groups';
 import { useSession } from '../../lib/session';
@@ -19,8 +20,8 @@ export default function SettingsScreen() {
   const { session, localOnly, syncState, lastSyncAt, syncError, syncNow, signOut, setBaseCurrency } = useSession();
   const base = store.settings.baseCurrency;
   const pending = store.pendingCount();
-  const fields = store.settings.listFields ?? DEFAULT_LIST_FIELDS;
-  const setFields = (listFields: ListField[]) => setSyncedPrefs(store, { listFields });
+  const fields = effectiveListFields(store.settings.listFields, store.settings.listFieldsVersion);
+  const setFields = (listFields: ListField[]) => setSyncedPrefs(store, { listFields, listFieldsVersion: LIST_FIELDS_VERSION });
 
   const exportAll = () => {
     const lookups = { categories: store.map('categories'), merchants: store.map('merchants'), events: store.map('events') };
@@ -91,9 +92,27 @@ export default function SettingsScreen() {
         </Row>
       </Card>
 
+      {store.settings.groups?.length ? (
+        <Card>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <View style={{ flex: 1 }}>
+              <Label>{t('Avisos de gastos de grupo')}</Label>
+              <Muted>{t('Notifica cuando otro miembro añade un gasto en uno de tus grupos.')}</Muted>
+            </View>
+            <Switch
+              value={store.settings.groupAlerts !== false}
+              onValueChange={(on) => {
+                store.setSettings({ groupAlerts: on });
+                if (on) void requestNotifyPermission();
+              }}
+            />
+          </Row>
+        </Card>
+      ) : null}
+
       <Card>
         <Label>{t('Lista de gastos')}</Label>
-        <Muted style={{ marginBottom: 8 }}>{t('Qué se muestra bajo el nombre de cada gasto, y en qué orden. Se aplica en todos tus dispositivos.')}</Muted>
+        <Muted style={{ marginBottom: 8 }}>{t('Qué se muestra bajo el nombre de cada gasto, y en qué orden. Los datos del grupo solo aparecen en los gastos compartidos. Se aplica en todos tus dispositivos.')}</Muted>
         {listFieldOrder(fields).map(({ field, on }, i) => (
           <Row key={field} style={{ paddingVertical: 4 }}>
             <Switch value={on} onValueChange={() => setFields(toggleField(fields, field))} />

@@ -21,6 +21,7 @@ import { deleteAccountKey, loadAccountKey, saveAccountKey } from './keystore';
 import { supabase } from './supabase';
 import { syncPrefs } from './prefs';
 import { fillMissingRates, syncAll, type KeyFor } from './sync';
+import { notifyGroupExpenses } from './groupWatch';
 import { t } from './i18n';
 
 export type SyncState = 'idle' | 'syncing' | 'error' | 'offline' | 'local';
@@ -120,8 +121,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       do {
         again.current = false;
         const me = activeKey();
+        // los grupos recién unidos descargan su historial: de esos no se avisa
+        const knownGroups = store.settings.groupKeyIds ?? [];
         if (me) await refreshGroups(supabase, store, { userId: me.userId, dataKey: me.key });
-        await syncAll(supabase, store, keyFor.current);
+        const { newExpenses } = await syncAll(supabase, store, keyFor.current);
+        void notifyGroupExpenses(newExpenses, knownGroups).catch(() => undefined);
         const k = keyFor.current({ group_id: null });
         if (k) await syncPrefs(supabase, store, store.settings.userId, k);
       } while (again.current);
