@@ -37,6 +37,7 @@ export function parentHref(routeName: string, params: Params = {}): string {
     case 'report':
       return '/reports';
     case 'reports':
+    case 'goals':
       return '/balances';
     case 'bank/review':
     case 'bank/rules':
@@ -66,6 +67,7 @@ export function tabFor(pathname: string): TabHref {
     case 'breakdown':
     case 'report':
     case 'reports':
+    case 'goals':
       return '/balances';
     default:
       return '/settings';

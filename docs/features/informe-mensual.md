@@ -62,4 +62,4 @@ reintenta en la siguiente apertura.
 
 - Pantallas: `src/app/report.tsx` (un mes), `src/app/reports.tsx` (histórico)
 - Lógica: `src/lib/monthlyReport.ts` (cálculo, texto e histórico), `src/lib/reportWatch.ts` (cuándo avisar y envío)
-- Servidor: `supabase/functions/send-report/index.ts`, `supabase/migrations/20261216000000_report_emails.sql`
+- Servidor: `supabase/functions/send-report/index.ts`, `supabase/migrations/20261217000000_report_emails.sql`

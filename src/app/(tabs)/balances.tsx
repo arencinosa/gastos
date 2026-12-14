@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { DateField } from '../../components/DateField';
+import { GoalsSummary } from '../../components/Goals';
 import { BarRow, Card, Chip, ChipRow, colors, Label, Muted, Row, Screen, styles } from '../../components/ui';
 import {
   computeBalance,
@@ -219,6 +220,7 @@ export default function BalancesScreen() {
         {!result.rows.length ? <Muted>{t('No hay gastos en este periodo.')}</Muted> : null}
       </Card>
       <CurrencyNote />
+      {!scopeGroup ? <GoalsSummary /> : null}
     </Screen>
   );
 }
