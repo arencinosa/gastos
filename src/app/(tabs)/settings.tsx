@@ -2,6 +2,9 @@ import { router } from 'expo-router';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { useState } from 'react';
 import { Switch, Text, View } from 'react-native';
+import { NotifyPermissionPrompt } from '../../components/Budget';
+import { showInAppAlert } from '../../lib/budgetWatch';
+import { notify, notifyPermission, requestNotifyPermission } from '../../lib/notify';
 import { Button, Card, Chip, ChipRow, colors, Field, Label, Muted, Row, Screen } from '../../components/ui';
 import { expensesToCsv } from '../../lib/csv';
 import { localDay, localTime } from '../../lib/dates';
@@ -89,6 +92,51 @@ export default function SettingsScreen() {
             onValueChange={(autoLocation) => store.setSettings({ autoLocation })}
           />
         </Row>
+      </Card>
+
+      <Card>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <View style={{ flex: 1 }}>
+            <Label>{t('Avisos de límites')}</Label>
+            <Muted>{t('Notifica al llegar al 80 % y al 100 % del límite de un evento o de un día. Se calcula en este dispositivo.')}</Muted>
+          </View>
+          <Switch
+            value={store.settings.budgetAlerts !== false}
+            onValueChange={(on) => {
+              store.setSettings({ budgetAlerts: on });
+              if (on) void requestNotifyPermission();
+            }}
+          />
+        </Row>
+        {store.settings.budgetAlerts !== false ? (
+          <>
+            <NotifyPermissionPrompt compact />
+            <View style={{ marginTop: 8 }}>
+              <Button
+                small
+                kind="secondary"
+                title={t('Probar aviso')}
+                onPress={async () => {
+                  await requestNotifyPermission();
+                  const perm = await notifyPermission();
+                  const title = t('Aviso de prueba');
+                  const sent = await notify(title, t('Así te llegarán los avisos de límites en este dispositivo.'), { key: `test:${Date.now()}` });
+                  // siempre se confirma dentro de la app, con lo que pasó
+                  showInAppAlert({
+                    title,
+                    body: sent
+                      ? t('Notificación enviada. Si no la ves, revisa que el sistema permita las notificaciones de esta app o del navegador (y el modo «No molestar»).')
+                      : perm === 'denied'
+                        ? t('Las notificaciones están bloqueadas: los avisos se mostrarán así, dentro de la app. Para recibirlas fuera, permítelas en los ajustes del navegador o del sistema.')
+                        : perm === 'unsupported'
+                          ? t('Este navegador no admite notificaciones: los avisos se mostrarán así, dentro de la app.')
+                          : t('No se pudo mostrar la notificación: los avisos se mostrarán así, dentro de la app.'),
+                  });
+                }}
+              />
+            </View>
+          </>
+        ) : null}
       </Card>
 
       <Card>

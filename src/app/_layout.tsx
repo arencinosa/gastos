@@ -5,13 +5,21 @@ import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { colors } from '../components/ui';
 import { HintHost } from '../components/Hint';
+import { AlertHost } from '../components/Budget';
 import { LoginScreen, RecoveryCodeScreen, ResetPasswordScreen, UnlockScreen } from '../components/AuthScreens';
 import { getLocales } from 'expo-localization';
+import { useBudgetWatch } from '../lib/budgetWatch';
 import { store, useStoreVersion } from '../lib/db';
 import { applyLanguage, setDeviceLanguage, t } from '../lib/i18n';
 import { SessionProvider, useSession } from '../lib/session';
 
 setDeviceLanguage(getLocales()[0]?.languageCode);
+
+/** Avisos de límites de gasto (fase 3). */
+function BudgetWatch() {
+  useBudgetWatch();
+  return null;
+}
 
 function Gate() {
   useStoreVersion();
@@ -31,6 +39,8 @@ function Gate() {
     if (recoveryCode) return <RecoveryCodeScreen />;
   }
   return (
+    <>
+    <BudgetWatch />
     <Stack key={language} screenOptions={{ headerTintColor: colors.primary, contentStyle: { backgroundColor: colors.bg } }}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="expense/[id]" options={{ title: t('Gasto'), presentation: 'modal' }} />
@@ -40,6 +50,7 @@ function Gate() {
       <Stack.Screen name="group/[id]" options={{ title: t('Grupo') }} />
       <Stack.Screen name="join" options={{ title: t('Unirme a un grupo') }} />
     </Stack>
+    </>
   );
 }
 
@@ -50,6 +61,7 @@ export default function RootLayout() {
         <StatusBar style="dark" />
         <Gate />
         <HintHost />
+        <AlertHost />
       </SessionProvider>
     </SafeAreaProvider>
   );
