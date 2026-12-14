@@ -34,6 +34,20 @@ export function eventAmount(e: Expense, ev: TripEvent): number | null {
   return null;
 }
 
+/** Eventos cuyos gastos no cuentan en los totales globales. */
+export function excludedEventIds(events: Iterable<TripEvent>): Set<string> {
+  const out = new Set<string>();
+  for (const ev of events) if (!ev.deleted_at && ev.exclude_from_global) out.add(ev.id);
+  return out;
+}
+
+/** Eventos cuyos gastos no se muestran en la lista de Gastos. */
+export function hiddenEventIds(events: Iterable<TripEvent>): Set<string> {
+  const out = new Set<string>();
+  for (const ev of events) if (!ev.deleted_at && ev.exclude_from_global && ev.hide_from_list) out.add(ev.id);
+  return out;
+}
+
 export function eventCurrency(ev: TripEvent, fallback: string): string {
   return ev.base_currency || fallback;
 }

@@ -9,6 +9,7 @@ import { SyncBadge } from '../../components/SyncBadge';
 import { Chip, colors, styles } from '../../components/ui';
 import { scopeValue, type Scope } from '../../lib/balances';
 import { formatDay, localDay, localMonth } from '../../lib/dates';
+import { excludedEventIds, hiddenEventIds } from '../../lib/events';
 import { buildSections, LIST_SORTS, type ListSort } from '../../lib/listSort';
 import { setSyncedPrefs } from '../../lib/prefs';
 import { store, useStoreVersion } from '../../lib/db';
@@ -34,6 +35,9 @@ export default function ExpensesScreen() {
 
   const { sections, monthTotal, todayTotal } = useMemo(() => {
     const term = q.trim().toLowerCase();
+    const events = store.all('events');
+    const excluded = excludedEventIds(events);
+    const hidden = hiddenEventIds(events);
     const all = store
       .all('expenses')
       .filter((e) => !e.transfer_to)
@@ -64,13 +68,14 @@ export default function ExpensesScreen() {
     const me = store.settings.userId;
     const mine = (e: Expense) => (isIncome(e) ? 0 : (myShareIn(e, me, base) ?? 0));
     for (const e of expandSpread(all)) {
+      if (e.event_id && excluded.has(e.event_id)) continue;
       if (localMonth(e.spent_at) === month) monthTotal += mine(e);
       if (localDay(e.spent_at) === today) todayTotal += mine(e);
     }
     return {
       monthTotal: round2(monthTotal),
       todayTotal: round2(todayTotal),
-      sections: buildSections(all.filter(matches), sort, {
+      sections: buildSections(all.filter((e) => !(e.event_id && hidden.has(e.event_id)) && matches(e)), sort, {
         group: (id) => store.group(id),
         event: (id) => store.get('events', id),
         category: (e) => {
@@ -112,7 +117,7 @@ export default function ExpensesScreen() {
                 expenses={store.all('expenses')}
                 lookups={{ categories: store.map('categories'), merchants: store.map('merchants'), events: store.map('events') }}
                 currency={base}
-                filter={{ ...monthRange, scope }}
+                filter={{ ...monthRange, scope, excludeEvents: excludedEventIds(store.all('events')) }}
                 valueOf={scopeValue(scope, base)}
                 options={[
                   { dim: 'category', label: t('Categoría') },

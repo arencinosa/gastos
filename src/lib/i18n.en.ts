@@ -644,4 +644,11 @@ export const EN: Record<string, string> = {
   "Terminar serie": "End series",
   "en pausa": "paused",
   "hasta el {day}": "until {day}",
+  "Gastos globales": "Overall spending",
+  "No contar en los gastos globales": "Don't count in overall spending",
+  "Sus gastos no suman en Hoy, Este mes, el análisis ni Balances (salvo si eliges este evento). Siguen contando en el evento y en su límite.": "Its expenses don't add to Today, This month, the analysis or Balances (unless you pick this event). They still count in the event and its limit.",
+  "Ocultar sus gastos de la lista de Gastos": "Hide its expenses from the Expenses list",
+  "🚫 No cuenta en los gastos globales y sus gastos no salen en la lista.": "🚫 Not counted in overall spending, and its expenses are hidden from the list.",
+  "🚫 No cuenta en los gastos globales.": "🚫 Not counted in overall spending.",
+  "Sin contar {names}: no cuentan en los gastos globales.": "Not counting {names}: excluded from overall spending.",
 };

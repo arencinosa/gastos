@@ -1,6 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Image, Pressable, Text, TextInput, View } from 'react-native';
+import { Image, Pressable, Switch, Text, TextInput, View } from 'react-native';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { DateField } from '../../components/DateField';
 import { EventPhoto } from '../../components/EventPhoto';
@@ -55,6 +55,8 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
   const [places, setPlaces] = useState<Place[]>(ev?.places ?? []);
   const [placeOpen, setPlaceOpen] = useState(false);
   const [note, setNote] = useState(ev?.note ?? '');
+  const [outsideGlobal, setOutsideGlobal] = useState(!!ev?.exclude_from_global);
+  const [hideFromList, setHideFromList] = useState(!!ev?.hide_from_list);
   const [limit, setLimit] = useState(ev?.budget?.total != null ? String(ev.budget.total).replace('.', ',') : '');
   const [photo, setPhoto] = useState<{ id: string | null; b64: string | null }>({ id: ev?.photo_id ?? null, b64: null });
   const [busy, setBusy] = useState(false);
@@ -115,6 +117,8 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
       photo_id: photoId,
       note: note.trim() || null,
       budget: limitValue ? { ...(ev?.budget ?? {}), total: limitValue } : null,
+      exclude_from_global: outsideGlobal || null,
+      hide_from_list: (outsideGlobal && hideFromList) || null,
     };
     if (limitValue && !ev?.budget) void requestNotifyPermission();
     let id: string;
@@ -214,6 +218,27 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
         <Muted>
           {t('Lo que no son reservas ni gastos excluidos del promedio se reparte por igual entre los días del evento. Luego puedes ajustar el límite de cada día. Te avisamos al llegar al 80 % y al 100 %.')}
         </Muted>
+      </Card>
+
+      <Card>
+        <Label>{t('Gastos globales')}</Label>
+        <Row>
+          <Switch value={outsideGlobal} onValueChange={setOutsideGlobal} accessibilityLabel={t('No contar en los gastos globales')} />
+          <Text style={{ color: colors.text, flex: 1 }} onPress={() => setOutsideGlobal(!outsideGlobal)}>
+            {t('No contar en los gastos globales')}
+          </Text>
+        </Row>
+        <Muted style={{ marginTop: 6 }}>
+          {t('Sus gastos no suman en Hoy, Este mes, el análisis ni Balances (salvo si eliges este evento). Siguen contando en el evento y en su límite.')}
+        </Muted>
+        {outsideGlobal ? (
+          <Row style={{ marginTop: 12 }}>
+            <Switch value={hideFromList} onValueChange={setHideFromList} accessibilityLabel={t('Ocultar sus gastos de la lista de Gastos')} />
+            <Text style={{ color: colors.text, flex: 1 }} onPress={() => setHideFromList(!hideFromList)}>
+              {t('Ocultar sus gastos de la lista de Gastos')}
+            </Text>
+          </Row>
+        ) : null}
       </Card>
 
       {groups.length ? (
@@ -367,6 +392,11 @@ export default function EventScreen() {
         {evGroup ? (
           <Text style={{ color: colors.text, marginTop: 4 }}>
             👥 {evGroup.name} · {t('tu parte {x}', { x: formatMoney(myPart, cur) })}
+          </Text>
+        ) : null}
+        {ev.exclude_from_global ? (
+          <Text style={{ color: colors.muted, marginTop: 4 }}>
+            {ev.hide_from_list ? t('🚫 No cuenta en los gastos globales y sus gastos no salen en la lista.') : t('🚫 No cuenta en los gastos globales.')}
           </Text>
         ) : null}
         {ev.note ? <Text style={{ marginTop: 6, color: colors.text }}>{ev.note}</Text> : null}

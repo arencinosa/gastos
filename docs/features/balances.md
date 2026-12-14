@@ -6,7 +6,8 @@ La pestaña **Balances** resume en qué se fue el dinero.
 
 - **Agrupar por**: categoría, día, semana, mes, evento, país, ciudad o comercio.
 - **Periodo**: este mes, el mes pasado, últimos 30 días, este año, todo o un rango personalizado.
-- **Filtros** por evento y categoría.
+- **Filtros** por evento y categoría. Sin evento elegido, no cuentan los eventos marcados [fuera de los gastos
+  globales](eventos.md#datos-del-evento) (se indica debajo del total).
 - **Promedio diario** del periodo, sin los gastos marcados como
   [fuera del promedio](registro-de-gastos.md#fuera-del-promedio).
 - Los gastos [repartidos en varios días](registro-de-gastos.md#repartir-en-varios-días) reparten su importe

@@ -9,6 +9,8 @@ La pestaña **Gastos** es la pantalla de inicio.
 - **Análisis** del mes en curso, debajo del resumen: gráfico circular por categoría, comercio, evento, semana o
   país, con importe y porcentaje (tus gastos y tu parte de los compartidos). Tocar una fila abre su desglose.
   «Este mes ▾» la pliega; el estado se guarda en cada dispositivo.
+- Los gastos de los eventos marcados [fuera de los gastos globales](eventos.md#datos-del-evento) no suman en Hoy,
+  Este mes ni el análisis; si el evento además los oculta, tampoco salen en la lista.
 - **Búsqueda** por nombre, comercio, categoría, evento o ciudad.
 - Gastos agrupados por día (o por grupo, evento, categoría o importe: ver [Ordenar](#ordenar)). Al tocar uno se
   abre para editarlo.
