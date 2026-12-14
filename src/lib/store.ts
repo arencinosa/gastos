@@ -38,7 +38,7 @@ export interface Settings {
   /** Fase 3: avisar al acercarse o pasar los límites (por defecto sí). */
   budgetAlerts?: boolean;
   /** Avisos de límites ya mostrados (clave -> fecha), para no repetirlos. */
-  budgetAlertsSent?: Record<string, string>;
+  budgetAlertsShown?: Record<string, string>;
 }
 
 const DEFAULT_SETTINGS: Settings = {

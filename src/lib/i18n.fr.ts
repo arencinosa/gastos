@@ -470,4 +470,11 @@ export const FR: Record<string, string> = {
   "{name}: {p} % del límite del viaje": "{name} : {p} % de la limite du voyage",
   "Límites de gasto": "Limites de dépenses",
   "{p} %": "{p} %",
+  "Probar aviso": "Tester une alerte",
+  "Aviso de prueba": "Alerte de test",
+  "Así te llegarán los avisos de límites en este dispositivo.": "Voici comment les alertes de limite vous parviendront sur cet appareil.",
+  "Este navegador no admite notificaciones: los avisos se muestran dentro de la app.": "Ce navigateur ne prend pas en charge les notifications : les alertes s'affichent dans l'application.",
+  "Las notificaciones están bloqueadas para esta app. Actívalas en los ajustes del sistema o del navegador; mientras tanto, los avisos se muestran dentro de la app.": "Les notifications sont bloquées pour cette application. Activez-les dans les réglages du système ou du navigateur ; en attendant, les alertes s'affichent dans l'application.",
+  "Este dispositivo aún no tiene permiso para notificar.": "Cet appareil n'a pas encore l'autorisation d'envoyer des notifications.",
+  "🔔 Activar notificaciones": "🔔 Activer les notifications",
 };

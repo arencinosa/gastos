@@ -8,6 +8,27 @@ import { formatMoney } from './money';
 import { notify, onNotificationOpen } from './notify';
 import type { TripEvent } from './types';
 
+export interface InAppAlert {
+  title: string;
+  body: string;
+  onPress?: () => void;
+}
+
+let inAppListener: ((a: InAppAlert) => void) | null = null;
+const queued: InAppAlert[] = [];
+
+/** Aviso dentro de la app, para cuando no hay permiso de notificaciones. */
+export function showInAppAlert(a: InAppAlert): void {
+  if (inAppListener) inAppListener(a);
+  else queued.push(a);
+}
+
+/** Registra quién muestra los avisos dentro de la app (AlertHost). */
+export function setInAppAlertListener(fn: ((a: InAppAlert) => void) | null): void {
+  inAppListener = fn;
+  if (fn) while (queued.length) fn(queued.shift()!);
+}
+
 /** Estado del límite de un evento con los datos locales. */
 export function eventBudgetStatus(ev: TripEvent): BudgetStatus | null {
   return budgetStatus(
@@ -26,16 +47,19 @@ export async function checkBudgets(): Promise<void> {
   running = true;
   try {
     const today = localDay(new Date());
-    const sent = store.settings.budgetAlertsSent ?? {};
+    const sent = store.settings.budgetAlertsShown ?? {};
     const base = store.settings.baseCurrency;
     const alerts = newAlerts(store.all('events'), eventBudgetStatus, sent, today, (ev) => (n) => formatMoney(n, eventCurrency(ev, base)));
     if (!alerts.length) return;
     const next = { ...pruneSent(sent, today) };
     for (const a of alerts) {
-      await notify(a.title, a.body, { key: a.key, eventId: a.eventId }, () => router.push(`/event/${a.eventId}`));
+      const open = () => router.push(`/event/${a.eventId}`);
+      // sin permiso (o si falla), el aviso se muestra dentro de la app
+      const shown = await notify(a.title, a.body, { key: a.key, eventId: a.eventId }, open);
+      if (!shown) showInAppAlert({ title: a.title, body: a.body, onPress: open });
       for (const k of sentKeys(a)) next[k] = today;
     }
-    store.setSettings({ budgetAlertsSent: next });
+    store.setSettings({ budgetAlertsShown: next });
   } finally {
     running = false;
   }

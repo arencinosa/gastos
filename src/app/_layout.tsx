@@ -5,6 +5,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { colors } from '../components/ui';
 import { HintHost } from '../components/Hint';
+import { AlertHost } from '../components/Budget';
 import { LoginScreen, RecoveryCodeScreen, ResetPasswordScreen, UnlockScreen } from '../components/AuthScreens';
 import { getLocales } from 'expo-localization';
 import { useBudgetWatch } from '../lib/budgetWatch';
@@ -60,6 +61,7 @@ export default function RootLayout() {
         <StatusBar style="dark" />
         <Gate />
         <HintHost />
+        <AlertHost />
       </SessionProvider>
     </SafeAreaProvider>
   );

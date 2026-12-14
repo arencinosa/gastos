@@ -2,7 +2,9 @@ import { router } from 'expo-router';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { useState } from 'react';
 import { Switch, Text, View } from 'react-native';
-import { requestNotifyPermission } from '../../lib/notify';
+import { NotifyPermissionPrompt } from '../../components/Budget';
+import { showInAppAlert } from '../../lib/budgetWatch';
+import { notify, requestNotifyPermission } from '../../lib/notify';
 import { Button, Card, Chip, ChipRow, colors, Field, Label, Muted, Row, Screen } from '../../components/ui';
 import { expensesToCsv } from '../../lib/csv';
 import { localDay, localTime } from '../../lib/dates';
@@ -106,6 +108,24 @@ export default function SettingsScreen() {
             }}
           />
         </Row>
+        {store.settings.budgetAlerts !== false ? (
+          <>
+            <NotifyPermissionPrompt compact />
+            <View style={{ marginTop: 8 }}>
+              <Button
+                small
+                kind="secondary"
+                title={t('Probar aviso')}
+                onPress={async () => {
+                  await requestNotifyPermission();
+                  const title = t('Aviso de prueba');
+                  const body = t('Así te llegarán los avisos de límites en este dispositivo.');
+                  if (!(await notify(title, body, { key: 'test' }))) showInAppAlert({ title, body });
+                }}
+              />
+            </View>
+          </>
+        ) : null}
       </Card>
 
       <Card>
