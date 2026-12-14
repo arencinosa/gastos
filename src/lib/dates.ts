@@ -104,3 +104,13 @@ export function formatShortMonth(month: string): string {
   const names = lang() === 'en' ? MONTHS_EN : lang() === 'fr' ? MONTHS_FR : MONTHS;
   return names[m - 1];
 }
+
+/** Tramo corto sin año («1–14 nov», «Nov 1–14»). Si cruza meses o años, como formatRange. */
+export function formatShortRange(start: string, end: string): string {
+  const [ys, ms, ds] = start.split('-').map(Number);
+  const [ye, me, de] = end.split('-').map(Number);
+  if (ys !== ye || ms !== me) return formatRange(start, end);
+  const days = ds === de ? `${ds}` : `${ds}–${de}`;
+  if (lang() === 'en') return `${MONTHS_EN[me - 1]} ${days}`;
+  return `${days} ${(lang() === 'fr' ? MONTHS_FR : MONTHS)[me - 1]}`;
+}

@@ -210,9 +210,16 @@ describe('campos de la lista', () => {
     expect(effectiveListFields(undefined, undefined)).toBe(DEFAULT_LIST_FIELDS);
     expect(DEFAULT_LIST_FIELDS.slice(0, 3)).toEqual(['group', 'paidBy', 'myShare']);
     // lista de la versión 1: se mostraban siempre, así que siguen visibles
-    expect(effectiveListFields(['place', 'note'], undefined)).toEqual(['group', 'paidBy', 'myShare', 'spread', 'noAverage', 'place', 'note']);
+    expect(effectiveListFields(['place', 'note'], undefined)).toEqual(['group', 'paidBy', 'myShare', 'spread', 'noAverage', 'place', 'note', 'tags']);
     // guardada con la versión actual: se respeta aunque oculte los del grupo
     expect(effectiveListFields(['note', 'myShare'], LIST_FIELDS_VERSION)).toEqual(['note', 'myShare']);
+  });
+
+  it('las listas guardadas antes de las etiquetas las reciben tras la nota', async () => {
+    const { effectiveListFields, DEFAULT_LIST_FIELDS } = await import('../listFields');
+    expect(DEFAULT_LIST_FIELDS.includes('tags')).toBe(true);
+    expect(effectiveListFields(['note', 'place'], 2)).toEqual(['note', 'tags', 'place']);
+    expect(effectiveListFields(['place'], 2)).toEqual(['place', 'tags']);
   });
 });
 
