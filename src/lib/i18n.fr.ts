@@ -39,6 +39,8 @@ export const FR: Record<string, string> = {
   "Antes (reservas)": "Avant (réservations)",
   "Antes/durante/después": "Avant/pendant/après",
   "Anular invitaciones": "Annuler les invitations",
+  "Mostrar el análisis": "Afficher l'analyse",
+  "Ocultar el análisis": "Masquer l'analyse",
   "Análisis": "Analyse",
   "Archivar": "Archiver",
   "Automático": "Automatique",

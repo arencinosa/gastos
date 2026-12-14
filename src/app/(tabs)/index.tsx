@@ -1,11 +1,13 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { RefreshControl, ScrollView, SectionList, Text, TextInput, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, SectionList, Text, TextInput, View } from 'react-native';
+import { Analysis } from '../../components/Analysis';
 import { BudgetBanner } from '../../components/Budget';
 import { ExpenseRow } from '../../components/ExpenseRow';
 import { Fab } from '../../components/Fab';
 import { SyncBadge } from '../../components/SyncBadge';
 import { Chip, colors, styles } from '../../components/ui';
+import { scopeValue, type Scope } from '../../lib/balances';
 import { formatDay, localDay, localMonth } from '../../lib/dates';
 import { buildSections, LIST_SORTS, type ListSort } from '../../lib/listSort';
 import { setSyncedPrefs } from '../../lib/prefs';
@@ -24,6 +26,11 @@ export default function ExpensesScreen() {
   const { syncNow } = useSession();
   const base = store.settings.baseCurrency;
   const sort: ListSort = store.settings.listSort ?? 'date';
+  const analysisHidden = !!store.settings.analysisHidden;
+  // análisis del mes en curso: tus gastos personales y tu parte de los compartidos
+  const now = localDay(new Date());
+  const monthRange = { from: now.slice(0, 8) + '01', to: now };
+  const scope: Scope = { kind: 'me', userId: store.settings.userId };
 
   const { sections, monthTotal, todayTotal } = useMemo(() => {
     const term = q.trim().toLowerCase();
@@ -100,6 +107,38 @@ export default function ExpensesScreen() {
               </View>
             </View>
             <BudgetBanner />
+            <View style={styles.card}>
+              <Analysis
+                expenses={store.all('expenses')}
+                lookups={{ categories: store.map('categories'), merchants: store.map('merchants'), events: store.map('events') }}
+                currency={base}
+                filter={{ ...monthRange, scope }}
+                valueOf={scopeValue(scope, base)}
+                options={[
+                  { dim: 'category', label: t('Categoría') },
+                  { dim: 'merchant', label: t('Comercio') },
+                  { dim: 'event', label: t('Evento') },
+                  { dim: 'week', label: t('Semana') },
+                  { dim: 'country', label: t('País') },
+                ]}
+                collapsed={analysisHidden}
+                right={
+                  <Pressable
+                    onPress={() => store.setSettings({ analysisHidden: !analysisHidden })}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel={analysisHidden ? t('Mostrar el análisis') : t('Ocultar el análisis')}
+                  >
+                    <Text style={{ color: colors.primary }}>
+                      {t('Este mes')} {analysisHidden ? '▸' : '▾'}
+                    </Text>
+                  </Pressable>
+                }
+                onOpen={(dim, key, label) =>
+                  router.push({ pathname: '/breakdown', params: { dim, key, label, ...monthRange, scope: 'me' } })
+                }
+              />
+            </View>
             <TextInput
               placeholder={t('Buscar nombre, comercio, categoría, evento, ciudad…')}
               placeholderTextColor={colors.muted}
