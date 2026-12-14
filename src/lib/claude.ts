@@ -1,10 +1,11 @@
-import Anthropic from '@anthropic-ai/sdk';
 import { t } from './i18n';
 import { RECEIPT_SCHEMA, type ReceiptReading } from './receipts';
 
 /**
  * Lectura de recibos con Claude. La llamada sale directamente del dispositivo
  * con la clave de API del usuario: Supabase nunca ve el recibo en claro.
+ * Se usa la API REST con fetch porque el SDK de Anthropic no carga en el
+ * motor JS de React Native (Hermes).
  */
 
 export const RECEIPT_MODELS = [
@@ -51,6 +52,8 @@ function contextText(ctx: ReceiptContext): string {
     .join('\n');
 }
 
+type Block = Record<string, unknown>;
+
 /** Lee un recibo (foto, PDF o texto de un correo) con Claude. */
 export async function readReceipt(
   apiKey: string,
@@ -58,9 +61,7 @@ export async function readReceipt(
   ctx: ReceiptContext,
   model: string = DEFAULT_RECEIPT_MODEL,
 ): Promise<ReceiptReading> {
-  const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true, maxRetries: 2, timeout: 90_000 });
-
-  const content: Anthropic.Beta.BetaContentBlockParam[] = [];
+  const content: Block[] = [];
   if (input.kind === 'image')
     content.push({ type: 'image', source: { type: 'base64', media_type: input.mediaType, data: input.base64 } });
   else if (input.kind === 'pdf')
@@ -72,35 +73,68 @@ export async function readReceipt(
   }
   content.push({ type: 'text', text: `${contextText(ctx)}\n\nExtrae los datos de este recibo.` });
 
-  let res: Anthropic.Beta.BetaMessage;
+  // Si el modelo principal declina, la API reintenta con otro modelo en la misma llamada.
+  const fallback = model === 'claude-opus-5-5';
+  const body = {
+    model,
+    max_tokens: 16000,
+    system: SYSTEM,
+    ...(fallback ? { fallbacks: 'default' } : {}),
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: RECEIPT_SCHEMA } },
+    messages: [{ role: 'user', content }],
+  };
+
+  let res: Response;
   try {
-    res = await client.beta.messages.create({
-      model,
-      max_tokens: 16000,
-      system: SYSTEM,
-      // si el modelo principal declina, la API reintenta con otro modelo en la misma llamada
-      ...(model === 'claude-opus-5-5' ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {}),
-      output_config: { effort: 'low', format: { type: 'json_schema', schema: RECEIPT_SCHEMA } },
-      messages: [{ role: 'user', content }],
+    res = await fetchWithTimeout(API_URL, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true',
+        ...(fallback ? { 'anthropic-beta': 'server-side-fallback-2026-07-01' } : {}),
+      },
+      body: JSON.stringify(body),
     });
-  } catch (e) {
-    if (e instanceof Anthropic.AuthenticationError) throw new ReceiptError(t('La clave de API de Claude no es válida. Revísala en Ajustes.'));
-    if (e instanceof Anthropic.PermissionDeniedError) throw new ReceiptError(t('Tu clave de Claude no tiene permiso para este modelo.'));
-    if (e instanceof Anthropic.RateLimitError) throw new ReceiptError(t('Claude está recibiendo demasiadas peticiones. Inténtalo en un momento.'));
-    if (e instanceof Anthropic.BadRequestError) {
-      if (/credit|billing|balance/i.test(e.message)) throw new ReceiptError(t('Tu cuenta de Claude no tiene crédito. Recárgala en console.anthropic.com.'));
-      throw new ReceiptError(t('Claude no pudo leer el archivo: {e}', { e: e.message }));
-    }
-    if (e instanceof Anthropic.APIConnectionError) throw new ReceiptError(t('Sin conexión con Claude. Revisa tu conexión e inténtalo de nuevo.'));
-    if (e instanceof Anthropic.APIError) throw new ReceiptError(t('Error de Claude ({s}): {e}', { s: e.status ?? '?', e: e.message }));
-    throw e;
+  } catch {
+    throw new ReceiptError(t('Sin conexión con Claude. Revisa tu conexión e inténtalo de nuevo.'));
   }
-  if (res.stop_reason === 'refusal') throw new ReceiptError(t('Claude no quiso leer este archivo.'));
-  if (res.stop_reason === 'max_tokens') throw new ReceiptError(t('La respuesta de Claude quedó incompleta. Inténtalo de nuevo.'));
-  const text = res.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
+  const json = (await res.json().catch(() => null)) as {
+    content?: { type: string; text?: string }[];
+    stop_reason?: string;
+    error?: { message?: string };
+  } | null;
+  if (!res.ok) {
+    const msg = json?.error?.message ?? res.statusText;
+    if (res.status === 401) throw new ReceiptError(t('La clave de API de Claude no es válida. Revísala en Ajustes.'));
+    if (res.status === 403) throw new ReceiptError(t('Tu clave de Claude no tiene permiso para este modelo.'));
+    if (res.status === 429 || res.status === 529)
+      throw new ReceiptError(t('Claude está recibiendo demasiadas peticiones. Inténtalo en un momento.'));
+    if (res.status === 400 && /credit|billing|balance/i.test(msg))
+      throw new ReceiptError(t('Tu cuenta de Claude no tiene crédito. Recárgala en console.anthropic.com.'));
+    if (res.status === 400) throw new ReceiptError(t('Claude no pudo leer el archivo: {e}', { e: msg }));
+    throw new ReceiptError(t('Error de Claude ({s}): {e}', { s: res.status, e: msg }));
+  }
+  if (json?.stop_reason === 'refusal') throw new ReceiptError(t('Claude no quiso leer este archivo.'));
+  if (json?.stop_reason === 'max_tokens') throw new ReceiptError(t('La respuesta de Claude quedó incompleta. Inténtalo de nuevo.'));
+  const text = (json?.content ?? []).map((b) => (b.type === 'text' ? (b.text ?? '') : '')).join('');
   try {
     return JSON.parse(text) as ReceiptReading;
   } catch {
     throw new ReceiptError(t('Claude devolvió una respuesta que no se pudo interpretar.'));
+  }
+}
+
+const API_URL = 'https://api.anthropic.com/v1/messages';
+
+/** fetch con límite de tiempo (los recibos grandes pueden tardar). */
+async function fetchWithTimeout(url: string, init: RequestInit, ms = 90_000): Promise<Response> {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), ms);
+  try {
+    return await fetch(url, { ...init, signal: ctl.signal });
+  } finally {
+    clearTimeout(timer);
   }
 }
