@@ -53,6 +53,7 @@ Cada funcionalidad tiene su propio documento:
 | [Gastos recurrentes](docs/features/gastos-recurrentes.md) | Alquiler, suscripciones y cuotas que se anotan solos cada semana, mes o año, con pausa, fecha de fin y cambios a las próximas repeticiones |
 | [Captura de recibos](docs/features/recibos.md) | Foto, PDF o correo leídos en el dispositivo, recibo cifrado junto al gasto, comercios normalizados y duplicados |
 | [Varias monedas](docs/features/monedas.md) | Moneda original y conversión a la principal con el tipo de cambio de la fecha |
+| [Etiquetas](docs/features/etiquetas.md) | Etiquetas libres como `#deducible`, para filtrar la lista, buscar y exportar |
 | [Categorías](docs/features/categorias.md) | Categorías de gasto e ingreso con íconos, editables y aprendidas por comercio |
 | [Lista de gastos](docs/features/lista-de-gastos.md) | Inicio con búsqueda, resumen, orden por fecha, grupo, evento, categoría o importe, y datos visibles configurables (también los del grupo) |
 | [Eventos y viajes](docs/features/eventos.md) | Viajes con fechas, foto, lugares, moneda propia, tarjetas de resumen y análisis |

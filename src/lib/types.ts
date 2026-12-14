@@ -112,6 +112,8 @@ export interface Expense extends SyncRow {
   latitude: number | null;
   longitude: number | null;
   note: string | null;
+  /** Etiquetas libres, sin # (p. ej. "deducible"), para filtrar y exportar. */
+  tags?: string[] | null;
   source: ExpenseSource;
   /** Fase 2: reparto entre los miembros del grupo (group_id). Sin reparto, todo es de quien pagó. */
   split?: Split | null;

@@ -18,6 +18,7 @@ o se puede completar después.
 | Evento | Viaje o evento al que pertenece. Ver [Eventos y viajes](eventos.md). |
 | Lugar | País y ciudad, con bandera. |
 | Nota | Texto libre. |
+| Etiquetas | Libres, como `#deducible #trabajo`. Ver [Etiquetas](etiquetas.md). |
 
 Los gastos también pueden llegar de un extracto del banco, ya categorizados. Ver [Bancos y tarjetas](bancos-y-tarjetas.md).
 
