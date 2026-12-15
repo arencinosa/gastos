@@ -135,7 +135,7 @@ export default function SettingsScreen() {
         <Row style={{ justifyContent: 'space-between' }}>
           <View style={{ flex: 1 }}>
             <Label>{t('Avisos de límites')}</Label>
-            <Muted>{t('Notifica al llegar a cada umbral del límite de un evento o de un día y del presupuesto mensual de cada categoría. Se calcula en este dispositivo.')}</Muted>
+            <Muted>{t('Notifica al llegar a cada umbral del límite de un evento o de un día y de los presupuestos mensuales y anuales. Se calcula en este dispositivo.')}</Muted>
           </View>
           <Switch
             value={store.settings.budgetAlerts !== false}
@@ -178,6 +178,41 @@ export default function SettingsScreen() {
       </Card>
 
       <Card>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <View style={{ flex: 1 }}>
+            <Label>{t('Informe mensual')}</Label>
+            <Muted>{t('Al empezar cada mes, un resumen del anterior: cuánto gastaste, en qué y cómo se compara con el mes previo. Se calcula en este dispositivo.')}</Muted>
+          </View>
+          <Switch
+            value={store.settings.monthlyReport !== false}
+            onValueChange={(on) => {
+              store.setSettings({ monthlyReport: on });
+              if (on) void requestNotifyPermission();
+            }}
+          />
+        </Row>
+        {!localOnly && store.settings.monthlyReport !== false ? (
+          <Row style={{ justifyContent: 'space-between', marginTop: 12 }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: colors.text }}>{t('Enviarlo también por correo')}</Text>
+              <Muted>
+                {t('A {email}, una vez al mes. El servidor recibe solo el resumen en texto para enviarlo y no lo guarda.', {
+                  email: session?.user.email ?? '',
+                })}
+              </Muted>
+            </View>
+            <Switch
+              value={store.settings.monthlyReportEmail !== false}
+              onValueChange={(on) => store.setSettings({ monthlyReportEmail: on })}
+            />
+          </Row>
+        ) : null}
+        <View style={{ marginTop: 8 }}>
+          <Button small kind="secondary" title={t('Ver todos los informes')} onPress={() => router.push('/reports')} />
+        </View>
+      </Card>
+
+      <Card>
         <Label>{t('Lista de gastos')}</Label>
         <Muted style={{ marginBottom: 8 }}>{t('Qué se muestra bajo el nombre de cada gasto, y en qué orden. Los datos del grupo solo aparecen en los gastos compartidos. Se aplica en todos tus dispositivos.')}</Muted>
         {listFieldOrder(fields).map(({ field, on }, i) => (
@@ -203,6 +238,8 @@ export default function SettingsScreen() {
       <Card>
         <Label>{t('Datos')}</Label>
         <Button kind="secondary" title={t('Editar categorías')} onPress={() => router.push('/categories')} />
+        <View style={{ height: 8 }} />
+        <Button kind="secondary" title={t('Plantillas de gastos')} onPress={() => router.push('/templates')} />
         <View style={{ height: 8 }} />
         <Button kind="secondary" title={t('Gastos recurrentes: alquiler, suscripciones…')} onPress={() => router.push('/recurring')} />
         <View style={{ height: 8 }} />

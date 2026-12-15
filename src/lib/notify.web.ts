@@ -37,7 +37,7 @@ export async function notify(
   body: string,
   data: Record<string, string>,
   onOpen?: () => void,
-  _channel?: 'limits' | 'groups',
+  _channel?: 'limits' | 'groups' | 'reports',
 ): Promise<boolean> {
   try {
     const N = api();

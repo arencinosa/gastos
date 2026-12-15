@@ -24,6 +24,9 @@ export function ExpenseRow({
   showEvent = true,
   showDate = false,
   hide = [],
+  selected,
+  onPress,
+  onLongPress,
 }: {
   e: Expense;
   showEvent?: boolean;
@@ -31,6 +34,11 @@ export function ExpenseRow({
   showDate?: boolean;
   /** Datos que ya dice el encabezado de la sección. */
   hide?: ListField[];
+  /** Modo selección: marcado (true) o no (false); undefined fuera de ese modo. */
+  selected?: boolean;
+  /** Por defecto abre el gasto. */
+  onPress?: () => void;
+  onLongPress?: () => void;
 }) {
   const known = store.get('categories', e.category_id);
   // gasto de otro miembro del grupo: su categoría solo está copiada en el gasto
@@ -76,7 +84,10 @@ export function ExpenseRow({
   const showConverted = fields.includes('currency') && e.currency !== e.base_currency;
   return (
     <Pressable
-      onPress={() => router.push(`/expense/${e.id}`)}
+      onPress={onPress ?? (() => router.push(`/expense/${e.id}`))}
+      onLongPress={onLongPress}
+      accessibilityState={selected != null ? { checked: selected } : undefined}
+      accessibilityRole={selected != null ? 'checkbox' : undefined}
       style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',
@@ -85,18 +96,35 @@ export function ExpenseRow({
         opacity: pressed ? 0.6 : 1,
       })}
     >
-      <View
-        style={{
-          width: 36,
-          height: 36,
-          borderRadius: 18,
-          backgroundColor: (cat?.color ?? '#999') + '22',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <Text style={{ fontSize: 18 }}>{cat?.icon ?? '💸'}</Text>
-      </View>
+      {selected != null ? (
+        <View
+          style={{
+            width: 36,
+            height: 36,
+            borderRadius: 18,
+            borderWidth: 2,
+            borderColor: selected ? colors.primary : colors.border,
+            backgroundColor: selected ? colors.primary : 'transparent',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Text style={{ fontSize: 18, color: '#fff', fontWeight: '700' }}>{selected ? '✓' : ''}</Text>
+        </View>
+      ) : (
+        <View
+          style={{
+            width: 36,
+            height: 36,
+            borderRadius: 18,
+            backgroundColor: (cat?.color ?? '#999') + '22',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Text style={{ fontSize: 18 }}>{cat?.icon ?? '💸'}</Text>
+        </View>
+      )}
       <View style={{ flex: 1 }}>
         <Text style={{ fontSize: 15, color: colors.text, fontWeight: '600' }} numberOfLines={1}>
           {title}

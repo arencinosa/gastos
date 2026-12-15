@@ -13,6 +13,7 @@ import { AlertHost } from '../components/Budget';
 import { LoginScreen, RecoveryCodeScreen, ResetPasswordScreen, UnlockScreen } from '../components/AuthScreens';
 import { getLocales } from 'expo-localization';
 import { useBudgetWatch } from '../lib/budgetWatch';
+import { useMonthlyReport } from '../lib/reportWatch';
 import { store, useStoreVersion } from '../lib/db';
 import { applyLanguage, setDeviceLanguage, t } from '../lib/i18n';
 import { useGroupAlertOpen } from '../lib/groupWatch';
@@ -22,9 +23,10 @@ import { backFallback, NavShell } from '../components/AppNav';
 
 setDeviceLanguage(getLocales()[0]?.languageCode);
 
-/** Avisos de límites de gasto (fase 3). */
+/** Avisos de límites de gasto (fase 3) e informe mensual. */
 function BudgetWatch() {
   useBudgetWatch();
+  useMonthlyReport();
   return null;
 }
 
@@ -64,8 +66,11 @@ function Gate() {
       <Stack.Screen name="expense/[id]" options={{ title: t('Gasto'), presentation: 'modal' }} />
       <Stack.Screen name="event/[id]" options={{ title: t('Evento') }} />
       <Stack.Screen name="categories" options={{ title: t('Categorías') }} />
+      <Stack.Screen name="templates" options={{ title: t('Plantillas de gastos') }} />
       <Stack.Screen name="breakdown" options={{ title: t('Desglose') }} />
       <Stack.Screen name="projection" options={{ title: t('Proyección') }} />
+      <Stack.Screen name="report" options={{ title: t('Informe mensual') }} />
+      <Stack.Screen name="reports" options={{ title: t('Informes mensuales') }} />
       <Stack.Screen name="group/[id]" options={{ title: t('Grupo') }} />
       <Stack.Screen name="join" options={{ title: t('Unirme a un grupo') }} />
       <Stack.Screen name="bank/index" options={{ title: t('Bancos y tarjetas') }} />

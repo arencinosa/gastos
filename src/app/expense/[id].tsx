@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, Switch, Text, TextInput, View } from 'react-native';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { DateField } from '../../components/DateField';
+import { duplicateReasonText } from '../../components/DuplicateReason';
 import { PlacePicker, placeFromGeo } from '../../components/PlacePicker';
 import { ReceiptCapture, ReceiptViewer, type PendingReceipt, type ReceiptResult } from '../../components/ReceiptCapture';
 import { draftFromSplit, splitFromDraft, SplitEditor, type SplitDraft } from '../../components/SplitEditor';
@@ -23,9 +24,10 @@ import { parentHref } from '../../lib/nav';
 import { resolveCountryCode } from '../../lib/countries';
 import { validateSplit } from '../../lib/splits';
 import { fillMissingRates } from '../../lib/sync';
+import { findTemplate, markTemplateUsed, saveTemplate, sortTemplates, templateShare } from '../../lib/templates';
 import { frequencyLabel, generateRecurring, RECURRENCE_OPTIONS, templateFrom } from '../../lib/recurring';
 import { restoreExpense, trashExpense } from '../../lib/trash';
-import type { Category, Expense, Place, RecurringFrequency } from '../../lib/types';
+import type { Category, Expense, ExpenseTemplate, Place, RecurringFrequency } from '../../lib/types';
 import { categoryName, t } from '../../lib/i18n';
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
@@ -51,7 +53,7 @@ const placeToExpense = (p: Place): ExpensePlace => ({
 
 export default function ExpenseForm() {
   const version = useStoreVersion();
-  const params = useLocalSearchParams<{ id: string; event?: string; group?: string; scan?: string }>();
+  const params = useLocalSearchParams<{ id: string; event?: string; group?: string; scan?: string; template?: string }>();
   const isNew = params.id === 'new';
   const existing = isNew ? undefined : store.get('expenses', params.id);
   const base = existing?.base_currency ?? store.settings.baseCurrency;
@@ -104,6 +106,9 @@ export default function ExpenseForm() {
   const [source, setSource] = useState<Expense['source']>(existing?.source ?? 'manual');
   const [scanned, setScanned] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Plantilla usada para rellenar el gasto (se anota al guardarlo) y aviso al guardar una.
+  const [templateId, setTemplateId] = useState<string | null>(null);
+  const [templateMsg, setTemplateMsg] = useState<string | null>(null);
   // Gasto recurrente: la serie de la que sale este gasto, o la que se crea al guardar.
   const series = store.get('recurring', existing?.recurring_id);
   const activeSeries = series && !series.deleted_at ? series : undefined;
@@ -201,6 +206,52 @@ export default function ExpenseForm() {
     return out;
   }, [name, nameFocused]);
 
+  const templates = isNew ? sortTemplates(store.all('expense_templates')) : [];
+
+  /** Rellena el formulario con los datos de una plantilla; fecha, hora, lugar y evento siguen siendo los de ahora. */
+  const applyTemplate = (tpl: ExpenseTemplate) => {
+    setTemplateId(tpl.id);
+    setTemplateMsg(null);
+    setError(null);
+    setName(tpl.name);
+    setNameFocused(false);
+    if (tpl.amount != null) {
+      setAmount(amountInput(Math.abs(tpl.amount)));
+      setIsRefund(tpl.amount < 0);
+    } else {
+      setAmount('');
+      setIsRefund(false);
+    }
+    if (tpl.currency) {
+      setChosenCurrency(tpl.currency);
+      setManualRate(null);
+    }
+    setCategoryId(tpl.category_id && store.get('categories', tpl.category_id) ? tpl.category_id : null);
+    setMerchant(tpl.merchant_name ?? '');
+    setNote(tpl.note ?? '');
+    setSpread((tpl.spread_days ?? 1) > 1);
+    setSpreadText(String(Math.max(tpl.spread_days ?? 2, 2)));
+    setNoAverage(!!tpl.exclude_from_average);
+    const share = templateShare(tpl, groups);
+    if (share) {
+      setGroupId(share.group.id);
+      setSplitDraft(share.split ? draftFromSplit(share.split, share.group) : null);
+      setPaidBy(share.paidBy ?? me);
+    } else if (!params.group) {
+      // plantilla personal (o de un grupo que ya no tienes): sin grupo salvo el del evento
+      setGroupId(tpl.share_group_id ? null : undefined);
+      setSplitDraft(null);
+    }
+  };
+
+  // Abierto desde la lista de plantillas: se aplica una sola vez, en el primer render.
+  const [paramTemplateDone, setParamTemplateDone] = useState(false);
+  if (!paramTemplateDone && isNew && params.template) {
+    setParamTemplateDone(true);
+    const tpl = store.get('expense_templates', params.template);
+    if (tpl && !tpl.deleted_at) applyTemplate(tpl);
+  }
+
   const pickName = (e: Expense) => {
     setName(e.name ?? '');
     setNameFocused(false);
@@ -278,17 +329,24 @@ export default function ExpenseForm() {
   const signed = parsedAmount != null ? (isRefund ? -Math.abs(parsedAmount) : Math.abs(parsedAmount)) : null;
   const baseAmount = signed != null ? toBase(signed, currency, base, rate && rate > 0 ? rate : null) : null;
 
-  // Posibles duplicados (mismo importe, moneda, fechas cercanas y comercio).
+  // Posibles duplicados: mismo importe y comercio, misma hora o mismo trayecto (ver duplicates.ts).
   const duplicates = useMemo(() => {
     if (signed == null || signed === 0 || !isValidDay(day) || !isValidTime(time) || !/^[A-Z]{3}$/.test(currency)) return [];
     if (!isNew && !scanned) return [];
     return findDuplicates(
-      { id: existing?.id, amount: signed, currency, spent_at: combineLocal(day, time), merchant: merchant.trim() || null },
+      {
+        id: existing?.id,
+        amount: signed,
+        currency,
+        spent_at: combineLocal(day, time),
+        merchant: merchant.trim() || null,
+        text: [name, note].filter((x) => x.trim()).join(' '),
+      },
       store.all('expenses'),
       (e) => store.get('merchants', e.merchant_id)?.name ?? e.merchant_name ?? null,
     ).slice(0, 3);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signed, day, time, currency, merchant, isNew, scanned, existing?.id, version]);
+  }, [signed, day, time, currency, merchant, name, note, isNew, scanned, existing?.id, version]);
 
   const spreadN = Math.min(Math.max(Math.floor(Number(spreadText)) || 1, 1), 366);
   const spreadEnd = isValidDay(day) ? addDays(day, spreadN - 1) : null;
@@ -433,9 +491,39 @@ export default function ExpenseForm() {
     // si empieza en el pasado, se anotan ya las repeticiones que faltan hasta hoy
     if (newSeriesId) generateRecurring(store, new Date(), newSeriesId);
     else if (activeSeries && applyToSeries) store.update('recurring', activeSeries.id, { template: templateFrom(saved), time });
+    if (templateId) markTemplateUsed(store, templateId);
     store.setSettings({ lastCurrency: currency });
     void fillMissingRates(store).catch(() => undefined);
     close(params);
+  };
+
+  /** Guarda los datos actuales como plantilla (o actualiza la del mismo nombre). */
+  const saveAsTemplate = () => {
+    const tplName = name.trim() || merchant.trim() || (categoryId ? categoryName(store.get('categories', categoryId) ?? { name: '' }) : '');
+    if (!tplName) return setError(t('Escribe un nombre para guardar la plantilla.'));
+    const existed = !!findTemplate(store, tplName);
+    const tpl = saveTemplate(
+      store,
+      {
+        name: tplName,
+        amount: signed != null && signed !== 0 ? signed : null,
+        currency: /^[A-Z]{3}$/.test(currency) ? currency : null,
+        category_id: categoryId && store.get('categories', categoryId) ? categoryId : null,
+        merchant_name: merchant,
+        note,
+        share_group_id: group?.id ?? null,
+        paid_by: group ? paidBy : null,
+        split: group && draft ? splitFromDraft(draft, group) : null,
+        spread_days: spread ? spreadN : null,
+        exclude_from_average: noAverage,
+      },
+      newId,
+    );
+    if (isNew) setTemplateId(tpl.id);
+    setError(null);
+    setTemplateMsg(
+      existed ? t('Plantilla «{name}» actualizada.', { name: tpl.name }) : t('Plantilla «{name}» guardada.', { name: tpl.name }),
+    );
   };
 
   const remove = () => {
@@ -483,6 +571,29 @@ export default function ExpenseForm() {
       <Stack.Screen options={{ title: isNew ? t('Nuevo gasto') : t('Editar gasto') }} />
       {isNew ? (
         <ReceiptCapture onRead={applyReceipt} onStart={() => setScanned(false)} autoCamera={params.scan === 'camera'} countryCode={place.country_code} />
+      ) : null}
+      {templates.length ? (
+        <Card>
+          <Label>{t('Plantillas')}</Label>
+          <ChipRow>
+            {templates.slice(0, 12).map((tpl) => {
+              const c = store.get('categories', tpl.category_id);
+              return (
+                <Chip
+                  key={tpl.id}
+                  label={`${c?.icon ? c.icon + ' ' : ''}${tpl.name}${tpl.amount != null ? ' · ' + formatMoney(tpl.amount, tpl.currency ?? base) : ''}`}
+                  selected={templateId === tpl.id}
+                  onPress={() => applyTemplate(tpl)}
+                />
+              );
+            })}
+          </ChipRow>
+          {templates.length > 12 ? (
+            <Pressable onPress={() => router.push('/templates')}>
+              <Text style={{ color: colors.primary }}>{t('Ver todas ({n})', { n: templates.length })}</Text>
+            </Pressable>
+          ) : null}
+        </Card>
       ) : null}
       {scanned ? (
         <Card style={{ backgroundColor: colors.primarySoft }}>
@@ -866,17 +977,14 @@ export default function ExpenseForm() {
       {duplicates.length ? (
         <Card style={{ borderColor: colors.warn, borderWidth: 1 }}>
           <Text style={{ color: colors.warn, fontWeight: '600', marginBottom: 4 }}>{t('⚠️ ¿Ya lo registraste?')}</Text>
-          <Muted>
-            {duplicates.length === 1
-              ? t('Hay un gasto parecido (mismo importe y fecha cercana):')
-              : t('Hay gastos parecidos (mismo importe y fecha cercana):')}
-          </Muted>
-          {duplicates.map((d) => (
+          <Muted>{duplicates.length === 1 ? t('Hay un gasto parecido:') : t('Hay gastos parecidos:')}</Muted>
+          {duplicates.map(({ item: d, reason }) => (
             <Pressable key={d.id} onPress={() => router.push(`/expense/${d.id}`)} style={{ paddingVertical: 6 }}>
               <Text style={{ color: colors.primary }}>
                 {d.name ?? store.get('merchants', d.merchant_id)?.name ?? t('Gasto')} · {formatMoney(d.amount, d.currency)} ·{' '}
                 {formatDay(localDay(d.spent_at))}
               </Text>
+              <Muted>{duplicateReasonText(reason)}</Muted>
             </Pressable>
           ))}
           <Muted>{t('Si es otro gasto distinto, guárdalo igualmente.')}</Muted>
@@ -884,6 +992,10 @@ export default function ExpenseForm() {
       ) : null}
       {error ? <Text style={{ color: colors.danger, marginBottom: 12 }}>{error}</Text> : null}
       <Button title={busy ? t('Guardando…') : t('Guardar')} onPress={() => void save()} disabled={signed == null || busy} />
+      <View style={{ marginTop: 12 }}>
+        <Button kind="secondary" title={t('Guardar como plantilla')} onPress={saveAsTemplate} />
+        {templateMsg ? <Muted style={{ marginTop: 6 }}>{templateMsg}</Muted> : null}
+      </View>
       {existing ? (
         <View style={{ marginTop: 12 }}>
           <Button kind="danger" title={t('Eliminar gasto')} onPress={remove} />
