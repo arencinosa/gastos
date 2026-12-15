@@ -649,6 +649,7 @@ export const FR: Record<string, string> = {
   "Cuenta: {email}": "Compte : {email}",
   "Entrando…": "Connexion…",
   "Usar contraseña u otra cuenta": "Utiliser le mot de passe ou un autre compte",
+  "No se pudo usar la huella. Inténtalo otra vez o entra con tu contraseña.": "Impossible d'utiliser la biométrie. Réessayez ou connectez-vous avec votre mot de passe.",
   "Proyección": "Projection",
   "Cuánto gastarás según tus patrones semanales, mensuales y anuales": "Combien vous dépenserez selon vos habitudes hebdomadaires, mensuelles et annuelles",
   "Unos {x} al cerrar el mes ({y} gastados)": "Environ {x} à la fin du mois ({y} dépensés)",
