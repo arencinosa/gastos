@@ -9,17 +9,18 @@ export function round2(n: number): number {
   return Math.round((n + Number.EPSILON) * 100) / 100;
 }
 
-export function formatMoney(amount: number, currency: string): string {
+/** Importe con su moneda. whole: redondeado y sin decimales («unos 50 $»). */
+export function formatMoney(amount: number, currency: string, opts: { whole?: boolean } = {}): string {
   const sign = amount < 0 ? '-' : '';
   const abs = Math.abs(amount);
-  const [int, dec] = abs.toFixed(2).split('.');
+  const [int, dec] = opts.whole ? [Math.round(abs).toFixed(0), ''] : abs.toFixed(2).split('.');
   const sym = SYMBOLS[currency];
   if (lang() === 'en') {
-    const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-    return sym ? `${sign}${sym}${grouped}.${dec}` : `${sign}${grouped}.${dec} ${currency}`;
+    const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (dec ? `.${dec}` : '');
+    return sym ? `${sign}${sym}${grouped}` : `${sign}${grouped} ${currency}`;
   }
-  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-  return sym ? `${sign}${grouped},${dec} ${sym}` : `${sign}${grouped},${dec} ${currency}`;
+  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + (dec ? `,${dec}` : '');
+  return sym ? `${sign}${grouped} ${sym}` : `${sign}${grouped} ${currency}`;
 }
 
 /** Importe para escribir en un campo: «12,5» en español, «12.5» en inglés. */
