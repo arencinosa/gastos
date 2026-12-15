@@ -41,6 +41,12 @@ export function excludedEventIds(events: Iterable<TripEvent>): Set<string> {
   return out;
 }
 
+/** Gastos que cuentan en los totales globales: sin los de eventos excluidos. */
+export function globalExpenses(expenses: Expense[], events: Iterable<TripEvent>): Expense[] {
+  const out = excludedEventIds(events);
+  return out.size ? expenses.filter((e) => !(e.event_id && out.has(e.event_id))) : expenses;
+}
+
 /** Eventos cuyos gastos no se muestran en la lista de Gastos. */
 export function hiddenEventIds(events: Iterable<TripEvent>): Set<string> {
   const out = new Set<string>();

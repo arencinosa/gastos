@@ -17,7 +17,8 @@ import { categoryName, t } from '../lib/i18n';
 export default function BreakdownScreen() {
   useStoreVersion();
   const p = useLocalSearchParams<{
-    dim: Dimension;
+    /** Sin dim, todos los gastos (sin ingresos) de los filtros. */
+    dim?: Dimension;
     key: string;
     label?: string;
     event?: string;
@@ -49,7 +50,7 @@ export default function BreakdownScreen() {
     excludeEvents: excludedEventIds(store.all('events')),
   })
     .filter((e) => (p.category ? true : !isIncome(e, lookups)))
-    .filter((e) => dimensionKey(e, p.dim, lookups).key === (p.key ?? '')))
+    .filter((e) => !p.dim || dimensionKey(e, p.dim, lookups).key === (p.key ?? '')))
     .sort((a, b) => b.spent_at.localeCompare(a.spent_at));
   const total = round2(list.reduce((s, e) => s + (value(e) ?? 0), 0));
   const context = [

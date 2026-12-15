@@ -1,3 +1,4 @@
+import { findSimilar, type Duplicate, type DupItem } from './duplicates';
 import { normalizeMerchant } from './merchants';
 import type { Category, Expense } from './types';
 
@@ -130,25 +131,30 @@ export function prettyMerchant(raw: string): string {
     .replace(/(['’-])([a-zà-ÿ])/g, (_, p: string, c: string) => p + (p === '-' ? c.toUpperCase() : c));
 }
 
-/** Posibles duplicados de un gasto: mismo importe y moneda, fechas cercanas y mismo comercio (o sin comercio). */
+/** Un gasto guardado, en la forma que compara la búsqueda de duplicados. */
+export function expenseDupItem(e: Expense, merchantName: (e: Expense) => string | null): DupItem {
+  return {
+    id: e.id,
+    amount: e.amount,
+    currency: e.currency,
+    spent_at: e.spent_at,
+    timeKnown: e.source !== 'bank',
+    merchant: merchantName(e),
+    text: [e.name, e.note].filter(Boolean).join(' '),
+  };
+}
+
+/**
+ * Posibles duplicados de un gasto: mismo importe y moneda con fecha cercana y
+ * el mismo comercio (o sin comercio), el mismo comercio a la misma hora, o el
+ * mismo trayecto el mismo día. Ver `duplicates.ts`.
+ */
 export function findDuplicates(
-  candidate: Pick<Expense, 'amount' | 'currency' | 'spent_at'> & { id?: string; merchant?: string | null },
+  candidate: Pick<Expense, 'amount' | 'currency' | 'spent_at'> & { id?: string; merchant?: string | null; text?: string | null },
   expenses: Expense[],
   merchantName: (e: Expense) => string | null,
-  days = 2,
-): Expense[] {
-  const t = Date.parse(candidate.spent_at);
-  const norm = candidate.merchant ? normalizeMerchant(candidate.merchant) : '';
-  return expenses
-    .filter((e) => {
-      if (e.id === candidate.id || e.deleted_at || e.transfer_to) return false;
-      if (e.currency !== candidate.currency || Math.abs(e.amount - candidate.amount) > 0.005) return false;
-      if (Math.abs(Date.parse(e.spent_at) - t) > days * 86400000) return false;
-      const other = merchantName(e);
-      const otherNorm = other ? normalizeMerchant(other) : '';
-      return !norm || !otherNorm || norm === otherNorm || norm.includes(otherNorm) || otherNorm.includes(norm);
-    })
-    .sort((a, b) => Math.abs(Date.parse(a.spent_at) - t) - Math.abs(Date.parse(b.spent_at) - t));
+): Duplicate<Expense>[] {
+  return findSimilar(candidate, expenses, (e) => (e.deleted_at || e.transfer_to ? null : expenseDupItem(e, merchantName)));
 }
 
 /* ------------------------------------------------------------------ */

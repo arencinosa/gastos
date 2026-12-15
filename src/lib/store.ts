@@ -1,6 +1,7 @@
 import type { LangPref } from './i18n';
 import type { ListField } from './listFields';
 import type { ListSort } from './listSort';
+import type { TotalBudget } from './budget';
 import type { ThemePref } from './theme';
 import { mergeRow } from './merge';
 import { TABLES, type GroupInfo, type SyncRow, type TableName, type Tables } from './types';
@@ -53,6 +54,8 @@ export interface Settings {
   budgetAlerts?: boolean;
   /** Umbrales de los avisos de límites, en % (por defecto 80 y 100); se sincroniza. */
   budgetAlertLevels?: number[];
+  /** Presupuesto total de todos los gastos, mensual y anual, en la moneda principal; se sincroniza. */
+  totalBudget?: TotalBudget;
   /** Avisos de límites ya mostrados (clave -> fecha), para no repetirlos. */
   budgetAlertsShown?: Record<string, string>;
   /**
@@ -60,6 +63,14 @@ export interface Settings {
    * no se avisa, para no repetir tras iniciar sesión los que ya se vieron.
    */
   alertsReadyFor?: string | null;
+  /** Informe mensual automático al empezar cada mes (por defecto sí); propio de cada dispositivo. */
+  monthlyReport?: boolean;
+  /** Enviar también el informe mensual al correo de la cuenta (por defecto sí, con cuenta). */
+  monthlyReportEmail?: boolean;
+  /** Último mes cuyo informe ya se envió por correo desde este dispositivo (o desde otro). */
+  monthlyReportEmailed?: string;
+  /** Último mes (YYYY-MM) cuyo informe ya se ofreció; se une entre dispositivos. */
+  monthlyReportShown?: string;
   /** Fotos y recibos guardados sin conexión, pendientes de subir. */
   pendingUploads?: { id: string; groupId: string | null }[];
 }
@@ -266,7 +277,7 @@ export class LocalStore {
         if (t === 'expenses' && !anyRow.paid_by) patch.paid_by = userId;
         if (t === 'merchants' && anyRow.default_category_id && catIds.has(anyRow.default_category_id))
           patch.default_category_id = catIds.get(anyRow.default_category_id);
-        if (t === 'bank_rules' && anyRow.category_id && catIds.has(anyRow.category_id))
+        if ((t === 'bank_rules' || t === 'expense_templates') && anyRow.category_id && catIds.has(anyRow.category_id))
           patch.category_id = catIds.get(anyRow.category_id);
         if (t === 'recurring') {
           const tpl = (r as unknown as { template: Record<string, string | null> }).template;

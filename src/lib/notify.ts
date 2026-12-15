@@ -10,8 +10,8 @@ import { t } from './i18n';
  */
 
 /** Canales de Android: cada tipo de aviso se puede silenciar por separado en el sistema. */
-export type NotifyChannel = 'limits' | 'groups';
-const CHANNELS: Record<NotifyChannel, string> = { limits: 'Límites de gasto', groups: 'Gastos de grupo' };
+export type NotifyChannel = 'limits' | 'groups' | 'reports';
+const CHANNELS: Record<NotifyChannel, string> = { limits: 'Límites de gasto', groups: 'Gastos de grupo', reports: 'Informe mensual' };
 let configured = false;
 
 function configure() {

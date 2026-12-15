@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Image, Pressable, Switch, Text, TextInput, View } from 'react-native';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { DateField } from '../../components/DateField';
+import { DiscoverSheet } from '../../components/DiscoverSheet';
 import { EventPhoto } from '../../components/EventPhoto';
 import { ExpenseRow } from '../../components/ExpenseRow';
 import { PlacePicker } from '../../components/PlacePicker';
@@ -305,6 +306,8 @@ export default function EventScreen() {
   const ev = isNew ? undefined : store.get('events', id);
   const [editing, setEditing] = useState(isNew);
   const [limitOpen, setLimitOpen] = useState(false);
+  const [discoverOpen, setDiscoverOpen] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   if (!isNew && !ev)
     return (
@@ -527,7 +530,16 @@ export default function EventScreen() {
       ) : null}
 
       <Card>
-        <SectionTitle>{t('Gastos')}</SectionTitle>
+        <SectionTitle
+          right={
+            <Pressable onPress={() => setDiscoverOpen(true)} hitSlop={8} accessibilityRole="button">
+              <Text style={{ color: colors.primary }}>{t('Buscar en estas fechas')}</Text>
+            </Pressable>
+          }
+        >
+          {t('Gastos')}
+        </SectionTitle>
+        {notice ? <Text style={{ color: colors.ok, marginBottom: 6 }}>{notice}</Text> : null}
         {expenses
           .sort((a, b) => b.spent_at.localeCompare(a.spent_at))
           .map((e) => (
@@ -535,6 +547,15 @@ export default function EventScreen() {
           ))}
         {!expenses.length ? <Muted>{t('Aún no hay gastos en este evento.')}</Muted> : null}
       </Card>
+      <DiscoverSheet
+        ev={ev}
+        visible={discoverOpen}
+        onClose={() => setDiscoverOpen(false)}
+        onDone={(msg) => {
+          setDiscoverOpen(false);
+          setNotice(msg);
+        }}
+      />
     </Screen>
   );
 }

@@ -10,11 +10,11 @@
 
 Cada categoría tiene ícono y todas se pueden editar o añadir en **Ajustes → Editar categorías**.
 
-## Presupuesto mensual
+## Presupuesto mensual y anual
 
-Cada categoría de gasto puede tener un presupuesto mensual en tu moneda principal, con su progreso del mes, una
-tarjeta en Inicio y avisos en los mismos umbrales que los límites de los eventos. Ver
-[Límites y avisos](limites-y-avisos.md#presupuesto-mensual-por-categoría).
+Cada categoría de gasto puede tener un presupuesto mensual y uno anual en tu moneda principal (y también el total de
+todos los gastos), con su progreso, tarjetas en Inicio y avisos en los mismos umbrales que los límites de los eventos.
+Ver [Límites y avisos](limites-y-avisos.md#presupuestos-mensuales-y-anuales).
 
 ## Categoría aprendida por comercio
 

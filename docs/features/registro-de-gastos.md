@@ -18,8 +18,24 @@ o se puede completar después.
 | Evento | Viaje o evento al que pertenece. Ver [Eventos y viajes](eventos.md). |
 | Lugar | País y ciudad, con bandera. |
 | Nota | Texto libre. |
+| Etiquetas | Libres, como `#deducible #trabajo`. Ver [Etiquetas](etiquetas.md). |
 
 Los gastos también pueden llegar de un extracto del banco, ya categorizados. Ver [Bancos y tarjetas](bancos-y-tarjetas.md).
+
+## Plantillas
+
+Para los gastos que se repiten (el café de cada mañana, el metro, el alquiler), se rellena el gasto una vez y se
+pulsa **Guardar como plantilla**. Al añadir un gasto, las plantillas salen arriba del formulario, las más usadas
+primero: un toque rellena nombre, importe, moneda, categoría, comercio, nota, grupo y reparto, y solo queda
+revisar y guardar. La fecha, la hora, el lugar y el evento son siempre los del momento. Si una plantilla no lleva
+importe, se escribe cada vez.
+
+Guardar otra plantilla con el mismo nombre la actualiza. En **Ajustes → Plantillas de gastos** se ven todas, con
+cuántas veces se usaron, y se pueden usar o borrar. Se sincronizan cifradas entre tus dispositivos y son personales:
+si dejas un grupo, la plantilla sigue funcionando pero sin el reparto.
+
+Requiere la migración `20261217000100_expense_templates.sql`. Hasta entonces, las plantillas funcionan en el
+dispositivo y se suben al aplicarla.
 
 ## Lugar automático
 
@@ -44,8 +60,27 @@ totales. El reparto en céntimos suma exactamente el importe original.
 Un gasto se puede marcar para que no cuente en el promedio diario (por ejemplo, los vuelos), sin dejar de contar
 en los totales.
 
+## Papelera
+
+Borrar un gasto no lo elimina del todo: pasa a la **papelera** y abajo aparece «Gasto movido a la papelera ·
+Deshacer» durante unos segundos. Los pagos entre miembros de un grupo funcionan igual.
+
+En **Ajustes → Datos → Papelera** están los gastos borrados en los últimos 30 días, del más reciente al más
+antiguo, con los días que les quedan. Cada uno se puede **recuperar** tal como estaba (con su recibo, evento,
+reparto y categoría) o **borrar para siempre**, y la papelera se puede **vaciar** entera. Lo que pasa de 30 días se
+borra para siempre solo.
+
+- La papelera se sincroniza: un gasto borrado en el móvil se puede recuperar desde la web, y en un grupo cualquier
+  miembro puede recuperar un gasto compartido.
+- El recibo se conserva mientras el gasto está en la papelera y se borra del almacenamiento al borrarlo para
+  siempre.
+- Borrar para siempre deja una marca cifrada (`purged_at`) en el gasto ya borrado, para que los demás dispositivos
+  también lo quiten de su papelera.
+
 ## Código
 
 - Pantalla: `src/app/expense/[id].tsx`
 - Comercios: `src/lib/merchants.ts`; lugares: `src/lib/location.ts`, `src/lib/places.ts`, `src/lib/countries.ts`
 - Reparto en días: `src/lib/spread.ts`
+- Plantillas: `src/lib/templates.ts`, `src/app/templates.tsx`; migración `supabase/migrations/20261217000100_expense_templates.sql`
+- Papelera: `src/lib/trash.ts`, `src/app/trash.tsx`

@@ -14,6 +14,9 @@ import { colors, themed, type Palette } from '../lib/theme';
 
 export { colors };
 
+/** En iOS un Modal solo se muestra en vertical si no se le dicen las demás orientaciones. */
+export const MODAL_ORIENTATIONS = ['portrait', 'landscape-left', 'landscape-right'] as const;
+
 
 export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
   if (!scroll) return <View style={styles.screen}>{children}</View>;
@@ -52,8 +55,11 @@ export function Button({
   kind = 'primary',
   disabled,
   small,
+  accessibilityLabel,
 }: {
   title: string;
+  /** Para lectores de pantalla, si el título es solo un símbolo. */
+  accessibilityLabel?: string;
   onPress: () => void;
   kind?: 'primary' | 'secondary' | 'danger';
   disabled?: boolean;
@@ -64,6 +70,7 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       onPress={onPress}
       disabled={disabled}
       style={({ pressed }) => [

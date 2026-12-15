@@ -3,8 +3,8 @@ import { useEffect } from 'react';
 import { alertLevels, budgetStatus, categoryAlerts, categoryBudgets, mergeSent, newAlerts, sentKeys, type BudgetAlert, type BudgetStatus, type CategoryBudgetStatus } from './budget';
 import { addDays, localDay, localMonth } from './dates';
 import { store } from './db';
-import { eventAmount, eventCurrency, excludedEventIds } from './events';
-import { categoryName } from './i18n';
+import { eventAmount, eventCurrency, globalExpenses } from './events';
+import { categoryName, t } from './i18n';
 import { formatMoney } from './money';
 import { notify, onNotificationOpen } from './notify';
 import { hasBackend } from './supabase';
@@ -42,33 +42,42 @@ export function eventBudgetStatus(ev: TripEvent): BudgetStatus | null {
   );
 }
 
-/** Presupuestos por categoría del mes con los datos locales: tu parte, en tu moneda principal. */
-export function monthCategoryBudgets(month = localMonth(new Date())): CategoryBudgetStatus[] {
-  const { userId, baseCurrency } = store.settings;
-  // los gastos de eventos fuera de los gastos globales no cuentan en el presupuesto mensual
-  const outside = excludedEventIds(store.all('events'));
-  const expenses = store.all('expenses').filter((e) => !(e.event_id && outside.has(e.event_id)));
-  return categoryBudgets(store.all('categories'), expenses, month, (e) => myShareIn(e, userId, baseCurrency));
+/**
+ * Presupuestos del mes (YYYY-MM) o del año (YYYY) con los datos locales: el
+ * total y los de cada categoría, con tu parte, en tu moneda principal.
+ */
+export function periodBudgets(period: string): CategoryBudgetStatus[] {
+  const { userId, baseCurrency, totalBudget } = store.settings;
+  // los gastos de eventos fuera de los gastos globales no cuentan en los presupuestos
+  const expenses = globalExpenses(store.all('expenses'), store.all('events'));
+  return categoryBudgets(store.all('categories'), expenses, period, (e) => myShareIn(e, userId, baseCurrency), totalBudget);
 }
 
-/** Primer y último día de un mes (YYYY-MM). */
-export function monthRange(month: string): { from: string; to: string } {
-  const from = `${month}-01`;
-  const next = addDays(`${month}-28`, 4).slice(0, 7);
+/** Presupuestos del mes en curso (o del dado). */
+export const monthCategoryBudgets = (month = localMonth(new Date())): CategoryBudgetStatus[] => periodBudgets(month);
+
+/** Presupuestos del año en curso (o del dado). */
+export const yearCategoryBudgets = (year = localMonth(new Date()).slice(0, 4)): CategoryBudgetStatus[] => periodBudgets(year);
+
+/** Primer y último día de un mes (YYYY-MM) o de un año (YYYY). */
+export function periodRange(period: string): { from: string; to: string } {
+  if (period.length === 4) return { from: `${period}-01-01`, to: `${period}-12-31` };
+  const from = `${period}-01`;
+  const next = addDays(`${period}-28`, 4).slice(0, 7);
   return { from, to: addDays(`${next}-01`, -1) };
 }
 
-/** Abre lo que motivó el aviso: el evento o los gastos de la categoría en el mes. */
-export function openAlert(a: Pick<BudgetAlert, 'eventId' | 'categoryId' | 'month'>): void {
+/** Abre lo que motivó el aviso: el evento, o los gastos de la categoría (o todos) en el periodo. */
+export function openAlert(a: Pick<BudgetAlert, 'eventId' | 'categoryId' | 'period'>): void {
   if (a.eventId) router.push(`/event/${a.eventId}`);
   else if (a.categoryId) {
     const c = store.get('categories', a.categoryId);
-    const month = a.month ?? localMonth(new Date());
+    const period = a.period ?? localMonth(new Date());
     router.push({
       pathname: '/breakdown',
-      params: { dim: 'category', key: a.categoryId, label: c ? categoryName(c) : '', ...monthRange(month), scope: 'me' },
+      params: { dim: 'category', key: a.categoryId, label: c ? categoryName(c) : '', ...periodRange(period), scope: 'me' },
     });
-  }
+  } else if (a.period) router.push({ pathname: '/breakdown', params: { label: t('Todos los gastos'), ...periodRange(a.period), scope: 'me' } });
 }
 
 let running = false;
@@ -88,7 +97,8 @@ export async function checkBudgets(): Promise<void> {
     const fmt = (ev: TripEvent) => (n: number) => formatMoney(n, eventCurrency(ev, base));
     const alerts = [
       ...newAlerts(store.all('events'), eventBudgetStatus, sent, today, fmt, levels),
-      ...categoryAlerts(monthCategoryBudgets(today.slice(0, 7)), sent, (n) => formatMoney(n, base), categoryName, levels),
+      ...categoryAlerts(periodBudgets(today.slice(0, 7)), sent, (n) => formatMoney(n, base), categoryName, levels),
+      ...categoryAlerts(periodBudgets(today.slice(0, 4)), sent, (n) => formatMoney(n, base), categoryName, levels),
     ];
     if (!alerts.length) return;
     // se guardan como mostrados antes de avisar: si la app se cierra a medias
@@ -102,7 +112,7 @@ export async function checkBudgets(): Promise<void> {
       const data: Record<string, string> = { key: a.key };
       if (a.eventId) data.eventId = a.eventId;
       if (a.categoryId) data.categoryId = a.categoryId;
-      if (a.month) data.month = a.month;
+      if (a.period) data.period = a.period;
       // sin permiso (o si falla), el aviso se muestra dentro de la app
       const shown = await notify(a.title, a.body, data, open);
       if (!shown) showInAppAlert({ title: a.title, body: a.body, onPress: open });
@@ -124,7 +134,7 @@ export function useBudgetWatch(): void {
     const unsub = store.subscribe(schedule);
     const unsubOpen = onNotificationOpen((data) => {
       const str = (v: unknown) => (typeof v === 'string' ? v : undefined);
-      openAlert({ eventId: str(data.eventId), categoryId: str(data.categoryId), month: str(data.month) });
+      openAlert({ eventId: str(data.eventId), categoryId: str(data.categoryId), period: str(data.period) });
     });
     return () => {
       if (timer) clearTimeout(timer);
