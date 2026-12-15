@@ -19,6 +19,8 @@ export interface BankTxn {
   description: string;
   /** Categoría que da el propio banco (Wealthsimple, BNC...), como pista. */
   bankCategory?: string | null;
+  /** El banco aún no lo ha contabilizado (autorizado, en espera): puede cambiar o anularse. */
+  pending?: boolean;
 }
 
 export interface BankStatement {
@@ -74,7 +76,16 @@ export function parseOfx(text: string): BankStatement {
     const description = joinDescription(name, memo) || ofxTag(block, 'TRNTYPE') || '';
     let ref = ofxTag(block, 'FITID');
     if (!ref) ref = fingerprint(date, amount, description, seen);
-    txns.push({ ref, date, amount, description });
+    txns.push(pendingText(description) ? { ref, date, amount, description, pending: true } : { ref, date, amount, description });
+  }
+  // OFX 2: movimientos pendientes (<STMTTRNP>), sin FITID ni fecha de contabilización
+  for (const raw of text.split(/<STMTTRNP>/i).slice(1)) {
+    const block = raw.split(/<\/STMTTRNP>/i)[0];
+    const date = ofxDate(ofxTag(block, 'DTTRAN') ?? ofxTag(block, 'DTUSER'));
+    const amount = parseMoney(ofxTag(block, 'TRNAMT') ?? '');
+    if (!date || amount == null) continue;
+    const description = joinDescription(ofxTag(block, 'NAME') ?? '', ofxTag(block, 'MEMO') ?? '') || ofxTag(block, 'TRNTYPE') || '';
+    txns.push({ ref: `p${fingerprint(date, amount, description, seen)}`, date, amount, description, pending: true });
   }
   return { format: 'ofx', currency, last4: acct ? last4Of(acct) : null, txns, signGuessed: false };
 }
@@ -113,6 +124,14 @@ function hash(s: string): string {
     h = Math.imul(h, 0x01000193);
   }
   return (h >>> 0).toString(36);
+}
+
+/** Estado de un movimiento que el banco aún no ha contabilizado. */
+const PENDING_STATUS = /pend|en attente|attente|en cours|autoris|authori[sz]|on hold|hold|processing|en traitement|retenu|not posted|non comptabilis|sin contabilizar|en proceso|en transito/;
+
+/** Descripciones que anuncian que el movimiento está pendiente («PENDING - TIM HORTONS»). */
+function pendingText(description: string): boolean {
+  return /^\s*\(?(pending|en attente|pendiente)\b|\((pending|en attente|pendiente)\)/i.test(description);
 }
 
 // --- importes y fechas -----------------------------------------------------------
@@ -300,6 +319,8 @@ function headerRole(h: string): Role | null {
 
 interface Layout {
   date: number;
+  /** Fecha de contabilización, cuando hay también fecha de la operación: vacía = pendiente. */
+  posted?: number | null;
   desc: number[];
   amount: number | null;
   debit: number | null;
@@ -337,6 +358,7 @@ function layoutFromHeader(header: string[], body: string[][], accountCurrency: s
   const desc = all('desc');
   return {
     date,
+    posted: idx('date') >= 0 && idx('posted') >= 0 ? idx('posted') : null,
     desc: desc.length ? desc : guessDescColumns(body, [date]),
     amount: debit != null && credit != null ? null : amount ?? debit ?? credit,
     debit: debit != null && credit != null ? debit : null,
@@ -462,7 +484,15 @@ export function parseBankCsv(text: string, opts: { credit?: boolean; currency?: 
     const ref = given ? `r${given}` : fingerprint(date, amount, description, seen);
     for (const i of layout.account) last4 ??= last4Of(r[i] ?? '');
     const bankCategory = layout.category != null ? (r[layout.category] ?? '').trim() || null : null;
-    txns.push(bankCategory ? { ref, date, amount, description, bankCategory } : { ref, date, amount, description });
+    const status = layout.status != null ? norm(r[layout.status] ?? '') : '';
+    const pending =
+      PENDING_STATUS.test(status) ||
+      (layout.posted != null && !(r[layout.posted] ?? '').trim()) ||
+      pendingText(description);
+    const txn: BankTxn = { ref, date, amount, description };
+    if (bankCategory) txn.bankCategory = bankCategory;
+    if (pending) txn.pending = true;
+    txns.push(txn);
   }
   if (!txns.length) throw new Error(t('No se encontraron movimientos con fecha en el archivo.'));
 

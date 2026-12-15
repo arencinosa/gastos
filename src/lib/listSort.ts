@@ -21,6 +21,8 @@ export interface ListSection {
   data: Expense[];
   /** Tu parte del total de la sección. */
   total: number;
+  /** De ese total, lo que el banco aún tiene pendiente («en camino»). */
+  pending: number;
 }
 
 /** Lo que hace falta saber de cada gasto para agruparlo (desde el almacén local). */
@@ -35,6 +37,7 @@ export interface SortLookups {
 }
 
 const sum = (xs: Expense[], f: (e: Expense) => number) => Math.round(xs.reduce((s, e) => s + f(e), 0) * 100) / 100;
+const pendingOf = (xs: Expense[], f: (e: Expense) => number) => sum(xs.filter((e) => e.pending), f);
 const byDateDesc = (a: Expense, b: Expense) => b.spent_at.localeCompare(a.spent_at);
 const size = (e: Expense) => Math.abs(e.amount_base ?? e.amount);
 
@@ -47,7 +50,7 @@ export function buildSections(expenses: Expense[], sort: ListSort, l: SortLookup
   const sorted = [...expenses].sort(byDateDesc);
   if (sort === 'amount') {
     const data = [...expenses].sort((a, b) => size(b) - size(a) || byDateDesc(a, b));
-    return data.length ? [{ key: 'amount', title: l.labels.byAmount, data, total: sum(data, l.mine) }] : [];
+    return data.length ? [{ key: 'amount', title: l.labels.byAmount, data, total: sum(data, l.mine), pending: pendingOf(data, l.mine) }] : [];
   }
 
   type Acc = { key: string; day?: string; title?: string; icon?: string | null; rank: number | string; data: Expense[] };
@@ -75,11 +78,11 @@ export function buildSections(expenses: Expense[], sort: ListSort, l: SortLookup
     else map.set(a.key, { ...a, data: [e] });
   }
 
-  const sections = [...map.values()].map((s) => ({ ...s, total: sum(s.data, l.mine) }));
+  const sections = [...map.values()].map((s) => ({ ...s, total: sum(s.data, l.mine), pending: pendingOf(s.data, l.mine) }));
   const none = sections.filter((s) => s.key === NONE);
   const rest = sections.filter((s) => s.key !== NONE);
   if (sort === 'date' || sort === 'event') rest.sort((a, b) => String(b.rank).localeCompare(String(a.rank)));
   else if (sort === 'group') rest.sort((a, b) => String(a.rank).localeCompare(String(b.rank)));
   else rest.sort((a, b) => b.total - a.total || a.title!.localeCompare(b.title!));
-  return [...rest, ...none].map(({ key, day, title, icon, data, total }) => ({ key, day, title, icon, data, total }));
+  return [...rest, ...none].map(({ key, day, title, icon, data, total, pending }) => ({ key, day, title, icon, data, total, pending }));
 }

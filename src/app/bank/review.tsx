@@ -37,6 +37,8 @@ export default function BankReviewScreen() {
           <Muted>{t('Conciliados con gastos ya registrados: {n}', { n: result.matched })}</Muted>
           <Muted>{t('Ignorados: {n}', { n: result.ignored })}</Muted>
           {result.duplicates ? <Muted>{t('De ellos, duplicados: {n}', { n: result.duplicates })}</Muted> : null}
+          {result.pending ? <Muted>{t('Aún pendientes en el banco (en camino): {n}', { n: result.pending })}</Muted> : null}
+          {result.settled ? <Muted>{t('Pendientes que el banco ya confirmó: {n}', { n: result.settled })}</Muted> : null}
           {result.learned ? <Muted>{t('Reglas aprendidas: {n}', { n: result.learned })}</Muted> : null}
           <View style={{ height: 12 }} />
           <Button title={t('Listo')} onPress={() => goBack('/bank')} />
@@ -171,9 +173,12 @@ function TxnCard({
           <Text style={{ color: colors.text, fontWeight: '600' }} numberOfLines={2}>
             {p.txn.description}
           </Text>
-          <Muted>{formatDay(p.txn.date)}</Muted>
+          <Muted>
+            {formatDay(p.txn.date)}
+            {p.txn.pending ? ` · ⏳ ${t('Pendiente en el banco')}` : ''}
+          </Muted>
         </View>
-        <Text style={{ fontWeight: '700', color: income ? colors.ok : colors.text }}>
+        <Text style={{ fontWeight: '700', color: income ? colors.ok : colors.text, opacity: p.txn.pending ? 0.55 : 1 }}>
           {income ? '+' : ''}
           {formatMoney(p.txn.amount < 0 ? -p.txn.amount : p.txn.amount, currency)}
         </Text>
@@ -182,6 +187,7 @@ function TxnCard({
       {p.action === 'match' && expense ? (
         <View style={{ marginTop: 8 }}>
           <Muted>
+            {expense.pending && !p.txn.pending ? `${t('Confirma el pendiente:')} ` : ''}
             {t('Coincide con «{name}» del {day} ({amount})', {
               name: expense.name ?? '',
               day: formatDay(localDay(expense.spent_at)),

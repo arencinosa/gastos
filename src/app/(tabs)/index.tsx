@@ -3,10 +3,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, SectionList, Text, TextInput, View } from 'react-native';
 import { Analysis, DeltaText } from '../../components/Analysis';
 import { AssignSheet } from '../../components/AssignSheet';
-import { showUndo } from '../../components/Hint';
+import { showHint, showUndo } from '../../components/Hint';
 import { BudgetBanner, CategoryBudgetBanner } from '../../components/Budget';
 import { ExpenseRow } from '../../components/ExpenseRow';
-import { FoldAllButton, hiddenBySort, SectionHeader, sectionTitle, storeSortLookups, useFolded } from '../../components/ExpenseSections';
+import { FoldAllButton, hiddenBySort, SectionHeader, sectionAmounts, sectionTitle, storeSortLookups, useFolded } from '../../components/ExpenseSections';
 import { Fab } from '../../components/Fab';
 import { SyncBadge } from '../../components/SyncBadge';
 import { Button, Chip, colors, styles } from '../../components/ui';
@@ -26,10 +26,31 @@ import { hasTag, splitTagQuery, tagKey, tagsInUse } from '../../lib/tags';
 import type { Expense } from '../../lib/types';
 import { t } from '../../lib/i18n';
 
+/** «⏳ 12,00 $ en camino»: lo que el banco aún no ha confirmado, aparte del total. */
+function PendingLine({ value, currency, onPress }: { value: number; currency: string; onPress: () => void }) {
+  if (!value) return null;
+  return (
+    <Text
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityHint={t('Muestra solo los gastos en camino')}
+      style={{ fontSize: 12, color: colors.muted, fontStyle: 'italic' }}
+    >
+      {`⏳ ${t('{x} en camino', { x: formatMoney(value, currency) })}`}
+    </Text>
+  );
+}
+
 export default function ExpensesScreen() {
   const v = useStoreVersion();
   const [q, setQ] = useState('');
   const [tag, setTag] = useState<string | null>(null);
+  // solo los gastos que el banco aún tiene pendientes («en camino»)
+  const [onlyPending, setOnlyPending] = useState(false);
+  const showPending = () => {
+    setOnlyPending(true);
+    showHint(t('Gastos que el banco aún tiene pendientes: no suman en el total hasta que los confirme.'));
+  };
   const [refreshing, setRefreshing] = useState(false);
   const { syncNow } = useSession();
   // selección de varios gastos para pasarlos a un evento o a un grupo
@@ -89,7 +110,7 @@ export default function ExpensesScreen() {
   const prevLabel = formatShortRange(prevRange.from, prevRange.to);
   const scope: Scope = { kind: 'me', userId: store.settings.userId };
 
-  const { sections, monthTotal, prevTotal, todayTotal, tags, tagSummary } = useMemo(() => {
+  const { sections, monthTotal, monthPending, prevTotal, todayTotal, todayPending, tags, tagSummary, pendingCount, pendingSummary } = useMemo(() => {
     // «#deducible taxi»: los gastos con esa etiqueta (o una que empiece así) que dicen «taxi»
     const query = splitTagQuery(q);
     const term = query.text.toLowerCase();
@@ -102,6 +123,7 @@ export default function ExpensesScreen() {
       .filter((e) => !e.transfer_to)
       .sort((a, b) => b.spent_at.localeCompare(a.spent_at));
     const matches = (e: Expense) => {
+      if (onlyPending && !e.pending) return false;
       if (tag && !hasTag(e, tag)) return false;
       if (tagTerms.length && !tagTerms.every((k) => e.tags?.some((x) => tagKey(x).startsWith(k)))) return false;
       if (!term) return true;
@@ -123,8 +145,11 @@ export default function ExpensesScreen() {
     };
     const today = localDay(new Date());
     const month = localMonth(new Date());
+    // lo pendiente en el banco («en camino») se cuenta aparte
     let monthTotal = 0;
+    let monthPending = 0;
     let todayTotal = 0;
+    let todayPending = 0;
     let prevTotal = 0;
     const prev = previousMonthRange(today);
     const isIncome = (e: Expense) => store.get('categories', e.category_id)?.kind === 'income';
@@ -133,25 +158,38 @@ export default function ExpensesScreen() {
     const mine = (e: Expense) => (isIncome(e) ? 0 : (myShareIn(e, me, base) ?? 0));
     for (const e of expandSpread(all)) {
       if (e.event_id && excluded.has(e.event_id)) continue;
-      if (localMonth(e.spent_at) === month) monthTotal += mine(e);
+      if (localMonth(e.spent_at) === month) {
+        if (e.pending) monthPending += mine(e);
+        else monthTotal += mine(e);
+      }
       const day = localDay(e.spent_at);
-      if (day === today) todayTotal += mine(e);
+      if (day === today) {
+        if (e.pending) todayPending += mine(e);
+        else todayTotal += mine(e);
+      }
       if (day >= prev.from && day <= prev.to) prevTotal += mine(e);
     }
     const shown = all.filter((e) => !(e.event_id && hidden.has(e.event_id)) && matches(e));
+    const pendingSummary = onlyPending
+      ? { n: shown.length, total: round2(shown.reduce((sum, e) => sum + mine(e), 0)) }
+      : null;
     const tagSummary = tag
       ? { n: shown.length, total: round2(shown.reduce((sum, e) => sum + mine(e), 0)) }
       : null;
     return {
       monthTotal: round2(monthTotal),
+      monthPending: round2(monthPending),
       todayTotal: round2(todayTotal),
+      todayPending: round2(todayPending),
       prevTotal: round2(prevTotal),
       tags: tagsInUse(all),
       tagSummary,
+      pendingSummary,
+      pendingCount: all.filter((e) => e.pending && !(e.event_id && hidden.has(e.event_id))).length,
       sections: buildSections(shown, sort, storeSortLookups(mine)),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [v, q, sort, tag]);
+  }, [v, q, sort, tag, onlyPending]);
   const visibleIds = sections.flatMap((s) => s.data.map((e) => e.id));
   // secciones plegadas, por criterio de orden: tocar la cabecera las pliega o despliega
   const fold = useFolded(sort, sections);
@@ -171,6 +209,7 @@ export default function ExpensesScreen() {
               <View>
                 <Text style={styles.muted}>{t('Hoy')}</Text>
                 <Text style={{ fontSize: 20, fontWeight: '700', color: colors.text }}>{formatMoney(todayTotal, base)}</Text>
+                <PendingLine value={todayPending} currency={base} onPress={showPending} />
               </View>
               <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 }}>
                 <SyncBadge />
@@ -178,9 +217,10 @@ export default function ExpensesScreen() {
               <View style={{ alignItems: 'flex-end' }}>
                 <Text style={styles.muted}>{t('Este mes')}</Text>
                 <Text style={{ fontSize: 20, fontWeight: '700', color: colors.text }}>{formatMoney(monthTotal, base)}</Text>
+                <PendingLine value={monthPending} currency={base} onPress={showPending} />
                 {prevTotal > 0 ? (
                   <View style={{ flexDirection: 'row', gap: 4, alignItems: 'baseline' }}>
-                    <DeltaText delta={deltaOf(monthTotal, prevTotal)} />
+                    <DeltaText delta={deltaOf(round2(monthTotal + monthPending), prevTotal)} />
                     <Text style={{ fontSize: 12, color: colors.muted }}>{t('vs. {range}', { range: prevLabel })}</Text>
                   </View>
                 ) : null}
@@ -234,6 +274,29 @@ export default function ExpensesScreen() {
                 <Chip key={o.key} label={t(o.label)} selected={sort === o.key} onPress={() => setSyncedPrefs(store, { listSort: o.key })} />
               ))}
             </ScrollView>
+            {pendingCount || onlyPending ? (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 6, alignItems: 'center', marginTop: 6 }}
+              >
+                <Text style={styles.muted}>{t('Estado')}</Text>
+                <Chip label={t('Todos')} selected={!onlyPending} onPress={() => setOnlyPending(false)} />
+                <Chip
+                  label={`⏳ ${t('En camino')} (${pendingCount})`}
+                  selected={onlyPending}
+                  onPress={() => setOnlyPending(!onlyPending)}
+                />
+              </ScrollView>
+            ) : null}
+            {pendingSummary ? (
+              <Text style={[styles.muted, { marginTop: 8 }]}>
+                {t('En camino: {n} · {x}', {
+                  n: plural(pendingSummary.n, 'gasto', 'gastos'),
+                  x: formatMoney(pendingSummary.total, base),
+                })}
+              </Text>
+            ) : null}
             {tags.length || tag ? (
               <ScrollView
                 horizontal
@@ -295,7 +358,7 @@ export default function ExpensesScreen() {
             <SectionHeader
               title={sectionTitle(section)}
               count={ids.length}
-              total={formatMoney(section.total, base)}
+              {...sectionAmounts(section, base)}
               folded={fold.isFolded(section.key)}
               onFold={() => fold.toggle(section.key)}
               prefix={selecting ? (all ? '☑ ' : '☐ ') : null}
@@ -316,7 +379,7 @@ export default function ExpensesScreen() {
         )}
         ListEmptyComponent={
           <Text style={[styles.muted, { textAlign: 'center', marginTop: 40 }]}>
-            {q || tag ? t('Nada coincide con la búsqueda.') : t('Aún no hay gastos. Pulsa + para registrar el primero.')}
+            {q || tag || onlyPending ? t('Nada coincide con la búsqueda.') : t('Aún no hay gastos. Pulsa + para registrar el primero.')}
           </Text>
         }
         stickySectionHeadersEnabled={false}
