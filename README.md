@@ -212,6 +212,15 @@ npx eas-cli@latest build -p android --profile preview      # APK de distribució
 npx eas-cli@latest build -p android --profile production   # APK de producción
 ```
 
+Para compilar en tu ordenador en lugar de en los servidores de EAS (sin esperar la cola), añade `--local`. Funciona
+en macOS y Linux; en Windows, dentro de WSL2. Antes, comprueba que tienes todo lo necesario (Node, Java 17, SDK de
+Android, sesión de Expo) con:
+
+```bash
+bash scripts/check-local-build.sh                                        # macOS, Linux o WSL
+powershell -ExecutionPolicy Bypass -File scripts\check-local-build.ps1   # Windows
+```
+
 Al terminar, EAS da un enlace para descargar e instalar el APK. Las variables de `.env` locales no se suben a EAS:
 defínelas como variables de entorno del proyecto en EAS (`npx eas-cli@latest env:create`) o en `eas.json`, o la
 app usará el proyecto por defecto.
