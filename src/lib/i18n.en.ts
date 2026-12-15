@@ -903,4 +903,6 @@ export const EN: Record<string, string> = {
   "Desplegar todo": "Expand all",
   "Plegar «{name}»": "Collapse “{name}”",
   "Desplegar «{name}»": "Expand “{name}”",
+  "{n} movidos a la papelera": "{n} moved to the trash",
+  "¿Borrar {n}?": "Delete {n}?",
 };

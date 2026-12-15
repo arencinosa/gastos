@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, SectionList, Text, TextInput, View } from 'react-native';
 import { Analysis, DeltaText } from '../../components/Analysis';
 import { AssignSheet } from '../../components/AssignSheet';
+import { showUndo } from '../../components/Hint';
 import { BudgetBanner, CategoryBudgetBanner } from '../../components/Budget';
 import { ExpenseRow } from '../../components/ExpenseRow';
 import { FoldAllButton, hiddenBySort, SectionHeader, sectionTitle, storeSortLookups, useFolded } from '../../components/ExpenseSections';
@@ -20,6 +21,7 @@ import { useSession } from '../../lib/session';
 import { formatMoney, plural, round2 } from '../../lib/money';
 import { myShareIn } from '../../lib/splits';
 import { expandSpread } from '../../lib/spread';
+import { restoreExpense, trashExpenses } from '../../lib/trash';
 import { hasTag, splitTagQuery, tagKey, tagsInUse } from '../../lib/tags';
 import type { Expense } from '../../lib/types';
 import { t } from '../../lib/i18n';
@@ -34,6 +36,8 @@ export default function ExpensesScreen() {
   const [selected, setSelected] = useState<Set<string> | null>(null);
   const [assignMode, setAssignMode] = useState<'event' | 'group' | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // borrar pide un segundo toque; cualquier cambio en la selección lo anula
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const selecting = selected != null;
   const toggle = (ids: string[], on?: boolean) => {
     const next = new Set(selected ?? []);
@@ -41,6 +45,27 @@ export default function ExpensesScreen() {
     for (const id of ids) if (add) next.add(id);
     else next.delete(id);
     setSelected(next);
+    setConfirmDelete(false);
+  };
+  const stopSelecting = () => {
+    setSelected(null);
+    setConfirmDelete(false);
+  };
+  // los seleccionados van a la papelera: se puede deshacer al momento o recuperarlos desde Ajustes
+  const deleteSelected = () => {
+    if (!selected?.size) return;
+    if (!confirmDelete) return setConfirmDelete(true);
+    const moved = trashExpenses(store, selected);
+    stopSelecting();
+    if (!moved.length) return;
+    showUndo(
+      moved.length === 1
+        ? t('Gasto movido a la papelera')
+        : t('{n} movidos a la papelera', { n: plural(moved.length, 'gasto', 'gastos') }),
+      () => {
+        for (const id of moved) restoreExpense(store, id);
+      },
+    );
   };
   // el resultado de la última acción se muestra unos segundos
   useEffect(() => {
@@ -50,6 +75,7 @@ export default function ExpensesScreen() {
   }, [notice]);
   const startSelecting = (id?: string) => {
     setNotice(null);
+    setConfirmDelete(false);
     setSelected(new Set(id ? [id] : []));
   };
   const base = store.settings.baseCurrency;
@@ -246,7 +272,7 @@ export default function ExpensesScreen() {
                       {visibleIds.length && visibleIds.every((id) => selected.has(id)) ? t('Ninguno') : t('Todos')}
                     </Text>
                   </Pressable>
-                  <Pressable onPress={() => setSelected(null)} hitSlop={8} accessibilityRole="button">
+                  <Pressable onPress={stopSelecting} hitSlop={8} accessibilityRole="button">
                     <Text style={{ color: colors.primary }}>{t('Cancelar')}</Text>
                   </Pressable>
                 </>
@@ -325,6 +351,13 @@ export default function ExpensesScreen() {
           {(store.settings.groups ?? []).length ? (
             <Button small kind="secondary" title={t('Compartir en grupo')} disabled={!selected.size} onPress={() => setAssignMode('group')} />
           ) : null}
+          <Button
+            small
+            kind="danger"
+            title={confirmDelete ? t('¿Borrar {n}?', { n: plural(selected.size, 'gasto', 'gastos') }) : t('Borrar')}
+            disabled={!selected.size}
+            onPress={deleteSelected}
+          />
         </View>
       ) : (
         <>
@@ -356,7 +389,7 @@ export default function ExpensesScreen() {
         onClose={() => setAssignMode(null)}
         onDone={(msg) => {
           setAssignMode(null);
-          setSelected(null);
+          stopSelecting();
           setNotice(msg);
         }}
       />
