@@ -20,6 +20,7 @@ import { useGroupAlertOpen } from '../lib/groupWatch';
 import { applyTheme, currentScheme, notifyTheme, themed, type ThemePref } from '../lib/theme';
 import { SessionProvider, useSession } from '../lib/session';
 import { backFallback, NavShell } from '../components/AppNav';
+import { AppLockOverlay } from '../components/LockScreen';
 
 setDeviceLanguage(getLocales()[0]?.languageCode);
 
@@ -145,6 +146,7 @@ export default function RootLayout() {
         <Gate />
         <HintHost />
         <AlertHost />
+        <AppLockOverlay />
       </SessionProvider>
     </SafeAreaProvider>
   );

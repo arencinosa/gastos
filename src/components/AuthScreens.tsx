@@ -1,9 +1,25 @@
-import { useState, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, Text, View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { KeyboardAvoidingView, Platform, Switch, Text, View } from 'react-native';
 import { useSession } from '../lib/session';
-import { Button, Card, Field, Muted, colors } from './ui';
+import { Button, Card, Field, Muted, Row, colors } from './ui';
 import { t } from '../lib/i18n';
 import { linkErrorFromUrl, recoveryFromUrl } from '../lib/supabase';
+import { bioLoginAvailable, bioLoginEmail } from '../lib/bioLogin';
+import { biometricName, biometricSupport, type BiometricKind } from '../lib/biometric';
+
+/** Qué ofrece el dispositivo para entrar con huella: si se puede, cómo se llama y con qué correo hay acceso guardado. */
+function useBioLogin() {
+  const [state, setState] = useState<{ available: boolean; kind: BiometricKind; email: string | null } | null>(null);
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    void (async () => {
+      const [available, support, email] = await Promise.all([bioLoginAvailable(), biometricSupport(), bioLoginEmail()]);
+      setState({ available, kind: support.kind, email: available ? email : null });
+    })();
+  }, [version]);
+  return { bio: state, refreshBio: () => setVersion((v) => v + 1) };
+}
 
 function Shell({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
   return (
@@ -29,7 +45,11 @@ const PRIVACY = () =>
   t('Tus gastos se cifran en tu dispositivo antes de subirse. Nadie más puede leerlos, ni siquiera quien administra el servidor.');
 
 export function LoginScreen() {
-  const { signIn, requestPasswordReset } = useSession();
+  const { signIn, signInWithBiometrics, requestPasswordReset } = useSession();
+  const { bio, refreshBio } = useBioLogin();
+  const [remember, setRemember] = useState(false);
+  // con acceso con huella guardado, se muestra solo el botón; el formulario, si se pide
+  const [usePassword, setUsePassword] = useState(false);
   const [mode, setMode] = useState<'signin' | 'signup' | 'forgot'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -67,71 +87,108 @@ export function LoginScreen() {
     }
     if (mode === 'signup' && password !== password2) return setMsg({ text: t('Las contraseñas no coinciden.'), error: true });
     setBusy(true);
-    const r = await signIn(email, password, mode);
+    const r = await signIn(email, password, mode, mode === 'signin' && remember);
     setBusy(false);
     if (r.error) setMsg({ text: r.error, error: true });
     else if (r.info) setMsg({ text: r.info, error: false });
   };
 
+  const switchToPassword = () => {
+    setMsg(null);
+    setEmail(bio?.email ?? '');
+    setUsePassword(true);
+  };
+
+  const bioSignIn = async () => {
+    setMsg(null);
+    setBusy(true);
+    const r = await signInWithBiometrics();
+    setBusy(false);
+    if (r?.error) {
+      setMsg({ text: r.error, error: true });
+      refreshBio();
+    }
+  };
+
   const minLen = mode === 'signup' ? 10 : 1;
+  const bioName = bio ? biometricName(bio.kind) : '';
   return (
     <Shell title="Gastos" subtitle={PRIVACY()}>
-      <Field
-        label={t('Correo')}
-        value={email}
-        onChangeText={edit(setEmail)}
-        autoCapitalize="none"
-        autoComplete="email"
-        keyboardType="email-address"
-        inputMode="email"
-      />
-      {mode !== 'forgot' ? (
-        <Field
-          label={t('Contraseña')}
-          value={password}
-          onChangeText={edit(setPassword)}
-          secureTextEntry
-          autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
-          onSubmitEditing={mode === 'signin' ? submit : undefined}
-        />
-      ) : null}
-      {mode === 'signup' ? (
+      {mode === 'signin' && bio?.email && !usePassword ? (
         <>
-          <Field label={t('Repite la contraseña')} value={password2} onChangeText={edit(setPassword2)} secureTextEntry />
-          <Muted style={{ marginBottom: 12 }}>{t('Al menos 10 caracteres. Tu contraseña es la llave de tus datos: si la olvidas, solo podrás recuperarlos con el código de recuperación que verás a continuación.')}</Muted>
-        </>
-      ) : null}
-      {mode === 'forgot' ? (
-        <Muted style={{ marginBottom: 12 }}>{t('Te enviaremos un enlace. Para conservar tus datos necesitarás tu código de recuperación.')}</Muted>
-      ) : null}
-      <Message msg={msg} />
-      {busy && mode !== 'forgot' ? <Muted style={{ marginBottom: 8 }}>{t('Protegiendo tu clave…')}</Muted> : null}
-      <Button
-        title={mode === 'signin' ? t('Entrar') : mode === 'signup' ? t('Crear cuenta') : t('Enviar enlace')}
-        onPress={submit}
-        disabled={busy || !email || (mode !== 'forgot' && password.length < minLen)}
-      />
-      <View style={{ height: 8 }} />
-      <Button
-        kind="secondary"
-        title={mode === 'signin' ? t('¿No tienes cuenta? Crear una') : mode === 'forgot' ? t('Volver') : t('Ya tengo cuenta')}
-        onPress={() => {
-          switchMode(mode === 'signin' ? 'signup' : 'signin');
-        }}
-      />
-      {mode === 'signin' ? (
-        <>
+          <Muted style={{ marginBottom: 12 }}>{t('Cuenta: {email}', { email: bio.email })}</Muted>
+          <Message msg={msg} />
+          <Button title={busy ? t('Entrando…') : t('Entrar con {x}', { x: bioName })} onPress={() => void bioSignIn()} disabled={busy} />
           <View style={{ height: 8 }} />
-          <Button kind="secondary" title={t('Olvidé mi contraseña')} onPress={() => switchMode('forgot')} />
+          <Button kind="secondary" title={t('Usar contraseña u otra cuenta')} onPress={() => switchToPassword()} />
         </>
-      ) : null}
+      ) : (
+        <>
+          <Field
+            label={t('Correo')}
+            value={email}
+            onChangeText={edit(setEmail)}
+            autoCapitalize="none"
+            autoComplete="email"
+            keyboardType="email-address"
+            inputMode="email"
+          />
+          {mode !== 'forgot' ? (
+            <Field
+              label={t('Contraseña')}
+              value={password}
+              onChangeText={edit(setPassword)}
+              secureTextEntry
+              autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+              onSubmitEditing={mode === 'signin' ? submit : undefined}
+            />
+          ) : null}
+          {mode === 'signin' && bio?.available && (!bio.email || (email.trim() && bio.email.toLowerCase() !== email.trim().toLowerCase())) ? (
+            <Row style={{ marginBottom: 12 }}>
+              <Switch value={remember} onValueChange={setRemember} />
+              <Text style={{ flex: 1, color: colors.text }}>{t('Entrar con {x} la próxima vez', { x: bioName })}</Text>
+            </Row>
+          ) : null}
+          {mode === 'signup' ? (
+            <>
+              <Field label={t('Repite la contraseña')} value={password2} onChangeText={edit(setPassword2)} secureTextEntry />
+              <Muted style={{ marginBottom: 12 }}>{t('Al menos 10 caracteres. Tu contraseña es la llave de tus datos: si la olvidas, solo podrás recuperarlos con el código de recuperación que verás a continuación.')}</Muted>
+            </>
+          ) : null}
+          {mode === 'forgot' ? (
+            <Muted style={{ marginBottom: 12 }}>{t('Te enviaremos un enlace. Para conservar tus datos necesitarás tu código de recuperación.')}</Muted>
+          ) : null}
+          <Message msg={msg} />
+          {busy && mode !== 'forgot' ? <Muted style={{ marginBottom: 8 }}>{t('Protegiendo tu clave…')}</Muted> : null}
+          <Button
+            title={mode === 'signin' ? t('Entrar') : mode === 'signup' ? t('Crear cuenta') : t('Enviar enlace')}
+            onPress={submit}
+            disabled={busy || !email || (mode !== 'forgot' && password.length < minLen)}
+          />
+          <View style={{ height: 8 }} />
+          <Button
+            kind="secondary"
+            title={mode === 'signin' ? t('¿No tienes cuenta? Crear una') : mode === 'forgot' ? t('Volver') : t('Ya tengo cuenta')}
+            onPress={() => {
+              switchMode(mode === 'signin' ? 'signup' : 'signin');
+            }}
+          />
+          {mode === 'signin' ? (
+            <>
+              <View style={{ height: 8 }} />
+              <Button kind="secondary" title={t('Olvidé mi contraseña')} onPress={() => switchMode('forgot')} />
+            </>
+          ) : null}
+        </>
+      )}
     </Shell>
   );
 }
 
 /** Hay sesión pero este dispositivo no tiene la clave: se pide la contraseña. */
 export function UnlockScreen() {
-  const { unlock, signOut, session, keyState, syncError } = useSession();
+  const { unlock, unlockWithBiometrics, signOut, session, keyState, syncError } = useSession();
+  const { bio, refreshBio } = useBioLogin();
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -146,8 +203,21 @@ export function UnlockScreen() {
     setError(await unlock(password));
     setBusy(false);
   };
+  const bioGo = async () => {
+    setBusy(true);
+    const err = await unlockWithBiometrics();
+    setBusy(false);
+    setError(err);
+    if (err) refreshBio();
+  };
+  const canBio = !!bio?.email && bio.email.toLowerCase() === session?.user.email?.toLowerCase();
   return (
     <Shell title={t('Desbloquear')} subtitle={t('Escribe tu contraseña para descifrar tus datos en este dispositivo ({email}).', { email: session?.user.email ?? '' })}>
+      {canBio ? (
+        <View style={{ marginBottom: 16 }}>
+          <Button title={t('Desbloquear con {x}', { x: biometricName(bio?.kind ?? 'fingerprint') })} onPress={() => void bioGo()} disabled={busy} />
+        </View>
+      ) : null}
       <Field label={t('Contraseña')} value={password} onChangeText={setPassword} secureTextEntry onSubmitEditing={go} />
       <Message msg={error || syncError ? { text: (error ?? syncError)!, error: true } : null} />
       <Button title={busy ? t('Descifrando…') : t('Desbloquear')} onPress={go} disabled={busy || !password} />

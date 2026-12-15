@@ -39,7 +39,7 @@ qué se fue el dinero: por día, mes, viaje, categoría, país, ciudad o comerci
   pendiente y descarga por `synced_at`. Gana la edición más reciente (`updated_at`) y los borrados son lógicos
   (`deleted_at`). Supabase Realtime avisa de cambios de otros dispositivos o miembros para sincronizar al momento.
 - **Cifrado de extremo a extremo**: clave de cuenta aleatoria, protegida por la contraseña (scrypt) y por un código
-  de recuperación; claves de grupo repartidas con X25519. Ver [Privacidad y cuenta](docs/features/privacidad-y-cuenta.md).
+  de recuperación; claves de grupo repartidas con X25519. Bloqueo opcional de la app con huella o Face ID. Ver [Privacidad y cuenta](docs/features/privacidad-y-cuenta.md).
 - **Cálculos en el dispositivo**: balances, repartos, saldos y análisis son lógica pura en `src/lib/`, con pruebas.
 - **Esquema versionado** en `supabase/migrations/`, con políticas RLS: cada usuario ve lo suyo y lo de sus grupos.
 

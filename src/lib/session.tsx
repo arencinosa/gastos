@@ -26,6 +26,7 @@ import { generateRecurring } from './recurring';
 import { fillMissingRates, syncAll, type KeyFor } from './sync';
 import { notifyGroupExpenses } from './groupWatch';
 import { t } from './i18n';
+import { readBioLogin, saveBioLogin, forgetBioLogin } from './bioLogin';
 
 export type SyncState = 'idle' | 'syncing' | 'error' | 'offline' | 'local';
 /** Estado de la clave de cifrado de la cuenta en este dispositivo. */
@@ -45,8 +46,15 @@ interface SessionCtx {
   syncState: SyncState;
   lastSyncAt: Date | null;
   syncError: string | null;
-  signIn: (email: string, password: string, mode: 'signin' | 'signup') => Promise<{ error?: string; info?: string }>;
+  /** remember: guardar el acceso para entrar con huella la próxima vez. */
+  signIn: (email: string, password: string, mode: 'signin' | 'signup', remember?: boolean) => Promise<{ error?: string; info?: string }>;
+  /** Entrar con la huella guardada; null si se canceló. */
+  signInWithBiometrics: () => Promise<{ error?: string } | null>;
   unlock: (password: string) => Promise<string | null>;
+  /** Descifrar con la huella guardada (misma cuenta); null si fue bien o se canceló. */
+  unlockWithBiometrics: () => Promise<string | null>;
+  /** Activa el acceso con huella comprobando antes la contraseña. */
+  enableBioLogin: (password: string) => Promise<string | null>;
   requestPasswordReset: (email: string) => Promise<string | null>;
   completeRecovery: (code: string, newPassword: string) => Promise<string | null>;
   syncNow: () => Promise<void>;
@@ -311,21 +319,45 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, [userId, accountKey, syncNow]);
 
-  const signIn = useCallback(async (email: string, password: string, mode: 'signin' | 'signup') => {
+  const signInMaster = useCallback(async (email: string, master: Uint8Array, mode: 'signin' | 'signup') => {
     if (!supabase) return {};
-    const master = await deriveMaster(email, password);
     pendingKek.current = kekFrom(master);
     const creds = { email: email.trim(), password: authPasswordFrom(master) };
     const { data, error } =
       mode === 'signin' ? await supabase.auth.signInWithPassword(creds) : await supabase.auth.signUp(creds);
     if (error) {
       pendingKek.current = null;
-      return { error: translateAuthError(error.message) };
+      return { error: translateAuthError(error.message), rejected: /invalid login credentials/i.test(error.message) };
     }
     if (mode === 'signup' && !data.session)
       return { info: t('Te enviamos un correo para confirmar la cuenta. Después, inicia sesión.') };
     return {};
   }, []);
+
+  const signIn = useCallback(
+    async (email: string, password: string, mode: 'signin' | 'signup', remember = false) => {
+      if (!supabase) return {};
+      const master = await deriveMaster(email, password);
+      const { rejected: _r, ...r } = await signInMaster(email, master, mode);
+      if (!r.error && remember) await saveBioLogin(email, master).catch(() => undefined);
+      return r;
+    },
+    [signInMaster],
+  );
+
+  const signInWithBiometrics = useCallback(async () => {
+    const saved = await readBioLogin();
+    if (saved === 'cancel') return null;
+    if (saved === 'invalid')
+      return { error: t('El acceso con huella ya no sirve en este dispositivo. Entra con tu contraseña para volver a activarlo.') };
+    const r = await signInMaster(saved.email, saved.master, 'signin');
+    if (r.rejected) {
+      // la contraseña cambió desde que se guardó
+      await forgetBioLogin();
+      return { error: t('Tu contraseña cambió. Entra con la nueva para volver a activar la huella.') };
+    }
+    return r.error ? { error: r.error } : {};
+  }, [signInMaster]);
 
   const unlock = useCallback(
     async (password: string) => {
@@ -339,6 +371,42 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       }
     },
     [session, loadOrCreateKeys],
+  );
+
+  const unlockWithBiometrics = useCallback(async () => {
+    if (!supabase || !session?.user.email) return t('No hay sesión.');
+    const saved = await readBioLogin();
+    if (saved === 'cancel') return null;
+    if (saved === 'invalid' || saved.email.toLowerCase() !== session.user.email.toLowerCase())
+      return t('El acceso con huella ya no sirve en este dispositivo. Entra con tu contraseña para volver a activarlo.');
+    try {
+      await loadOrCreateKeys(session.user.id, kekFrom(saved.master));
+      return null;
+    } catch {
+      await forgetBioLogin();
+      return t('Tu contraseña cambió. Entra con la nueva para volver a activar la huella.');
+    }
+  }, [session, loadOrCreateKeys]);
+
+  const enableBioLogin = useCallback(
+    async (password: string) => {
+      if (!supabase || !session?.user.email) return t('No hay sesión.');
+      try {
+        const master = await deriveMaster(session.user.email, password);
+        const rec = await fetchKeys(session.user.id);
+        if (!rec) return t('No hay sesión.');
+        try {
+          unwrapWithKek(rec, kekFrom(master));
+        } catch {
+          return t('La contraseña no es correcta.');
+        }
+        await saveBioLogin(session.user.email, master);
+        return null;
+      } catch (e) {
+        return e instanceof Error ? e.message : String(e);
+      }
+    },
+    [session],
   );
 
   const requestPasswordReset = useCallback(async (email: string) => {
@@ -420,7 +488,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         lastSyncAt,
         syncError,
         signIn,
+        signInWithBiometrics,
         unlock,
+        unlockWithBiometrics,
+        enableBioLogin,
         requestPasswordReset,
         completeRecovery,
         syncNow,

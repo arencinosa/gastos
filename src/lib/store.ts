@@ -46,6 +46,10 @@ export interface Settings {
   displayName?: string | null;
   /** Idioma de la interfaz: el del dispositivo o uno elegido. */
   language?: LangPref;
+  /** Pedir huella, rostro o código del dispositivo al abrir la app; propio de cada dispositivo. */
+  appLock?: boolean;
+  /** Segundos fuera de la app tras los que se vuelve a pedir (ver LOCK_DELAYS). */
+  appLockDelay?: number;
   /** Tema: el del sistema (por defecto), claro u oscuro; propio de cada dispositivo. */
   theme?: ThemePref;
   /** Avisar cuando otro miembro añade un gasto en un grupo (por defecto sí). */
