@@ -10,6 +10,9 @@ propietario, grupo y marcas de tiempo. Ni quien administra Supabase puede leer l
 
 - La contraseña se procesa con **scrypt** en el dispositivo. A Supabase Auth solo llega una contraseña de acceso
   derivada, de la que no se puede obtener la clave de cifrado.
+- En el móvil, scrypt se calcula en una WebView oculta y sin acceso a la red, porque el motor de JavaScript de la
+  app (Hermes) tardaba un minuto o más; así tarda menos de un segundo. El resultado es el mismo, así que las
+  cuentas existentes no cambian. Si la WebView no responde, se calcula como antes.
 - La clave de la cuenta es aleatoria y se guarda en Supabase cifrada dos veces: con la contraseña y con un
   **código de recuperación** que se muestra una sola vez al crear la cuenta. Guárdalo.
 - En cada dispositivo, la clave se guarda en el Keychain/Keystore (móvil) o en el almacenamiento del navegador

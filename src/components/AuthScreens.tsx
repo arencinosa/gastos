@@ -6,6 +6,7 @@ import { t } from '../lib/i18n';
 import { linkErrorFromUrl, recoveryFromUrl } from '../lib/supabase';
 import { bioLoginAvailable, bioLoginEmail } from '../lib/bioLogin';
 import { biometricName, biometricSupport, type BiometricKind } from '../lib/biometric';
+import { warmKdf } from '../lib/kdf';
 
 /** Qué ofrece el dispositivo para entrar con huella: si se puede, cómo se llama y con qué correo hay acceso guardado. */
 function useBioLogin() {
@@ -22,6 +23,8 @@ function useBioLogin() {
 }
 
 function Shell({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
+  // se prepara ya el cálculo de la clave para que al pulsar Entrar sea inmediato
+  useEffect(() => warmKdf(), []);
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}

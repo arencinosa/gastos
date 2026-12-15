@@ -64,9 +64,23 @@ export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
-/** Secreto maestro a partir de la contraseña. Lento a propósito (~1 s). */
-export function deriveMaster(email: string, password: string, params = KDF_PARAMS): Promise<Uint8Array> {
-  return scryptAsync(enc(password.normalize('NFKC')), enc(`gastos:${VERSION}:${normalizeEmail(email)}`), params);
+export type ScryptFn = (
+  password: Uint8Array,
+  salt: Uint8Array,
+  params: { N: number; r: number; p: number; dkLen: number },
+) => Promise<Uint8Array>;
+
+/**
+ * Secreto maestro a partir de la contraseña. Lento a propósito (~1 s con un
+ * motor JavaScript que compila; en el móvil la app pasa `fastScrypt` de kdf.ts).
+ */
+export function deriveMaster(
+  email: string,
+  password: string,
+  params = KDF_PARAMS,
+  scrypt: ScryptFn = scryptAsync,
+): Promise<Uint8Array> {
+  return scrypt(enc(password.normalize('NFKC')), enc(`gastos:${VERSION}:${normalizeEmail(email)}`), params);
 }
 
 /** Lo que se envía a Supabase Auth como contraseña: no permite obtener la KEK. */

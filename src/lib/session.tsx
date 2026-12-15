@@ -6,7 +6,8 @@ import {
   authPasswordFrom,
   createUserKeys,
   dataKeyFrom,
-  deriveMaster,
+  deriveMaster as deriveMasterWith,
+  KDF_PARAMS,
   kekFrom,
   rewrapForKek,
   unwrapWithKek,
@@ -27,6 +28,10 @@ import { fillMissingRates, syncAll, type KeyFor } from './sync';
 import { notifyGroupExpenses } from './groupWatch';
 import { t } from './i18n';
 import { readBioLogin, saveBioLogin, forgetBioLogin } from './bioLogin';
+import { fastScrypt } from './kdf';
+
+/** scrypt de la contraseña, en la WebView en el móvil (ver kdf.ts). */
+const deriveMaster = (email: string, password: string) => deriveMasterWith(email, password, KDF_PARAMS, fastScrypt);
 
 export type SyncState = 'idle' | 'syncing' | 'error' | 'offline' | 'local';
 /** Estado de la clave de cifrado de la cuenta en este dispositivo. */
