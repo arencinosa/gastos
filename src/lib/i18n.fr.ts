@@ -640,4 +640,7 @@ export const FR: Record<string, string> = {
   "El acceso con huella ya no sirve en este dispositivo. Entra con tu contraseña para volver a activarlo.": "La connexion biométrique ne fonctionne plus sur cet appareil. Connectez-vous avec votre mot de passe pour la réactiver.",
   "Tu contraseña cambió. Entra con la nueva para volver a activar la huella.": "Votre mot de passe a changé. Connectez-vous avec le nouveau pour réactiver la connexion biométrique.",
   "La contraseña no es correcta.": "Le mot de passe est incorrect.",
+  "Cuenta: {email}": "Compte : {email}",
+  "Entrando…": "Connexion…",
+  "Usar contraseña u otra cuenta": "Utiliser le mot de passe ou un autre compte",
 };

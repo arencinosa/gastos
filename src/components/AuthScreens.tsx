@@ -48,6 +48,8 @@ export function LoginScreen() {
   const { signIn, signInWithBiometrics, requestPasswordReset } = useSession();
   const { bio, refreshBio } = useBioLogin();
   const [remember, setRemember] = useState(false);
+  // con acceso con huella guardado, se muestra solo el botón; el formulario, si se pide
+  const [usePassword, setUsePassword] = useState(false);
   const [mode, setMode] = useState<'signin' | 'signup' | 'forgot'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -91,6 +93,12 @@ export function LoginScreen() {
     else if (r.info) setMsg({ text: r.info, error: false });
   };
 
+  const switchToPassword = () => {
+    setMsg(null);
+    setEmail(bio?.email ?? '');
+    setUsePassword(true);
+  };
+
   const bioSignIn = async () => {
     setMsg(null);
     setBusy(true);
@@ -106,67 +114,73 @@ export function LoginScreen() {
   const bioName = bio ? biometricName(bio.kind) : '';
   return (
     <Shell title="Gastos" subtitle={PRIVACY()}>
-      {mode === 'signin' && bio?.email ? (
-        <View style={{ marginBottom: 16 }}>
-          <Button title={t('Entrar con {x}', { x: bioName })} onPress={() => void bioSignIn()} disabled={busy} />
-          <Muted style={{ marginTop: 4 }}>{bio.email}</Muted>
-        </View>
-      ) : null}
-      <Field
-        label={t('Correo')}
-        value={email}
-        onChangeText={edit(setEmail)}
-        autoCapitalize="none"
-        autoComplete="email"
-        keyboardType="email-address"
-        inputMode="email"
-      />
-      {mode !== 'forgot' ? (
-        <Field
-          label={t('Contraseña')}
-          value={password}
-          onChangeText={edit(setPassword)}
-          secureTextEntry
-          autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
-          onSubmitEditing={mode === 'signin' ? submit : undefined}
-        />
-      ) : null}
-      {mode === 'signin' && bio?.available && bio.email?.toLowerCase() !== email.trim().toLowerCase() ? (
-        <Row style={{ marginBottom: 12 }}>
-          <Switch value={remember} onValueChange={setRemember} />
-          <Text style={{ flex: 1, color: colors.text }}>{t('Entrar con {x} la próxima vez', { x: bioName })}</Text>
-        </Row>
-      ) : null}
-      {mode === 'signup' ? (
+      {mode === 'signin' && bio?.email && !usePassword ? (
         <>
-          <Field label={t('Repite la contraseña')} value={password2} onChangeText={edit(setPassword2)} secureTextEntry />
-          <Muted style={{ marginBottom: 12 }}>{t('Al menos 10 caracteres. Tu contraseña es la llave de tus datos: si la olvidas, solo podrás recuperarlos con el código de recuperación que verás a continuación.')}</Muted>
-        </>
-      ) : null}
-      {mode === 'forgot' ? (
-        <Muted style={{ marginBottom: 12 }}>{t('Te enviaremos un enlace. Para conservar tus datos necesitarás tu código de recuperación.')}</Muted>
-      ) : null}
-      <Message msg={msg} />
-      {busy && mode !== 'forgot' ? <Muted style={{ marginBottom: 8 }}>{t('Protegiendo tu clave…')}</Muted> : null}
-      <Button
-        title={mode === 'signin' ? t('Entrar') : mode === 'signup' ? t('Crear cuenta') : t('Enviar enlace')}
-        onPress={submit}
-        disabled={busy || !email || (mode !== 'forgot' && password.length < minLen)}
-      />
-      <View style={{ height: 8 }} />
-      <Button
-        kind="secondary"
-        title={mode === 'signin' ? t('¿No tienes cuenta? Crear una') : mode === 'forgot' ? t('Volver') : t('Ya tengo cuenta')}
-        onPress={() => {
-          switchMode(mode === 'signin' ? 'signup' : 'signin');
-        }}
-      />
-      {mode === 'signin' ? (
-        <>
+          <Muted style={{ marginBottom: 12 }}>{t('Cuenta: {email}', { email: bio.email })}</Muted>
+          <Message msg={msg} />
+          <Button title={busy ? t('Entrando…') : t('Entrar con {x}', { x: bioName })} onPress={() => void bioSignIn()} disabled={busy} />
           <View style={{ height: 8 }} />
-          <Button kind="secondary" title={t('Olvidé mi contraseña')} onPress={() => switchMode('forgot')} />
+          <Button kind="secondary" title={t('Usar contraseña u otra cuenta')} onPress={() => switchToPassword()} />
         </>
-      ) : null}
+      ) : (
+        <>
+          <Field
+            label={t('Correo')}
+            value={email}
+            onChangeText={edit(setEmail)}
+            autoCapitalize="none"
+            autoComplete="email"
+            keyboardType="email-address"
+            inputMode="email"
+          />
+          {mode !== 'forgot' ? (
+            <Field
+              label={t('Contraseña')}
+              value={password}
+              onChangeText={edit(setPassword)}
+              secureTextEntry
+              autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+              onSubmitEditing={mode === 'signin' ? submit : undefined}
+            />
+          ) : null}
+          {mode === 'signin' && bio?.available && (!bio.email || (email.trim() && bio.email.toLowerCase() !== email.trim().toLowerCase())) ? (
+            <Row style={{ marginBottom: 12 }}>
+              <Switch value={remember} onValueChange={setRemember} />
+              <Text style={{ flex: 1, color: colors.text }}>{t('Entrar con {x} la próxima vez', { x: bioName })}</Text>
+            </Row>
+          ) : null}
+          {mode === 'signup' ? (
+            <>
+              <Field label={t('Repite la contraseña')} value={password2} onChangeText={edit(setPassword2)} secureTextEntry />
+              <Muted style={{ marginBottom: 12 }}>{t('Al menos 10 caracteres. Tu contraseña es la llave de tus datos: si la olvidas, solo podrás recuperarlos con el código de recuperación que verás a continuación.')}</Muted>
+            </>
+          ) : null}
+          {mode === 'forgot' ? (
+            <Muted style={{ marginBottom: 12 }}>{t('Te enviaremos un enlace. Para conservar tus datos necesitarás tu código de recuperación.')}</Muted>
+          ) : null}
+          <Message msg={msg} />
+          {busy && mode !== 'forgot' ? <Muted style={{ marginBottom: 8 }}>{t('Protegiendo tu clave…')}</Muted> : null}
+          <Button
+            title={mode === 'signin' ? t('Entrar') : mode === 'signup' ? t('Crear cuenta') : t('Enviar enlace')}
+            onPress={submit}
+            disabled={busy || !email || (mode !== 'forgot' && password.length < minLen)}
+          />
+          <View style={{ height: 8 }} />
+          <Button
+            kind="secondary"
+            title={mode === 'signin' ? t('¿No tienes cuenta? Crear una') : mode === 'forgot' ? t('Volver') : t('Ya tengo cuenta')}
+            onPress={() => {
+              switchMode(mode === 'signin' ? 'signup' : 'signin');
+            }}
+          />
+          {mode === 'signin' ? (
+            <>
+              <View style={{ height: 8 }} />
+              <Button kind="secondary" title={t('Olvidé mi contraseña')} onPress={() => switchMode('forgot')} />
+            </>
+          ) : null}
+        </>
+      )}
     </Shell>
   );
 }

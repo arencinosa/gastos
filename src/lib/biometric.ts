@@ -22,13 +22,12 @@ export async function biometricSupport(): Promise<BiometricSupport> {
     if (level === LocalAuthentication.SecurityLevel.SECRET) return { available: true, kind: 'passcode' };
     const types = await LocalAuthentication.supportedAuthenticationTypesAsync();
     const T = LocalAuthentication.AuthenticationType;
-    const kind: BiometricKind = types.includes(T.FACIAL_RECOGNITION)
-      ? 'face'
-      : types.includes(T.FINGERPRINT)
-        ? 'fingerprint'
-        : types.includes(T.IRIS)
-          ? 'iris'
-          : 'passcode';
+    // en Android la huella va primero: el rostro de muchos móviles no sirve para guardar claves
+    const order =
+      Platform.OS === 'android' ? [T.FINGERPRINT, T.FACIAL_RECOGNITION, T.IRIS] : [T.FACIAL_RECOGNITION, T.FINGERPRINT, T.IRIS];
+    const names: Record<number, BiometricKind> = { [T.FINGERPRINT]: 'fingerprint', [T.FACIAL_RECOGNITION]: 'face', [T.IRIS]: 'iris' };
+    const found = order.find((x) => types.includes(x));
+    const kind: BiometricKind = found != null ? names[found] : 'passcode';
     return { available: true, kind };
   } catch {
     // compilación sin el módulo nativo: como si no hubiera
