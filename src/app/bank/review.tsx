@@ -1,6 +1,7 @@
 import { goBack } from '../../lib/nav';
 import { useMemo, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
+import { duplicateReasonText } from '../../components/DuplicateReason';
 import { Button, Card, Chip, ChipRow, colors, Muted, Row, Screen, SectionTitle, styles } from '../../components/ui';
 import { getPendingImport, setPendingImport } from '../../lib/bankFiles';
 import { invertSigns } from '../../lib/bankFormats';
@@ -35,6 +36,7 @@ export default function BankReviewScreen() {
           <Muted>{t('Gastos nuevos: {n}', { n: result.created })}</Muted>
           <Muted>{t('Conciliados con gastos ya registrados: {n}', { n: result.matched })}</Muted>
           <Muted>{t('Ignorados: {n}', { n: result.ignored })}</Muted>
+          {result.duplicates ? <Muted>{t('De ellos, duplicados: {n}', { n: result.duplicates })}</Muted> : null}
           {result.learned ? <Muted>{t('Reglas aprendidas: {n}', { n: result.learned })}</Muted> : null}
           <View style={{ height: 12 }} />
           <Button title={t('Listo')} onPress={() => goBack('/bank')} />
@@ -57,6 +59,8 @@ export default function BankReviewScreen() {
   const set = (key: string, patch: Partial<Proposal>) => setEdits((e) => ({ ...e, [key]: { ...e[key], ...patch } }));
   const taken = new Set(todo.filter((p) => p.action === 'match' && p.expenseId).map((p) => p.expenseId!));
   const currencyMismatch = statement.currency && statement.currency !== account.currency;
+  const byKey = new Map(proposals.map((p) => [p.key, p]));
+  const suspicious = todo.filter((p) => p.action === 'new' && p.similar.length).length;
 
   const confirm = () => {
     const summary = applyImport(ctx, proposals, { newId, baseCurrency: store.settings.baseCurrency });
@@ -76,6 +80,13 @@ export default function BankReviewScreen() {
         {currencyMismatch ? (
           <Text style={{ color: colors.warn, marginTop: 6 }}>
             {t('El archivo está en {a} y la cuenta en {b}. Comprueba que elegiste la cuenta correcta.', { a: statement.currency, b: account.currency })}
+          </Text>
+        ) : null}
+        {suspicious ? (
+          <Text style={{ color: colors.warn, marginTop: 6 }}>
+            {suspicious === 1
+              ? t('⚠️ 1 movimiento nuevo podría estar duplicado. Revísalo abajo.')
+              : t('⚠️ {n} movimientos nuevos podrían estar duplicados. Revísalos abajo.', { n: suspicious })}
           </Text>
         ) : null}
         {statement.signGuessed && (account.kind === 'credit' || statement.txns.filter((x) => x.amount > 0).length > statement.txns.length / 2) ? (
@@ -103,7 +114,15 @@ export default function BankReviewScreen() {
             <SectionTitle right={<Muted>{list.length}</Muted>}>{t(s.title)}</SectionTitle>
             <Muted style={{ marginBottom: 8 }}>{t(s.help)}</Muted>
             {list.map((p) => (
-              <TxnCard key={p.key} p={p} currency={account.currency} taken={taken} ctx={ctx} onChange={(patch) => set(p.key, patch)} />
+              <TxnCard
+                key={p.key}
+                p={p}
+                currency={account.currency}
+                taken={taken}
+                byKey={byKey}
+                ctx={ctx}
+                onChange={(patch) => set(p.key, patch)}
+              />
             ))}
           </View>
         );
@@ -127,12 +146,14 @@ function TxnCard({
   p,
   currency,
   taken,
+  byKey,
   ctx,
   onChange,
 }: {
   p: Proposal;
   currency: string;
   taken: Set<string>;
+  byKey: Map<string, Proposal>;
   ctx: Parameters<typeof matchCandidates>[0];
   onChange: (patch: Partial<Proposal>) => void;
 }) {
@@ -171,6 +192,10 @@ function TxnCard({
             <Button small kind="secondary" title={t('No es este gasto')} onPress={() => onChange({ action: 'new', expenseId: null })} />
           </Row>
         </View>
+      ) : null}
+
+      {p.action === 'new' && p.similar.length ? (
+        <SimilarWarning p={p} currency={currency} taken={taken} byKey={byKey} onChange={onChange} />
       ) : null}
 
       {p.action === 'new' ? (
@@ -221,11 +246,67 @@ function TxnCard({
       ) : null}
 
       {p.action === 'ignore' ? (
-        <Row style={{ marginTop: 8 }}>
-          <Button small kind="secondary" title={t('Importar como gasto')} onPress={() => onChange({ action: 'new' })} />
-        </Row>
+        <View style={{ marginTop: 8 }}>
+          {p.asDuplicate ? <Muted style={{ marginBottom: 6 }}>{t('Duplicado: no se importa ni se aprende ninguna regla.')}</Muted> : null}
+          <Row>
+            <Button small kind="secondary" title={t('Importar como gasto')} onPress={() => onChange({ action: 'new', asDuplicate: false })} />
+          </Row>
+        </View>
       ) : null}
     </Card>
+  );
+}
+
+/** Aviso de posible duplicado: con qué se parece y por qué, y qué hacer. */
+function SimilarWarning({
+  p,
+  currency,
+  taken,
+  byKey,
+  onChange,
+}: {
+  p: Proposal;
+  currency: string;
+  taken: Set<string>;
+  byKey: Map<string, Proposal>;
+  onChange: (patch: Partial<Proposal>) => void;
+}) {
+  return (
+    <View style={{ marginTop: 8, padding: 8, borderRadius: 8, borderWidth: 1, borderColor: colors.warn }}>
+      <Text style={{ color: colors.warn, fontWeight: '600' }}>{t('⚠️ ¿Duplicado?')}</Text>
+      {p.similar.map((s) => {
+        const e = s.expenseId ? store.get('expenses', s.expenseId) : undefined;
+        const o = s.key ? byKey.get(s.key) : undefined;
+        if (!e && !o) return null;
+        const label = e
+          ? t('Se parece a «{name}» del {day} ({amount})', {
+              name: e.name ?? store.get('merchants', e.merchant_id)?.name ?? t('Gasto'),
+              day: formatDay(localDay(e.spent_at)),
+              amount: formatMoney(e.amount, e.currency),
+            })
+          : t('Se parece a otro movimiento de este archivo: «{name}» del {day} ({amount})', {
+              name: o!.txn.description,
+              day: formatDay(o!.txn.date),
+              amount: formatMoney(Math.abs(o!.txn.amount), currency),
+            });
+        // se puede enlazar con un gasto que aún no viene de ningún extracto
+        const canLink = e && !e.bank_ref && !taken.has(e.id);
+        return (
+          <View key={s.expenseId ?? s.key} style={{ marginTop: 6 }}>
+            <Muted>{label}</Muted>
+            <Muted style={{ fontStyle: 'italic' }}>{duplicateReasonText(s.reason)}</Muted>
+            {canLink ? (
+              <Row style={{ marginTop: 4 }}>
+                <Button small kind="secondary" title={t('Es este gasto')} onPress={() => onChange({ action: 'match', expenseId: e.id })} />
+              </Row>
+            ) : null}
+          </View>
+        );
+      })}
+      <Row style={{ marginTop: 8 }}>
+        <Button small kind="secondary" title={t('Es un duplicado: ignorar')} onPress={() => onChange({ action: 'ignore', asDuplicate: true })} />
+      </Row>
+    </View>
   );
 }
 

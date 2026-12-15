@@ -2,7 +2,7 @@ import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/d
 import { createElement, useState } from 'react';
 import { Modal, Platform, Pressable, Text, View } from 'react-native';
 import { formatDay, localDay, localTime } from '../lib/dates';
-import { Button, colors, Label, styles } from './ui';
+import { Button, colors, Label, MODAL_ORIENTATIONS, styles } from './ui';
 import { lang, t } from '../lib/i18n';
 
 type Mode = 'date' | 'time';
@@ -96,7 +96,7 @@ export function DateField({
         <Text style={{ fontSize: 16, color: value ? colors.text : colors.muted }}>{text}</Text>
       </Pressable>
       {Platform.OS === 'ios' ? (
-        <Modal visible={iosOpen} transparent animationType="slide" onRequestClose={() => setIosOpen(false)}>
+        <Modal supportedOrientations={[...MODAL_ORIENTATIONS]} visible={iosOpen} transparent animationType="slide" onRequestClose={() => setIosOpen(false)}>
           <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: colors.backdrop }}>
             <View style={{ backgroundColor: colors.card, padding: 16, borderTopLeftRadius: 16, borderTopRightRadius: 16 }}>
               <DateTimePicker

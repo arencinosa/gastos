@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { DateField } from '../../components/DateField';
 import { Trends } from '../../components/Trends';
-import { BarRow, Card, Chip, ChipRow, colors, Label, Muted, Row, Screen } from '../../components/ui';
+import { GoalsSummary } from '../../components/Goals';
+import { BarRow, Card, Chip, ChipRow, colors, Label, Muted, Row, Screen, styles } from '../../components/ui';
 import {
   computeBalance,
   dailyAverage,
@@ -103,6 +104,15 @@ export default function BalancesScreen() {
 
   return (
     <Screen>
+      <Pressable
+        onPress={() => router.push('/reports')}
+        accessibilityRole="button"
+        style={({ pressed }) => [styles.card, { flexDirection: 'row', alignItems: 'center', gap: 10, opacity: pressed ? 0.7 : 1 }]}
+      >
+        <Text style={{ fontSize: 20 }}>🗓️</Text>
+        <Text style={{ flex: 1, color: colors.text, fontWeight: '600' }}>{t('Informes mensuales')}</Text>
+        <Text style={{ color: colors.primary }}>{t('Ver todos')} ›</Text>
+      </Pressable>
       <Card>
         {groups.length ? (
           <>
@@ -227,6 +237,7 @@ export default function BalancesScreen() {
         }
       />
       <CurrencyNote />
+      {!scopeGroup ? <GoalsSummary /> : null}
     </Screen>
   );
 }

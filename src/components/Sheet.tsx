@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
-import { colors } from './ui';
+import { colors, MODAL_ORIENTATIONS } from './ui';
 import { t } from '../lib/i18n';
 
 /** Hoja modal con título y botón de cerrar. */
@@ -18,7 +18,7 @@ export function Sheet({
   header?: ReactNode;
 }) {
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal supportedOrientations={[...MODAL_ORIENTATIONS]} visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: colors.backdrop, justifyContent: 'flex-end', alignItems: 'center' }}>
         <View
           style={{

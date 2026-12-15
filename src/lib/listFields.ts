@@ -6,6 +6,7 @@ export type ListField =
   | 'spread'
   | 'noAverage'
   | 'note'
+  | 'tags'
   | 'place'
   | 'category'
   | 'merchant'
@@ -21,6 +22,7 @@ export const LIST_FIELD_LABELS: Record<ListField, string> = {
   spread: '↔ Días repartidos',
   noAverage: '⊘ Fuera del promedio diario',
   note: 'Nota',
+  tags: 'Etiquetas',
   place: 'Lugar',
   category: 'Categoría',
   merchant: 'Comercio',
@@ -39,6 +41,7 @@ export const ALL_LIST_FIELDS: ListField[] = [
   'spread',
   'noAverage',
   'note',
+  'tags',
   'place',
   'category',
   'merchant',
@@ -52,17 +55,27 @@ export const DEFAULT_LIST_FIELDS: ListField[] = ALL_LIST_FIELDS.filter((f) => f 
 
 /**
  * Versión de la lista de datos. En la 1 los datos del grupo y los íconos
- * ↔ y ⊘ se mostraban siempre, fuera de la lista.
+ * ↔ y ⊘ se mostraban siempre, fuera de la lista; en la 2 no había etiquetas.
  */
-export const LIST_FIELDS_VERSION = 2;
+export const LIST_FIELDS_VERSION = 3;
 const ADDED_IN_V2: ListField[] = ['group', 'paidBy', 'myShare', 'spread', 'noAverage'];
 
-/** Lista que se aplica: la guardada (de una versión anterior, con los datos nuevos delante) o la de por defecto. */
+/**
+ * Lista que se aplica: la guardada o la de por defecto. A las guardadas con una
+ * versión anterior se les añaden los datos nuevos: los del grupo delante y las
+ * etiquetas tras la nota (o al final).
+ */
 export function effectiveListFields(saved: ListField[] | undefined, version: number | undefined): ListField[] {
   if (!saved) return DEFAULT_LIST_FIELDS;
-  const known = saved.filter((f) => ALL_LIST_FIELDS.includes(f));
-  if ((version ?? 1) >= LIST_FIELDS_VERSION) return known;
-  return [...ADDED_IN_V2.filter((f) => !known.includes(f)), ...known];
+  let out = saved.filter((f) => ALL_LIST_FIELDS.includes(f));
+  const v = version ?? 1;
+  if (v >= LIST_FIELDS_VERSION) return out;
+  if (v < 2) out = [...ADDED_IN_V2.filter((f) => !out.includes(f)), ...out];
+  if (!out.includes('tags')) {
+    const i = out.indexOf('note');
+    out = i < 0 ? [...out, 'tags'] : [...out.slice(0, i + 1), 'tags', ...out.slice(i + 1)];
+  }
+  return out;
 }
 
 /** Orden completo para el editor: primero los visibles, luego los ocultos. */

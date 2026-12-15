@@ -1,7 +1,13 @@
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
+import { Progress, toneColor } from '../components/Budget';
 import { Button, Card, colors, Muted, Row, Screen, styles } from '../components/ui';
+import { budgetId, type CategoryBudgetStatus } from '../lib/budget';
+import { monthCategoryBudgets, yearCategoryBudgets } from '../lib/budgetWatch';
+import { setSyncedPrefs } from '../lib/prefs';
 import { newId, store, useStoreVersion } from '../lib/db';
+import { amountInput, formatMoney, parseAmount } from '../lib/money';
+import { requestNotifyPermission } from '../lib/notify';
 import { CATEGORY_COLORS } from '../lib/defaults';
 import type { Category } from '../lib/types';
 import { categoryName, t } from '../lib/i18n';
@@ -11,6 +17,11 @@ export default function CategoriesScreen() {
   const cats = store.all('categories').sort((a, b) => a.sort_order - b.sort_order);
   const [newName, setNewName] = useState('');
   const [newIcon, setNewIcon] = useState('');
+  const monthly = new Map(monthCategoryBudgets().map((b) => [budgetId(b), b]));
+  const yearly = new Map(yearCategoryBudgets().map((b) => [budgetId(b), b]));
+  const total = store.settings.totalBudget ?? {};
+  const base = store.settings.baseCurrency;
+  const setTotal = (patch: { month?: number | null; year?: number | null }) => setSyncedPrefs(store, { totalBudget: { ...total, ...patch } });
 
   const move = (c: Category, dir: -1 | 1) => {
     const i = cats.findIndex((x) => x.id === c.id);
@@ -37,8 +48,28 @@ export default function CategoriesScreen() {
   return (
     <Screen>
       <Muted style={{ marginBottom: 12 }}>{t('Las categorías archivadas no aparecen al registrar gastos, pero se mantienen en los gastos antiguos y en los balances. Las de tipo «Ingreso» (salario, regalos…) no cuentan como gasto.')}</Muted>
+      <Muted style={{ marginBottom: 12 }}>
+        {t('Presupuestos: cuentan tus gastos del mes o del año (tu parte de los compartidos), en total o por categoría, y avisan en los mismos umbrales que los límites de los eventos.')}
+      </Muted>
+      <Card>
+        <Text style={{ fontWeight: '700', color: colors.text }}>{t('Todos los gastos')}</Text>
+        <BudgetField
+          label={t('Presupuesto mensual ({c})', { c: base })}
+          value={total.month ?? null}
+          onCommit={(n) => setTotal({ month: n })}
+          status={monthly.get('total')}
+          statusLabel={t('Este mes')}
+        />
+        <BudgetField
+          label={t('Presupuesto anual ({c})', { c: base })}
+          value={total.year ?? null}
+          onCommit={(n) => setTotal({ year: n })}
+          status={yearly.get('total')}
+          statusLabel={t('Este año')}
+        />
+      </Card>
       {cats.map((c, i) => (
-        <CategoryRow key={c.id} c={c} first={i === 0} last={i === cats.length - 1} onMove={(d) => move(c, d)} />
+        <CategoryRow key={c.id} c={c} monthly={monthly.get(c.id)} yearly={yearly.get(c.id)} first={i === 0} last={i === cats.length - 1} onMove={(d) => move(c, d)} />
       ))}
       <Card>
         <Row>
@@ -64,9 +95,24 @@ export default function CategoriesScreen() {
   );
 }
 
-function CategoryRow({ c, first, last, onMove }: { c: Category; first: boolean; last: boolean; onMove: (d: -1 | 1) => void }) {
+function CategoryRow({
+  c,
+  monthly,
+  yearly,
+  first,
+  last,
+  onMove,
+}: {
+  c: Category;
+  monthly?: CategoryBudgetStatus;
+  yearly?: CategoryBudgetStatus;
+  first: boolean;
+  last: boolean;
+  onMove: (d: -1 | 1) => void;
+}) {
   const [name, setName] = useState(categoryName(c));
   const [icon, setIcon] = useState(c.icon ?? '');
+  const base = store.settings.baseCurrency;
   const commit = () => {
     if (name.trim() && (name.trim() !== categoryName(c) || (icon.trim() || null) !== c.icon))
       store.update('categories', c.id, { name: name.trim(), icon: icon.trim() || null });
@@ -77,6 +123,24 @@ function CategoryRow({ c, first, last, onMove }: { c: Category; first: boolean; 
         <TextInput value={icon} onChangeText={setIcon} onBlur={commit} style={[styles.input, { width: 56, textAlign: 'center' }]} />
         <TextInput value={name} onChangeText={setName} onBlur={commit} onSubmitEditing={commit} style={[styles.input, { flex: 1 }]} />
       </Row>
+      {c.kind !== 'income' && !c.archived ? (
+        <View>
+          <BudgetField
+            label={t('Presupuesto mensual ({c})', { c: base })}
+            value={c.budget ?? null}
+            onCommit={(n) => store.update('categories', c.id, { budget: n })}
+            status={monthly}
+            statusLabel={t('Este mes')}
+          />
+          <BudgetField
+            label={t('Presupuesto anual ({c})', { c: base })}
+            value={c.budget_year ?? null}
+            onCommit={(n) => store.update('categories', c.id, { budget_year: n })}
+            status={yearly}
+            statusLabel={t('Este año')}
+          />
+        </View>
+      ) : null}
       <Row style={{ marginTop: 8, flexWrap: 'wrap' }}>
         {CATEGORY_COLORS.map((col) => (
           <Pressable
@@ -111,5 +175,62 @@ function CategoryRow({ c, first, last, onMove }: { c: Category; first: boolean; 
         <Text style={{ flex: 1 }} />
       </Row>
     </Card>
+  );
+}
+
+/** Campo de un presupuesto (vacío = sin presupuesto) con su progreso debajo. */
+function BudgetField({
+  label,
+  value,
+  onCommit,
+  status,
+  statusLabel,
+}: {
+  label: string;
+  value: number | null;
+  onCommit: (n: number | null) => void;
+  status?: CategoryBudgetStatus;
+  statusLabel: string;
+}) {
+  const [text, setText] = useState(value ? amountInput(value) : '');
+  const base = store.settings.baseCurrency;
+  const commit = () => {
+    const n = text.trim() ? parseAmount(text) : null;
+    const next = n != null && n > 0 ? n : null;
+    if (text.trim() && next == null) return setText(value ? amountInput(value) : '');
+    if (next !== value) {
+      onCommit(next);
+      if (next && !value) void requestNotifyPermission();
+    }
+    if (!next) setText('');
+  };
+  return (
+    <View style={{ marginTop: 8 }}>
+      <Row>
+        <Text style={{ color: colors.muted, fontSize: 13, flex: 1 }}>{label}</Text>
+        <TextInput
+          value={text}
+          onChangeText={setText}
+          onBlur={commit}
+          onSubmitEditing={commit}
+          keyboardType="decimal-pad"
+          placeholder="—"
+          placeholderTextColor={colors.muted}
+          accessibilityLabel={label}
+          style={[styles.input, { width: 140, textAlign: 'right' }]}
+        />
+      </Row>
+      {status ? (
+        <View style={{ marginTop: 6 }}>
+          <Row style={{ justifyContent: 'space-between', marginBottom: 3 }}>
+            <Text style={{ color: colors.muted, fontSize: 13 }}>{statusLabel}</Text>
+            <Text style={{ color: toneColor(status.spent, status.limit), fontSize: 13, fontWeight: '600' }}>
+              {formatMoney(status.spent, base)} / {formatMoney(status.limit, base)}
+            </Text>
+          </Row>
+          <Progress spent={status.spent} limit={status.limit} height={6} />
+        </View>
+      ) : null}
+    </View>
   );
 }

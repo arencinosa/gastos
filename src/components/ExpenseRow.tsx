@@ -9,6 +9,7 @@ import { store } from '../lib/db';
 import { formatMoney, plural } from '../lib/money';
 import { memberName, myShareIn } from '../lib/splits';
 import { spreadDays } from '../lib/spread';
+import { formatTags } from '../lib/tags';
 import type { Expense } from '../lib/types';
 import { colors } from './ui';
 import { categoryName, t } from '../lib/i18n';
@@ -23,6 +24,9 @@ export function ExpenseRow({
   showEvent = true,
   showDate = false,
   hide = [],
+  selected,
+  onPress,
+  onLongPress,
 }: {
   e: Expense;
   showEvent?: boolean;
@@ -30,6 +34,11 @@ export function ExpenseRow({
   showDate?: boolean;
   /** Datos que ya dice el encabezado de la sección. */
   hide?: ListField[];
+  /** Modo selección: marcado (true) o no (false); undefined fuera de ese modo. */
+  selected?: boolean;
+  /** Por defecto abre el gasto. */
+  onPress?: () => void;
+  onLongPress?: () => void;
 }) {
   const known = store.get('categories', e.category_id);
   // gasto de otro miembro del grupo: su categoría solo está copiada en el gasto
@@ -58,6 +67,7 @@ export function ExpenseRow({
     spread: n > 1 ? { text: `↔ ${n}`, hint: t('Repartido en {n}', { n: plural(n, 'día', 'días') }) } : null,
     noAverage: e.exclude_from_average ? { text: '⊘', hint: t('No cuenta en el promedio diario') } : null,
     note: e.note ? { text: e.note } : null,
+    tags: e.tags?.length ? { text: formatTags(e.tags) } : null,
     place: place ? { text: `${flagFor(e.country_code, e.country)} ${place}` } : null,
     category: cat && categoryName(cat) !== title ? { text: `${cat.icon ? cat.icon + ' ' : ''}${categoryName(cat)}` } : null,
     merchant: mer && mer.name !== title ? { text: mer.name } : null,
@@ -74,7 +84,10 @@ export function ExpenseRow({
   const showConverted = fields.includes('currency') && e.currency !== e.base_currency;
   return (
     <Pressable
-      onPress={() => router.push(`/expense/${e.id}`)}
+      onPress={onPress ?? (() => router.push(`/expense/${e.id}`))}
+      onLongPress={onLongPress}
+      accessibilityState={selected != null ? { checked: selected } : undefined}
+      accessibilityRole={selected != null ? 'checkbox' : undefined}
       style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',
@@ -83,18 +96,35 @@ export function ExpenseRow({
         opacity: pressed ? 0.6 : 1,
       })}
     >
-      <View
-        style={{
-          width: 36,
-          height: 36,
-          borderRadius: 18,
-          backgroundColor: (cat?.color ?? '#999') + '22',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <Text style={{ fontSize: 18 }}>{cat?.icon ?? '💸'}</Text>
-      </View>
+      {selected != null ? (
+        <View
+          style={{
+            width: 36,
+            height: 36,
+            borderRadius: 18,
+            borderWidth: 2,
+            borderColor: selected ? colors.primary : colors.border,
+            backgroundColor: selected ? colors.primary : 'transparent',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Text style={{ fontSize: 18, color: '#fff', fontWeight: '700' }}>{selected ? '✓' : ''}</Text>
+        </View>
+      ) : (
+        <View
+          style={{
+            width: 36,
+            height: 36,
+            borderRadius: 18,
+            backgroundColor: (cat?.color ?? '#999') + '22',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Text style={{ fontSize: 18 }}>{cat?.icon ?? '💸'}</Text>
+        </View>
+      )}
       <View style={{ flex: 1 }}>
         <Text style={{ fontSize: 15, color: colors.text, fontWeight: '600' }} numberOfLines={1}>
           {title}
