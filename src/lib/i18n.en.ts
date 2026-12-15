@@ -85,6 +85,8 @@ export const EN: Record<string, string> = {
   "Confirmar: salir del grupo": "Confirm: leave group",
   "Contraseña": "Password",
   "Contraseña nueva": "New password",
+  "Mostrar contraseña": "Show password",
+  "Ocultar contraseña": "Hide password",
   "Corona checa": "Czech koruna",
   "Corona danesa": "Danish krone",
   "Corona islandesa": "Icelandic króna",
