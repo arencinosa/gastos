@@ -156,3 +156,18 @@ export function flagOf(countryCode: string | null | undefined): string {
 export function flagFor(code: string | null | undefined, countryName: string | null | undefined): string {
   return flagOf(resolveCountryCode(code, countryName));
 }
+
+/**
+ * Coordenadas de la dirección de un recibo, para situar el gasto en un mapa.
+ * Solo se envía la dirección (calle, código postal, ciudad), nunca el importe
+ * ni otros datos del gasto. Sin conexión o sin resultado, null.
+ */
+export async function geocodeAddress(parts: (string | null | undefined)[], fetchFn: typeof fetch = fetch): Promise<Place | null> {
+  const q = parts.filter((p): p is string => !!p && !!p.trim()).join(', ');
+  if (q.length < 4) return null;
+  try {
+    return (await searchPlaces(q, fetchFn)).find((p) => p.latitude != null && p.longitude != null) ?? null;
+  } catch {
+    return null;
+  }
+}

@@ -117,6 +117,9 @@ export interface Expense extends SyncRow {
   city: string | null;
   latitude: number | null;
   longitude: number | null;
+  /** Calle y número, y código postal, leídos del recibo (para un mapa de gastos). */
+  address?: string | null;
+  postal_code?: string | null;
   note: string | null;
   /** Etiquetas libres, sin # (p. ej. "deducible"), para filtrar y exportar. */
   tags?: string[] | null;

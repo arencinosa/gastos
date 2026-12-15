@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Modal, Platform, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { fromB64, toB64 } from '../lib/crypto';
 import { localDay } from '../lib/dates';
 import { store } from '../lib/db';
 import { t } from '../lib/i18n';
-import { recognizeText, type OcrStage } from '../lib/ocr';
+import { recognizeImage, recognizeText, usesNativeOcr, type OcrStage } from '../lib/ocr';
 import { loadPhoto } from '../lib/photos';
 import { openPdf, pickReceiptDocument, pickReceiptImage, type PickedReceipt } from '../lib/receiptFiles';
-import { decodeText, toReceiptFields, type ReceiptFields, type ReceiptReading } from '../lib/receipts';
+import { amountSpots, linesToRows, type AmountSpot } from '../lib/receiptLayout';
+import { decodeText, toReceiptFields, type ReadingDoubt, type ReceiptFields, type ReceiptReading } from '../lib/receipts';
 import { parseReceiptText } from '../lib/receiptText';
 import { Button, Card, colors, Label, MODAL_ORIENTATIONS, Muted, Row } from './ui';
 
@@ -37,14 +38,26 @@ function fileFor(picked: PickedReceipt): PendingReceipt | null {
   return { base64: utf8ToB64(`${head}\n\n${email.text}`.trim()), mime: 'text/plain' };
 }
 
+const DOUBT_LABELS: Record<ReadingDoubt, string> = { total: 'el importe', date: 'la fecha', merchant: 'el comercio' };
+
+/** Foto leída: dónde está cada importe, para poder elegir el total tocándolo. */
+interface PhotoSpots {
+  uri: string;
+  aspect: number; // alto / ancho
+  spots: AmountSpot[];
+}
+
 /** Tarjeta para escanear un recibo (cámara, galería, PDF o correo) y rellenar el gasto. */
 export function ReceiptCapture({
   onRead,
+  onAmount,
   onStart,
   autoCamera,
   countryCode,
 }: {
   onRead: (r: ReceiptResult) => void;
+  /** El usuario tocó un importe en la foto: es el total. */
+  onAmount?: (amount: number) => void;
   /** Empieza una lectura nueva: el formulario quita el aviso de la anterior. */
   onStart?: () => void;
   autoCamera?: boolean;
@@ -53,6 +66,8 @@ export function ReceiptCapture({
   const [status, setStatus] = useState<'idle' | 'reading' | 'done' | 'error'>('idle');
   const [message, setMessage] = useState<string | null>(null);
   const [stage, setStage] = useState<OcrStage | null>(null);
+  const [photo, setPhoto] = useState<PhotoSpots | null>(null);
+  const [picking, setPicking] = useState(false);
   const started = useRef(false);
 
   /** Lectura en el dispositivo: OCR o texto del PDF/correo, y reglas. */
@@ -66,6 +81,12 @@ export function ReceiptCapture({
       for (const pdf of picked.email.pdfs.slice(0, 2)) pdfTexts.push(await recognizeText({ kind: 'pdf', base64: pdf.base64 }, setStage));
       // la fecha del correo sirve si el recibo no trae otra
       text = [picked.email.text, ...pdfTexts, picked.email.date ?? ''].join('\n\n');
+    } else if (picked.kind === 'image') {
+      const r = await recognizeImage(picked.ocr, setStage);
+      // el OCR nativo agrupa por bloques: se rehacen las filas (etiqueta e importe juntos)
+      text = usesNativeOcr() && r.lines.length ? linesToRows(r.lines) : r.text;
+      const spots = amountSpots(r.lines);
+      if (spots.length) setPhoto({ uri: `data:image/jpeg;base64,${picked.base64}`, aspect: picked.ocr.height / picked.ocr.width, spots });
     } else text = await recognizeText({ kind: picked.kind, base64: picked.base64 }, setStage);
     return parseReceiptText(text, {
       today: localDay(new Date()),
@@ -92,6 +113,7 @@ export function ReceiptCapture({
     const note = picked.kind === 'email' ? picked.email.subject : null;
     setStatus('reading');
     setStage(null);
+    setPhoto(null);
     onStart?.();
     try {
       const reading = await readOnDevice(picked);
@@ -104,10 +126,13 @@ export function ReceiptCapture({
       const fields = toReceiptFields(reading, store.all('categories'), store.all('merchants'));
       onRead({ fields, file, source, note });
       setStatus('done');
+      const doubts = (reading.doubts ?? []).filter((d) => d !== 'total' || fields.amount != null);
       setMessage(
         fields.amount == null
           ? t('No pude leer el importe: complétalo a mano.')
-          : t('Revisa los datos antes de guardar: la lectura automática puede equivocarse.'),
+          : doubts.length
+            ? t('Revisa sobre todo {x}: no estoy seguro de haberlo leído bien.', { x: listOf(doubts.map((d) => t(DOUBT_LABELS[d]))) })
+            : t('Revisa los datos antes de guardar: la lectura automática puede equivocarse.'),
       );
     } catch (e) {
       onRead({ fields: null, file, source, note });
@@ -121,7 +146,7 @@ export function ReceiptCapture({
   useEffect(() => {
     if (!autoCamera || started.current || Platform.OS === 'web') return;
     started.current = true;
-    void handle(() => pickReceiptImage('camera'));
+    void handle(() => pickReceiptImage('camera', !usesNativeOcr()));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoCamera]);
 
@@ -141,9 +166,9 @@ export function ReceiptCapture({
         </Row>
       ) : (
         <Row style={{ flexWrap: 'wrap' }}>
-          <Button small title={t('📷 Cámara')} onPress={() => void handle(() => pickReceiptImage('camera'))} />
-          <Button small kind="secondary" title={t('🖼️ Galería')} onPress={() => void handle(() => pickReceiptImage('library'))} />
-          <Button small kind="secondary" title={t('📄 PDF o correo')} onPress={() => void handle(pickReceiptDocument)} />
+          <Button small title={t('📷 Cámara')} onPress={() => void handle(() => pickReceiptImage('camera', !usesNativeOcr()))} />
+          <Button small kind="secondary" title={t('🖼️ Galería')} onPress={() => void handle(() => pickReceiptImage('library', !usesNativeOcr()))} />
+          <Button small kind="secondary" title={t('📄 PDF o correo')} onPress={() => void handle(() => pickReceiptDocument(!usesNativeOcr()))} />
         </Row>
       )}
       {message ? (
@@ -153,7 +178,72 @@ export function ReceiptCapture({
           {t('La app lee en tu dispositivo el importe, la fecha y el comercio. Tú confirmas antes de guardar.')}
         </Muted>
       )}
+      {photo && onAmount && status !== 'reading' ? (
+        <View style={{ marginTop: 8, alignItems: 'flex-start' }}>
+          <Button small kind="secondary" title={t('👆 Elegir el total en la foto')} onPress={() => setPicking(true)} />
+        </View>
+      ) : null}
+      {photo && picking ? (
+        <AmountPicker
+          photo={photo}
+          onClose={() => setPicking(false)}
+          onPick={(n) => {
+            setPicking(false);
+            onAmount?.(n);
+            setMessage(t('Usaré {x} como total.', { x: n.toFixed(2) }));
+          }}
+        />
+      ) : null}
     </Card>
+  );
+}
+
+/** "a", "a y b", "a, b y c" */
+function listOf(items: string[]): string {
+  if (items.length < 2) return items[0] ?? '';
+  return `${items.slice(0, -1).join(', ')} ${t('y')} ${items[items.length - 1]}`;
+}
+
+/** La foto del recibo con sus importes marcados: se toca el que es el total. */
+function AmountPicker({ photo, onPick, onClose }: { photo: PhotoSpots; onPick: (n: number) => void; onClose: () => void }) {
+  const [width, setWidth] = useState(0);
+  const height = width * photo.aspect;
+  return (
+    <Modal supportedOrientations={[...MODAL_ORIENTATIONS]} visible animationType="slide" onRequestClose={onClose}>
+      <View style={{ flex: 1, backgroundColor: '#000', paddingTop: Platform.OS === 'ios' ? 50 : 16 }}>
+        <Row style={{ justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 8 }}>
+          <Text style={{ color: '#fff', flexShrink: 1 }}>{t('Toca el importe que es el total.')}</Text>
+          <Button small kind="secondary" title={t('Cerrar')} onPress={onClose} />
+        </Row>
+        <ScrollView onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+          {width > 0 ? (
+            <View style={{ width, height }}>
+              <Image source={{ uri: photo.uri }} style={{ width, height }} resizeMode="stretch" accessibilityLabel={t('Recibo')} />
+              {photo.spots.map((s, i) => (
+                <Pressable
+                  key={i}
+                  accessibilityRole="button"
+                  accessibilityLabel={s.value.toFixed(2)}
+                  onPress={() => onPick(s.value)}
+                  hitSlop={6}
+                  style={{
+                    position: 'absolute',
+                    left: s.box.x * width - 3,
+                    top: s.box.y * height - 3,
+                    width: s.box.w * width + 6,
+                    height: s.box.h * height + 6,
+                    borderWidth: 2,
+                    borderRadius: 4,
+                    borderColor: colors.primary,
+                    backgroundColor: 'rgba(31,111,235,0.15)',
+                  }}
+                />
+              ))}
+            </View>
+          ) : null}
+        </ScrollView>
+      </View>
+    </Modal>
   );
 }
 
