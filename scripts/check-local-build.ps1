@@ -22,14 +22,16 @@ if (-not $wsl) {
 } else {
   # wsl.exe escribe en UTF-16: se quitan los caracteres nulos para leerlo
   $lista = (& wsl.exe -l -v 2>$null | Out-String) -replace "`0", ''
-  $distros = $lista -split "`r?`n" | Select-Object -Skip 1 | Where-Object { $_.Trim() } | ForEach-Object {
-    $p = ($_ -replace '^\s*\*?\s*', '') -split '\s+'
+  # solo las filas de la tabla (nombre, estado, versión 1 o 2): si no hay
+  # ninguna distribución, wsl -l -v da un texto de ayuda en su lugar
+  $distros = @($lista -split "`r?`n" | Select-Object -Skip 1 | Where-Object { $_ -match '\s[12]\s*$' } | ForEach-Object {
+    $p = ($_ -replace '^\s*\*?\s*', '').Trim() -split '\s+'
     [pscustomobject]@{ Nombre = $p[0]; Version = $p[-1]; PorDefecto = $_.TrimStart().StartsWith('*') }
-  }
-  $v2 = $distros | Where-Object { $_.Version -eq '2' }
-  if (-not $distros) {
-    Falta 'WSL no tiene ninguna distribución de Linux' 'wsl --install -d Ubuntu'
-  } elseif (-not $v2) {
+  })
+  $v2 = @($distros | Where-Object { $_.Version -eq '2' })
+  if ($distros.Count -eq 0) {
+    Falta 'WSL no tiene ninguna distribución de Linux' 'en PowerShell como administrador: wsl --install -d Ubuntu-24.04  (y reinicia si te lo pide)'
+  } elseif ($v2.Count -eq 0) {
     Falta 'Tus distribuciones de WSL son de la versión 1' "wsl --set-version $($distros[0].Nombre) 2"
   } else {
     Ok "WSL2 con $(($v2 | ForEach-Object Nombre) -join ', ')"
