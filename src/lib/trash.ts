@@ -31,6 +31,18 @@ export function trashExpense(store: LocalStore, id: string): void {
   store.remove('expenses', id);
 }
 
+/** Lleva varios gastos a la vez a la papelera. Devuelve los que de verdad se movieron (para poder deshacerlo). */
+export function trashExpenses(store: LocalStore, ids: Iterable<string>): string[] {
+  const moved: string[] = [];
+  for (const id of ids) {
+    const e = store.get('expenses', id);
+    if (!e || e.deleted_at) continue;
+    trashExpense(store, id);
+    moved.push(id);
+  }
+  return moved;
+}
+
 /** Recupera un gasto de la papelera tal como estaba. */
 export function restoreExpense(store: LocalStore, id: string): boolean {
   const e = store.get('expenses', id);
