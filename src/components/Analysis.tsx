@@ -202,12 +202,12 @@ export function DeltaText({ delta, width, size = 12 }: { delta: Delta | null; wi
 }
 
 /** Cifra destacada en una tarjeta pequeña. */
-export function StatTile({ label, value, sub, wide }: { label: string; value: string; sub?: string; wide?: boolean }) {
+export function StatTile({ label, value, sub, wide, basis = 100 }: { label: string; value: string; sub?: string; wide?: boolean; basis?: number }) {
   return (
     <View
       style={{
         flexGrow: 1,
-        flexBasis: wide ? '100%' : 100,
+        flexBasis: wide ? '100%' : basis,
         backgroundColor: colors.card,
         borderRadius: 12,
         borderWidth: 1,

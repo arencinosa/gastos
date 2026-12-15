@@ -68,6 +68,7 @@ function Gate() {
       <Stack.Screen name="categories" options={{ title: t('Categorías') }} />
       <Stack.Screen name="templates" options={{ title: t('Plantillas de gastos') }} />
       <Stack.Screen name="breakdown" options={{ title: t('Desglose') }} />
+      <Stack.Screen name="projection" options={{ title: t('Proyección') }} />
       <Stack.Screen name="report" options={{ title: t('Informe mensual') }} />
       <Stack.Screen name="reports" options={{ title: t('Informes mensuales') }} />
       <Stack.Screen name="group/[id]" options={{ title: t('Grupo') }} />

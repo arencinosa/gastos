@@ -14,6 +14,7 @@ describe('navegación', () => {
     expect(parentHref('expense/[id]', { id: 'x' })).toBe('/');
     expect(parentHref('breakdown', { event: 'e1' })).toBe('/event/e1');
     expect(parentHref('breakdown', {})).toBe('/balances');
+    expect(parentHref('projection')).toBe('/balances');
     expect(parentHref('report', { month: '2026-11' })).toBe('/reports');
     expect(parentHref('reports', {})).toBe('/balances');
     expect(parentHref('goals')).toBe('/balances');
@@ -29,6 +30,7 @@ describe('navegación', () => {
     expect(tabFor('/events/')).toBe('/events');
     expect(tabFor('/group/g1')).toBe('/groups');
     expect(tabFor('/breakdown')).toBe('/balances');
+    expect(tabFor('/projection')).toBe('/balances');
     expect(tabFor('/report')).toBe('/balances');
     expect(tabFor('/reports')).toBe('/balances');
     expect(tabFor('/goals')).toBe('/balances');
