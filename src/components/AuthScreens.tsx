@@ -5,6 +5,7 @@ import { Button, Card, Field, Muted, Row, colors } from './ui';
 import { t } from '../lib/i18n';
 import { linkErrorFromUrl, recoveryFromUrl } from '../lib/supabase';
 import { bioLoginAvailable, bioLoginEmail } from '../lib/bioLogin';
+import { bioAfterPassword } from '../lib/bioChoice';
 import { biometricName, biometricSupport, type BiometricKind } from '../lib/biometric';
 import { warmKdf } from '../lib/kdf';
 
@@ -53,6 +54,8 @@ export function LoginScreen() {
   const [remember, setRemember] = useState(false);
   // con acceso con huella guardado, se muestra solo el botón; el formulario, si se pide
   const [usePassword, setUsePassword] = useState(false);
+  // la huella falló aquí: al entrar con la contraseña se vuelve a guardar
+  const [bioBroken, setBioBroken] = useState(false);
   const [mode, setMode] = useState<'signin' | 'signup' | 'forgot'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -90,7 +93,11 @@ export function LoginScreen() {
     }
     if (mode === 'signup' && password !== password2) return setMsg({ text: t('Las contraseñas no coinciden.'), error: true });
     setBusy(true);
-    const r = await signIn(email, password, mode, mode === 'signin' && remember);
+    const bioAction =
+      mode === 'signin'
+        ? bioAfterPassword({ available: !!bio?.available, savedEmail: bio?.email ?? null, email, remember, broken: bioBroken })
+        : 'keep';
+    const r = await signIn(email, password, mode, bioAction);
     setBusy(false);
     if (r.error) setMsg({ text: r.error, error: true });
     else if (r.info) setMsg({ text: r.info, error: false });
@@ -99,7 +106,14 @@ export function LoginScreen() {
   const switchToPassword = () => {
     setMsg(null);
     setEmail(bio?.email ?? '');
+    // entrar con la contraseña no quita la huella: el interruptor sale ya activado
+    setRemember(true);
     setUsePassword(true);
+  };
+
+  const backToBio = () => {
+    setMsg(null);
+    setUsePassword(false);
   };
 
   const bioSignIn = async () => {
@@ -109,6 +123,7 @@ export function LoginScreen() {
     setBusy(false);
     if (r?.error) {
       setMsg({ text: r.error, error: true });
+      setBioBroken(true);
       refreshBio();
     }
   };
@@ -146,7 +161,7 @@ export function LoginScreen() {
               onSubmitEditing={mode === 'signin' ? submit : undefined}
             />
           ) : null}
-          {mode === 'signin' && bio?.available && (!bio.email || (email.trim() && bio.email.toLowerCase() !== email.trim().toLowerCase())) ? (
+          {mode === 'signin' && bio?.available ? (
             <Row style={{ marginBottom: 12 }}>
               <Switch value={remember} onValueChange={setRemember} />
               <Text style={{ flex: 1, color: colors.text }}>{t('Entrar con {x} la próxima vez', { x: bioName })}</Text>
@@ -180,6 +195,12 @@ export function LoginScreen() {
             <>
               <View style={{ height: 8 }} />
               <Button kind="secondary" title={t('Olvidé mi contraseña')} onPress={() => switchMode('forgot')} />
+            </>
+          ) : null}
+          {mode === 'signin' && bio?.email && usePassword ? (
+            <>
+              <View style={{ height: 8 }} />
+              <Button kind="secondary" title={t('Entrar con {x}', { x: bioName })} onPress={() => backToBio()} />
             </>
           ) : null}
         </>

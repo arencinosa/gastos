@@ -78,6 +78,8 @@ export const FR: Record<string, string> = {
   "Confirmar: salir del grupo": "Confirmer : quitter le groupe",
   "Contraseña": "Mot de passe",
   "Contraseña nueva": "Nouveau mot de passe",
+  "Mostrar contraseña": "Afficher le mot de passe",
+  "Ocultar contraseña": "Masquer le mot de passe",
   "Corona checa": "Couronne tchèque",
   "Corona danesa": "Couronne danoise",
   "Corona islandesa": "Couronne islandaise",
@@ -647,6 +649,7 @@ export const FR: Record<string, string> = {
   "Cuenta: {email}": "Compte : {email}",
   "Entrando…": "Connexion…",
   "Usar contraseña u otra cuenta": "Utiliser le mot de passe ou un autre compte",
+  "No se pudo usar la huella. Inténtalo otra vez o entra con tu contraseña.": "Impossible d'utiliser la biométrie. Réessayez ou connectez-vous avec votre mot de passe.",
   "Proyección": "Projection",
   "Cuánto gastarás según tus patrones semanales, mensuales y anuales": "Combien vous dépenserez selon vos habitudes hebdomadaires, mensuelles et annuelles",
   "Unos {x} al cerrar el mes ({y} gastados)": "Environ {x} à la fin du mois ({y} dépensés)",
@@ -916,4 +919,6 @@ export const FR: Record<string, string> = {
   "Muestra solo los gastos en camino": "Affiche seulement les dépenses en route",
   "Estado": "État",
   "En camino: {n} · {x}": "En route : {n} · {x}",
+  "{n} movidos a la papelera": "{n} mises à la corbeille",
+  "¿Borrar {n}?": "Supprimer {n} ?",
 };

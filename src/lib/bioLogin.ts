@@ -31,8 +31,11 @@ export async function bioLoginAvailable(): Promise<boolean> {
   return s.available && s.kind !== 'passcode' && SecureStore.canUseBiometricAuthentication();
 }
 
+/**
+ * Guarda (o sustituye) el acceso. No se borra antes lo anterior: si se cancela
+ * la huella que pide el sistema al guardar, se conserva el acceso que ya había.
+ */
 export async function saveBioLogin(email: string, master: Uint8Array): Promise<void> {
-  await forgetBioLogin();
   await SecureStore.setItemAsync(SECRET, toB64(master), {
     requireAuthentication: true,
     authenticationPrompt: t('Desbloquear Gastos'),
@@ -47,11 +50,12 @@ export async function forgetBioLogin(): Promise<void> {
   await SecureStore.deleteItemAsync(EMAIL).catch(() => undefined);
 }
 
-export type BioLoginRead = { email: string; master: Uint8Array } | 'cancel' | 'invalid';
+export type BioLoginRead = { email: string; master: Uint8Array } | 'cancel' | 'invalid' | 'error';
 
 /**
  * Pide la huella y devuelve lo guardado. «invalid»: ya no se puede leer (p. ej.
  * se añadió o quitó una huella en el sistema, que invalida la clave): se borra.
+ * «error»: falló por otra causa; no se borra, por si era algo pasajero.
  */
 export async function readBioLogin(): Promise<BioLoginRead> {
   const email = await bioLoginEmail();
@@ -69,11 +73,13 @@ export async function readBioLogin(): Promise<BioLoginRead> {
   } catch (e) {
     const m = e instanceof Error ? e.message : String(e);
     if (/cancel/i.test(m)) return 'cancel';
-    if (/invalidat|not found|decrypt|key ?permanently/i.test(m)) {
+    // solo se borra si el sistema dice claramente que la clave ya no existe o no vale
+    if (/invalidat|key ?permanently|no corresponding keystore key|could not find the encryption scheme/i.test(m)) {
       await forgetBioLogin();
       return 'invalid';
     }
-    // fallo de la huella (no reconocida, bloqueo temporal…): se puede reintentar
-    return 'cancel';
+    // bloqueo temporal por intentos o un fallo pasajero: se puede reintentar
+    if (/lockout|timeout|already in progress|not in the foreground/i.test(m)) return 'cancel';
+    return 'error';
   }
 }

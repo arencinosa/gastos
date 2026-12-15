@@ -85,6 +85,8 @@ export const EN: Record<string, string> = {
   "Confirmar: salir del grupo": "Confirm: leave group",
   "Contraseña": "Password",
   "Contraseña nueva": "New password",
+  "Mostrar contraseña": "Show password",
+  "Ocultar contraseña": "Hide password",
   "Corona checa": "Czech koruna",
   "Corona danesa": "Danish krone",
   "Corona islandesa": "Icelandic króna",
@@ -647,6 +649,7 @@ export const EN: Record<string, string> = {
   "Cuenta: {email}": "Account: {email}",
   "Entrando…": "Signing in…",
   "Usar contraseña u otra cuenta": "Use password or another account",
+  "No se pudo usar la huella. Inténtalo otra vez o entra con tu contraseña.": "Couldn't use biometrics. Try again or sign in with your password.",
   "Proyección": "Projection",
   "Cuánto gastarás según tus patrones semanales, mensuales y anuales": "How much you'll spend based on your weekly, monthly and yearly patterns",
   "Unos {x} al cerrar el mes ({y} gastados)": "About {x} by month end ({y} spent)",
@@ -916,4 +919,6 @@ export const EN: Record<string, string> = {
   "Muestra solo los gastos en camino": "Shows only expenses on the way",
   "Estado": "Status",
   "En camino: {n} · {x}": "On the way: {n} · {x}",
+  "{n} movidos a la papelera": "{n} moved to the trash",
+  "¿Borrar {n}?": "Delete {n}?",
 };

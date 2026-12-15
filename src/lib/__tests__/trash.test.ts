@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { LocalStore } from '../store';
-import { daysLeft, emptyTrash, expireTrash, purgeExpense, restoreExpense, trashExpense, trashItems } from '../trash';
+import { daysLeft, emptyTrash, expireTrash, purgeExpense, restoreExpense, trashExpense, trashExpenses, trashItems } from '../trash';
 import { exp, MemoryKV } from './helpers';
 
 const DAY = 86_400_000;
@@ -96,5 +96,18 @@ describe('papelera', () => {
     trashExpense(s, 'a');
     await emptyTrash(s, async () => Promise.reject(new Error('sin conexión')), now.t);
     expect(trashItems(s, now.t)).toEqual([]);
+  });
+
+  it('borra varios a la vez y devuelve solo los que movió, para poder deshacerlo', async () => {
+    const now = { t: new Date('2026-12-01T10:00:00Z') };
+    const s = await storeAt(now);
+    for (const id of ['a', 'b', 'c', 'ya']) s.insert('expenses', exp(id));
+    trashExpense(s, 'ya');
+    const moved = trashExpenses(s, new Set(['a', 'b', 'ya', 'no-existe']));
+    expect(moved).toEqual(['a', 'b']);
+    expect(s.all('expenses').map((e) => e.id)).toEqual(['c']);
+    expect(trashItems(s, now.t).map((e) => e.id).sort()).toEqual(['a', 'b', 'ya']);
+    for (const id of moved) restoreExpense(s, id);
+    expect(s.all('expenses').map((e) => e.id).sort()).toEqual(['a', 'b', 'c']);
   });
 });
