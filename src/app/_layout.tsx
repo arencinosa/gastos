@@ -7,6 +7,7 @@ import { setBackgroundColorAsync } from 'expo-system-ui';
 import { DarkTheme, DefaultTheme, ThemeProvider, type Theme } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { OcrHost } from '../components/OcrHost';
+import { KdfHost } from '../components/KdfHost';
 import { colors } from '../components/ui';
 import { HintHost } from '../components/Hint';
 import { AlertHost } from '../components/Budget';
@@ -144,6 +145,7 @@ export default function RootLayout() {
       <SessionProvider>
         <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
         <Gate />
+        <KdfHost />
         <HintHost />
         <AlertHost />
         <AppLockOverlay />
