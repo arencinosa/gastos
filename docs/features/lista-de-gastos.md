@@ -110,6 +110,9 @@ se ven más claros y en cursiva, con **⏳ En camino**, y se cuentan aparte: Hoy
 y debajo «⏳ 12,00 $ en camino»; la cabecera de cada sección, «45,00 $ + ⏳ 12,00 $». La comparación con el mes
 anterior, el análisis y los límites sí los incluyen, porque es dinero que ya salió.
 
+Para ver solo los pendientes, toca **⏳ En camino** en la fila **Estado** (sale bajo el orden cuando hay alguno) o
+toca «⏳ … en camino» en Hoy o Este mes. Debajo se muestra cuántos son y cuánto suman; **Todos** quita el filtro.
+
 ## Código
 
 - Pantalla: `src/app/(tabs)/index.tsx`, fila: `src/components/ExpenseRow.tsx`, explicaciones: `src/components/Hint.tsx`

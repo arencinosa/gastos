@@ -913,4 +913,7 @@ export const FR: Record<string, string> = {
   "Gastos que el banco aún tiene pendientes: no suman en el total hasta que los confirme.": "Dépenses encore en attente à la banque : elles ne s'ajoutent au total qu'une fois confirmées.",
   "El banco aún tiene este movimiento pendiente: el importe puede cambiar o anularse. Se confirmará solo al importar el extracto con el cargo definitivo, y mientras tanto se cuenta aparte.": "La banque a encore cette opération en attente : le montant peut changer ou être annulé. Elle sera confirmée automatiquement en important le relevé avec le débit définitif, et d'ici là elle est comptée à part.",
   "Marcar como confirmado": "Marquer comme confirmée",
+  "Muestra solo los gastos en camino": "Affiche seulement les dépenses en route",
+  "Estado": "État",
+  "En camino: {n} · {x}": "En route : {n} · {x}",
 };

@@ -33,7 +33,9 @@ export const sectionTitle = (s: ListSection) => (s.day ? formatDay(s.day) : `${s
 export function sectionAmounts(s: ListSection, currency: string): { total: string; pending?: string } {
   const pending = Math.round(s.pending * 100) / 100;
   if (!pending) return { total: formatMoney(s.total, currency) };
-  return { total: formatMoney(Math.round((s.total - pending) * 100) / 100, currency), pending: formatMoney(pending, currency) };
+  const confirmed = Math.round((s.total - pending) * 100) / 100;
+  // todo pendiente: solo «⏳ X», sin «0,00 $ +»
+  return { total: confirmed ? formatMoney(confirmed, currency) : '', pending: formatMoney(pending, currency) };
 }
 
 /** Datos que ya dice la cabecera de la sección, para no repetirlos en cada fila. */
@@ -122,7 +124,7 @@ export function SectionHeader({
             <Text
               style={{ opacity: 0.6, fontStyle: 'italic' }}
               accessibilityLabel={t('{x} en camino', { x: pending })}
-            >{` + ⏳ ${pending}`}</Text>
+            >{`${total ? ' + ' : ''}⏳ ${pending}`}</Text>
           ) : null}
         </Text>
       </Pressable>

@@ -913,4 +913,7 @@ export const EN: Record<string, string> = {
   "Gastos que el banco aún tiene pendientes: no suman en el total hasta que los confirme.": "Expenses the bank still has pending: they don't add to the total until it posts them.",
   "El banco aún tiene este movimiento pendiente: el importe puede cambiar o anularse. Se confirmará solo al importar el extracto con el cargo definitivo, y mientras tanto se cuenta aparte.": "The bank still has this transaction pending: the amount may change or be cancelled. It will be confirmed automatically when you import the statement with the final charge, and until then it is counted separately.",
   "Marcar como confirmado": "Mark as posted",
+  "Muestra solo los gastos en camino": "Shows only expenses on the way",
+  "Estado": "Status",
+  "En camino: {n} · {x}": "On the way: {n} · {x}",
 };
