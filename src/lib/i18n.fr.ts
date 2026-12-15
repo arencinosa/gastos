@@ -871,4 +871,8 @@ export const FR: Record<string, string> = {
   "{name}: {p} % del presupuesto del año": "{name} : {p} % du budget de l'année",
   "Este año llevas {x} de {y} ({z} por encima).": "Cette année, vous avez dépensé {x} sur {y} ({z} de plus).",
   "Este año llevas {x} de {y}. Quedan {z}.": "Cette année, vous avez dépensé {x} sur {y}. Il reste {z}.",
+  "Plegar todo": "Tout replier",
+  "Desplegar todo": "Tout déplier",
+  "Plegar «{name}»": "Replier « {name} »",
+  "Desplegar «{name}»": "Déplier « {name} »",
 };

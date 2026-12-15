@@ -64,6 +64,19 @@ Bajo la búsqueda, **Ordenar por** cambia cómo se agrupa la lista. La elección
 Cada encabezado muestra tu parte del total de la sección. Fuera del orden por fecha, cada gasto muestra su fecha
 corta al principio («13 dic») y se omite el dato que ya dice el encabezado (el grupo o el evento).
 
+### Plegar secciones
+
+Tocar el encabezado de una sección la pliega (▸) o la despliega (▾): plegada solo queda el encabezado, con el
+número de gastos que esconde y su total, y se ve enseguida la siguiente sección. **Plegar todo** / **Desplegar
+todo** (junto a «Seleccionar») lo hace con todas a la vez. Qué secciones están plegadas se recuerda por separado
+para cada orden mientras la pantalla está abierta. En modo selección, tocar el encabezado marca la sección y la
+flecha sigue plegándola.
+
+Las listas de gastos de un evento, de un grupo y de los desgloses (al tocar una fila de un análisis) tienen
+también **Ordenar por** y secciones plegables, con los órdenes que tienen sentido en cada una (por ejemplo, en un
+evento no se ordena por evento). Ahí los totales de cada sección son los de esa lista (el del evento en su
+moneda, el del grupo en la suya) y la elección de orden no se guarda.
+
 ## Datos visibles
 
 En **Ajustes → Lista de gastos** se elige qué datos aparecen bajo el nombre de cada gasto y en qué orden. La misma
@@ -96,6 +109,6 @@ Por defecto, Inicio muestra tus gastos personales más **tu parte** de los gasto
 
 - Pantalla: `src/app/(tabs)/index.tsx`, fila: `src/components/ExpenseRow.tsx`, explicaciones: `src/components/Hint.tsx`
 - Campos visibles: `src/lib/listFields.ts`, `src/lib/prefs.ts`
-- Orden y secciones: `src/lib/listSort.ts`
+- Orden y secciones: `src/lib/listSort.ts`; secciones plegables y la lista de evento, grupo y desglose: `src/components/ExpenseSections.tsx`
 - Selección y asignación: `src/lib/assign.ts`, `src/components/AssignSheet.tsx`
 - Comparación con el mes anterior: `src/lib/compare.ts`, `src/components/Analysis.tsx`

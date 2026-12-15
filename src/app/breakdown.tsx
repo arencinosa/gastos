@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { Text } from 'react-native';
-import { ExpenseRow } from '../components/ExpenseRow';
+import { ExpenseSections } from '../components/ExpenseSections';
 import { Card, colors, Muted, Screen } from '../components/ui';
 import { dimensionKey, filterExpenses, isIncome, scopeValue, type Dimension, type Scope } from '../lib/balances';
 import { formatDay } from '../lib/dates';
@@ -72,9 +72,13 @@ export default function BreakdownScreen() {
         </Muted>
       </Card>
       <Card>
-        {list.map((e) => (
-          <ExpenseRow key={e.id} e={e} showEvent={!ev} />
-        ))}
+        <ExpenseSections
+          expenses={list}
+          sorts={ev ? ['date', 'category', 'amount'] : ['date', 'category', 'event', 'amount']}
+          value={(e) => value(e) ?? 0}
+          currency={cur}
+          showEvent={!ev}
+        />
         {!list.length ? <Muted>{t('No hay gastos.')}</Muted> : null}
       </Card>
     </Screen>
