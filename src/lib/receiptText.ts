@@ -1,5 +1,5 @@
 import { currencyForCountry } from './currencies';
-import type { ReceiptReading } from './receipts';
+import type { ReadingDoubt, ReceiptReading } from './receipts';
 
 /**
  * Datos de un recibo a partir de su texto (OCR, PDF o correo), con reglas y
@@ -34,7 +34,7 @@ export function parseMoney(s: string): number | null {
   return Number.isFinite(n) ? (neg ? -n : n) : null;
 }
 
-function amountsIn(line: string): number[] {
+export function amountsIn(line: string): number[] {
   // "10 . 06" del OCR -> "10.06"
   const fixed = line.replace(/(\d)\s+([.,])\s*(\d{2})(?!\d)/g, '$1$2$3');
   return [...fixed.matchAll(AMOUNT)].map((m) => parseMoney(m[0])).filter((n): n is number => n != null);
@@ -63,21 +63,55 @@ function largest(lines: string[], re: RegExp, exclude: RegExp | null): { value: 
   return best;
 }
 
-function findTotal(lines: string[]): number | null {
+const SUBTOTAL_WORDS = words('sub[ -]?total|sous[ -]?total');
+const TAX_WORDS = words('tps|tvq|gst|hst|pst|qst|tax(es)?|taxe?s?|iva|tva');
+const round2 = (n: number) => Math.round(n * 100) / 100;
+const near = (a: number, b: number) => Math.abs(a - b) <= 0.02;
+
+/** Subtotal más impuestos, si el recibo los trae: lo que debería dar el total. */
+function expectedTotal(lines: string[]): number | null {
+  const subLine = lines.find((l) => SUBTOTAL_WORDS.test(l) && amountsIn(l).length);
+  if (!subLine) return null;
+  const sub = Math.abs(amountsIn(subLine).pop()!);
+  let taxTotal: number | null = null;
+  let taxSum = 0;
+  for (const l of lines) {
+    if (SUBTOTAL_WORDS.test(l) || TAX_INCLUDED.test(l) || !TAX_WORDS.test(l)) continue;
+    const n = amountsIn(l).pop();
+    if (n == null) continue;
+    // "Total Taxes 10,69" ya es la suma de las de encima
+    if (TOTAL_WORDS.test(l)) taxTotal = Math.abs(n);
+    else taxSum += Math.abs(n);
+  }
+  return round2(sub + (taxTotal ?? taxSum));
+}
+
+/** Total del recibo, y si se puede dar por bueno (cuadra con el subtotal y los impuestos, o con lo cobrado). */
+function findTotal(lines: string[]): { value: number; sure: boolean } | null {
   const total = largest(lines, TOTAL_WORDS, NOT_TOTAL);
   const card = largest(lines, CARD_WORDS, NOT_TOTAL);
   const tip = largest(lines, TIP_WORDS, null);
   if (total && total.value > 0) {
+    const expected = expectedTotal(lines);
+    let base = total.value;
+    // otra línea de total sí cuadra con el subtotal y los impuestos: es esa
+    if (expected != null && !near(base, expected)) {
+      const alt = lines.some(
+        (l) => TOTAL_WORDS.test(l) && (!NOT_TOTAL.test(l) || TAX_INCLUDED.test(l)) && amountsIn(l).some((n) => near(Math.abs(n), expected)),
+      );
+      if (alt) base = expected;
+    }
+    const sure = expected == null || near(base, expected) || (card != null && near(card.value, base));
     // lo cobrado en la tarjeta incluye la propina
-    if (card && card.value > total.value && card.value <= total.value * 1.5) return card.value;
+    if (card && card.value > base && card.value <= base * 1.5) return { value: card.value, sure };
     // propina después del total: se paga aparte
-    if (tip && tip.index > total.index && tip.value < total.value) return Math.round((total.value + tip.value) * 100) / 100;
-    return total.value;
+    if (tip && tip.index > total.index && tip.value < base) return { value: round2(base + tip.value), sure };
+    return { value: base, sure };
   }
   const paid = largest(lines, PAYMENT_WORDS, NOT_TOTAL);
-  if (paid && paid.value > 0) return paid.value;
+  if (paid && paid.value > 0) return { value: paid.value, sure: false };
   const all = lines.flatMap(amountsIn).map(Math.abs).filter((n) => n > 0 && n < 100000);
-  return all.length ? Math.max(...all) : null;
+  return all.length ? { value: Math.max(...all), sure: false } : null;
 }
 
 /* ------------------------- arreglos del texto del OCR ------------------------- */
@@ -304,11 +338,16 @@ export function parseReceiptText(raw: string, hints: TextHints): ReceiptReading 
   const preferDayFirst = frenchOrSpanish || !['US', 'CA'].includes(country ?? hints.countryCode ?? '');
   const total = findTotal(fixedLines);
   const merchant = findMerchant(lines, hints);
+  const date = findDate(all, hints.today, preferDayFirst);
+  const doubts: ReadingDoubt[] = [];
+  if (!total?.sure) doubts.push('total');
+  if (!date) doubts.push('date');
+  if (!merchant) doubts.push('merchant');
   return {
     is_receipt: total != null,
-    total,
+    total: total?.value ?? null,
     currency: findCurrency(all, country, hints),
-    date: findDate(all, hints.today, preferDayFirst),
+    date,
     time: findTime(text),
     merchant_raw: merchant,
     merchant,
@@ -317,5 +356,6 @@ export function parseReceiptText(raw: string, hints: TextHints): ReceiptReading 
     country_code: country,
     city: findCity(lines),
     is_refund: words('refund|remboursement|rembours[ée]|devoluci[óo]n|reembolso|retour').test(all),
+    doubts,
   };
 }

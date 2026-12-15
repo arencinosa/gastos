@@ -21,7 +21,11 @@ export interface ReceiptReading {
   country_code: string | null;
   city: string | null;
   is_refund: boolean;
+  /** Datos que conviene revisar: no se encontraron o no cuadran. */
+  doubts?: ReadingDoubt[];
 }
+
+export type ReadingDoubt = 'total' | 'date' | 'merchant';
 
 /** Datos del recibo listos para rellenar el formulario. */
 export interface ReceiptFields {

@@ -62,6 +62,12 @@
         {
           "faceIDPermission": "Gastos usa Face ID para que solo tú puedas abrir la app."
         }
+      ],
+      [
+        "react-native-document-scanner-plugin",
+        {
+          "cameraPermission": "Gastos usa la cámara para fotografiar recibos y leer sus datos."
+        }
       ]
     ],
     "experiments": {

@@ -903,4 +903,12 @@ export const FR: Record<string, string> = {
   "Desplegar todo": "Tout déplier",
   "Plegar «{name}»": "Replier « {name} »",
   "Desplegar «{name}»": "Déplier « {name} »",
+  "el importe": "le montant",
+  "la fecha": "la date",
+  "el comercio": "le commerce",
+  "y": "et",
+  "Revisa sobre todo {x}: no estoy seguro de haberlo leído bien.": "Vérifiez surtout {x} : je ne suis pas sûr de l’avoir bien lu.",
+  "👆 Elegir el total en la foto": "👆 Choisir le total sur la photo",
+  "Toca el importe que es el total.": "Touchez le montant qui est le total.",
+  "Usaré {x} como total.": "J’utiliserai {x} comme total.",
 };

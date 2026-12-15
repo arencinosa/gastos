@@ -570,7 +570,7 @@ export default function ExpenseForm() {
     <Screen>
       <Stack.Screen options={{ title: isNew ? t('Nuevo gasto') : t('Editar gasto') }} />
       {isNew ? (
-        <ReceiptCapture onRead={applyReceipt} onStart={() => setScanned(false)} autoCamera={params.scan === 'camera'} countryCode={place.country_code} />
+        <ReceiptCapture onRead={applyReceipt} onAmount={(n) => setAmount(amountInput(n))} onStart={() => setScanned(false)} autoCamera={params.scan === 'camera'} countryCode={place.country_code} />
       ) : null}
       {templates.length ? (
         <Card>
@@ -758,7 +758,7 @@ export default function ExpenseForm() {
             />
           </Row>
         ) : !isNew ? (
-          <ReceiptCapture onRead={applyReceipt} onStart={() => setScanned(false)} countryCode={place.country_code} />
+          <ReceiptCapture onRead={applyReceipt} onAmount={(n) => setAmount(amountInput(n))} onStart={() => setScanned(false)} countryCode={place.country_code} />
         ) : (
           <Muted>{t('Sin recibo adjunto.')}</Muted>
         )}

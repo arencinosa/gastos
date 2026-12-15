@@ -1,30 +1,71 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
-import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 import { toB64 } from './crypto';
 import { t } from './i18n';
+import { scanReceipt } from './nativeOcr';
 import { decodeText, looksLikeEmail, parseEmail, type ParsedEmail } from './receipts';
 
 /** Archivo de recibo elegido por el usuario, listo para leer y guardar. */
 export type PickedReceipt =
-  | { kind: 'image'; base64: string; mime: 'image/jpeg' }
+  | {
+      kind: 'image';
+      /** Copia reducida que se guarda con el gasto. */
+      base64: string;
+      mime: 'image/jpeg';
+      /** Copia grande para leer: archivo (OCR nativo) y base64 (Tesseract). */
+      ocr: { uri: string; base64: string | null; width: number; height: number };
+    }
   | { kind: 'pdf'; base64: string; mime: 'application/pdf'; name: string }
   | { kind: 'email'; email: ParsedEmail; name: string };
 
 /** Límite de tamaño de los archivos de recibos. */
 const MAX_BYTES = 20 * 1024 * 1024;
 
-async function shrink(uri: string): Promise<string | null> {
-  // los recibos son largos y de letra pequeña: más resolución que las fotos de eventos
-  const out = await manipulateAsync(uri, [{ resize: { width: 1600 } }], { compress: 0.75, format: SaveFormat.JPEG, base64: true });
-  return out.base64 ?? null;
+/** Lado mayor de la imagen que se lee: la letra de los recibos es pequeña. */
+const OCR_MAX_SIDE = 2400;
+/** Ancho de la copia que se guarda con el gasto. */
+const STORED_WIDTH = 1600;
+
+/**
+ * Deja la foto derecha (sin girar por EXIF) y con buena resolución para leerla,
+ * y aparte una copia más pequeña para guardarla. Antes se leía la copia
+ * pequeña y se volvía a reducir dentro del lector: un recibo lejano o una foto
+ * apaisada se quedaban con muy pocos píxeles de letra.
+ */
+async function prepareImage(uri: string, needsBase64: boolean): Promise<Extract<PickedReceipt, { kind: 'image' }> | null> {
+  const loaded = await ImageManipulator.manipulate(uri, { maxWidth: OCR_MAX_SIDE * 2, maxHeight: OCR_MAX_SIDE * 2 }).renderAsync();
+  const { width, height } = loaded;
+  const ocrCtx = ImageManipulator.manipulate(loaded);
+  if (Math.max(width, height) > OCR_MAX_SIDE) ocrCtx.resize(width >= height ? { width: OCR_MAX_SIDE } : { height: OCR_MAX_SIDE });
+  const ocrImage = await ocrCtx.renderAsync();
+  const ocr = await ocrImage.saveAsync({ compress: 0.9, format: SaveFormat.JPEG, base64: needsBase64 });
+  const storeCtx = ImageManipulator.manipulate(ocrImage);
+  if (ocrImage.width > STORED_WIDTH) storeCtx.resize({ width: STORED_WIDTH });
+  const stored = await (await storeCtx.renderAsync()).saveAsync({ compress: 0.75, format: SaveFormat.JPEG, base64: true });
+  if (!stored.base64) return null;
+  return { kind: 'image', base64: stored.base64, mime: 'image/jpeg', ocr: { uri: ocr.uri, base64: ocr.base64 ?? null, width: ocrImage.width, height: ocrImage.height } };
 }
 
-/** Foto del recibo con la cámara o de la galería. */
-export async function pickReceiptImage(source: 'camera' | 'library'): Promise<PickedReceipt | null> {
+/**
+ * Foto del recibo. Con la cámara se usa el escáner de documentos si el
+ * teléfono lo tiene (recorta y endereza el recibo); si no, la cámara normal.
+ * `needsBase64`: el lector es Tesseract (web o Expo Go) y no lee archivos.
+ */
+export async function pickReceiptImage(source: 'camera' | 'library', needsBase64 = true): Promise<PickedReceipt | null> {
+  if (source === 'camera' && Platform.OS !== 'web') {
+    let scanned: string | null | undefined;
+    try {
+      scanned = await scanReceipt();
+    } catch {
+      scanned = undefined; // sin escáner (Expo Go, o el teléfono no lo admite): cámara normal
+    }
+    if (scanned === null) return null;
+    if (scanned) return prepareImage(scanned.startsWith('/') ? `file://${scanned}` : scanned, needsBase64);
+  }
   if (source === 'camera') {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted && Platform.OS !== 'web') throw new Error(t('Sin permiso para usar la cámara.'));
@@ -35,8 +76,7 @@ export async function pickReceiptImage(source: 'camera' | 'library'): Promise<Pi
   const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1 };
   const res = source === 'camera' ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
   if (res.canceled || !res.assets?.[0]) return null;
-  const b64 = await shrink(res.assets[0].uri);
-  return b64 ? { kind: 'image', base64: b64, mime: 'image/jpeg' } : null;
+  return prepareImage(res.assets[0].uri, needsBase64);
 }
 
 async function readAsset(asset: DocumentPicker.DocumentPickerAsset): Promise<Uint8Array> {
@@ -48,7 +88,7 @@ async function readAsset(asset: DocumentPicker.DocumentPickerAsset): Promise<Uin
 }
 
 /** PDF, imagen o correo guardado (.eml) desde los archivos del dispositivo. */
-export async function pickReceiptDocument(): Promise<PickedReceipt | null> {
+export async function pickReceiptDocument(needsBase64 = true): Promise<PickedReceipt | null> {
   const res = await DocumentPicker.getDocumentAsync({
     type: ['application/pdf', 'image/*', 'message/rfc822', 'text/plain', 'text/html', '.eml'],
     copyToCacheDirectory: true,
@@ -63,10 +103,7 @@ export async function pickReceiptDocument(): Promise<PickedReceipt | null> {
   const isPdf = mime === 'application/pdf' || /\.pdf$/i.test(name);
   const isImage = mime.startsWith('image/') || /\.(jpe?g|png|webp|heic|gif)$/i.test(name);
 
-  if (isImage) {
-    const b64 = await shrink(asset.uri);
-    return b64 ? { kind: 'image', base64: b64, mime: 'image/jpeg' } : null;
-  }
+  if (isImage) return prepareImage(asset.uri, needsBase64);
   const bytes = await readAsset(asset);
   if (bytes.length > MAX_BYTES) throw new Error(t('El archivo es demasiado grande (máximo 20 MB).'));
   if (isPdf) return { kind: 'pdf', base64: toB64(bytes), mime: 'application/pdf', name };

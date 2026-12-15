@@ -1,9 +1,15 @@
+import { File } from 'expo-file-system';
 import { Platform } from 'react-native';
+import { toB64 } from './crypto';
 import { t } from './i18n';
+import { hasNativeOcr, nativeRecognize } from './nativeOcr';
 import { OCR_ENGINE_HTML } from './ocrEngine';
+import type { OcrLine, OcrResult } from './receiptLayout';
 
 /**
- * Lectura de texto de recibos en el dispositivo. La página de ocrEngine.ts
+ * Lectura de texto de recibos en el dispositivo. En el APK (y la app de iOS)
+ * las fotos se leen con el OCR nativo del teléfono (nativeOcr.ts). Si no lo
+ * hay (web, Expo Go) y para los PDF, la página de ocrEngine.ts
  * corre en una WebView oculta (móvil, la monta OcrHost) o en un iframe oculto
  * (web); aquí se le mandan los archivos y se esperan las respuestas.
  */
@@ -11,7 +17,7 @@ import { OCR_ENGINE_HTML } from './ocrEngine';
 export type OcrStage = 'load' | 'ocr' | 'pdf';
 
 interface Pending {
-  resolve: (text: string) => void;
+  resolve: (r: OcrResult) => void;
   reject: (e: Error) => void;
   onProgress?: (s: OcrStage) => void;
   timer: ReturnType<typeof setTimeout>;
@@ -44,7 +50,7 @@ export function setOcrTransport(t: ((msg: string) => void) | null): void {
 /** Para OcrHost o el iframe: respuesta de la página del OCR. */
 export function onOcrMessage(data: unknown): void {
   const m = (typeof data === 'string' ? safeParse(data) : data) as
-    | { ready?: boolean; ok?: boolean; id?: string; text?: string; error?: string; progress?: OcrStage }
+    | { ready?: boolean; ok?: boolean; id?: string; text?: string; lines?: OcrLine[]; error?: string; progress?: OcrStage }
     | null;
   if (!m) return;
   if (m.ready) {
@@ -58,7 +64,7 @@ export function onOcrMessage(data: unknown): void {
   clearTimeout(p.timer);
   pending.delete(m.id!);
   if (m.error) p.reject(new Error(m.error));
-  else p.resolve(m.text ?? '');
+  else p.resolve({ text: m.text ?? '', lines: Array.isArray(m.lines) ? m.lines : [] });
 }
 
 /** Si la WebView o el iframe se cae, se vuelve a montar en la siguiente lectura. */
@@ -104,15 +110,12 @@ function ensureHost(): Promise<void> {
   return r;
 }
 
-/** Texto de una foto (JPEG en base64) o de un PDF, leído en el dispositivo. */
-export async function recognizeText(
-  input: { kind: 'image' | 'pdf'; base64: string },
-  onProgress?: (s: OcrStage) => void,
-): Promise<string> {
+/** Pasa una foto (JPEG en base64) o un PDF por la página del OCR (Tesseract y pdf.js). */
+async function recognizeInPage(input: { kind: 'image' | 'pdf'; base64: string }, onProgress?: (s: OcrStage) => void): Promise<OcrResult> {
   await ensureHost();
   if (!transport) throw new Error(t('El lector de recibos no está listo. Inténtalo de nuevo.'));
   const id = `ocr${++seq}`;
-  return new Promise<string>((resolve, reject) => {
+  return new Promise<OcrResult>((resolve, reject) => {
     const timer = setTimeout(() => {
       pending.delete(id);
       reject(new Error(t('La lectura tardó demasiado. Inténtalo de nuevo.')));
@@ -120,4 +123,27 @@ export async function recognizeText(
     pending.set(id, { resolve, reject, onProgress, timer });
     transport!(JSON.stringify({ id, kind: input.kind, base64: input.base64 }));
   });
+}
+
+/** Texto de un PDF (o de sus páginas escaneadas), leído en el dispositivo. */
+export async function recognizeText(input: { kind: 'image' | 'pdf'; base64: string }, onProgress?: (s: OcrStage) => void): Promise<string> {
+  return (await recognizeInPage(input, onProgress)).text;
+}
+
+/** ¿Las fotos se leen con el OCR nativo? Si no, hace falta mandarlas en base64. */
+export const usesNativeOcr = () => Platform.OS !== 'web' && hasNativeOcr();
+
+/** Texto de una foto, con el sitio de cada línea: OCR nativo si lo hay; si no, Tesseract. */
+export async function recognizeImage(image: { uri: string; base64: string | null }, onProgress?: (s: OcrStage) => void): Promise<OcrResult> {
+  if (usesNativeOcr()) {
+    onProgress?.('ocr');
+    try {
+      const r = await nativeRecognize(image.uri);
+      if (r) return r;
+    } catch {
+      // p. ej. Google Play Services aún no bajó el modelo: se lee con Tesseract
+    }
+  }
+  const base64 = image.base64 ?? toB64(await new File(image.uri).bytes());
+  return recognizeInPage({ kind: 'image', base64 }, onProgress);
 }
