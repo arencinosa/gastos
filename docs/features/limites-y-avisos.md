@@ -41,6 +41,7 @@ gastos y para cada [categoría](categorias.md).
 - Cuentan tus gastos en el mes o el año natural: tu parte de los compartidos y, de los
   [repartidos en varios días](registro-de-gastos.md#repartir-en-varios-días), solo los días de ese periodo. Los gastos
   sin tipo de cambio aún no cuentan. El total cuenta todos los gastos (también los sin categoría) menos los ingresos.
+  Tampoco cuentan los gastos de eventos marcados [fuera de los gastos globales](eventos.md#datos-del-evento).
 - Debajo de cada campo, gastado este mes o este año frente al presupuesto, con el mismo color que los límites.
 - En **Inicio**, las tarjetas **Presupuestos de {mes}** y **Presupuestos de {año}** muestran el total y las categorías
   con presupuesto; tocar uno abre sus gastos del periodo y «Editar» lleva a Categorías.

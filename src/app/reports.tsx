@@ -1,3 +1,4 @@
+import { globalExpenses } from '../lib/events';
 import { router } from 'expo-router';
 import { Fragment } from 'react';
 import { BarRow, Card, Muted, SectionTitle, Screen } from '../components/ui';
@@ -12,7 +13,7 @@ export default function ReportsScreen() {
   useStoreVersion();
   const base = store.settings.baseCurrency;
   const lookups = { categories: store.map('categories'), merchants: store.map('merchants'), events: store.map('events') };
-  const months = reportHistory(store.all('expenses'), lookups, { kind: 'me', userId: store.settings.userId }, base);
+  const months = reportHistory(globalExpenses(store.all('expenses'), store.all('events')), lookups, { kind: 'me', userId: store.settings.userId }, base);
   const current = localMonth(new Date());
   const max = Math.max(0, ...months.map((m) => m.total));
   const years = [...new Set(months.map((m) => m.month.slice(0, 4)))];

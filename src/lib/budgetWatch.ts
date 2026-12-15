@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { alertLevels, budgetStatus, categoryAlerts, categoryBudgets, mergeSent, newAlerts, sentKeys, type BudgetAlert, type BudgetStatus, type CategoryBudgetStatus } from './budget';
 import { addDays, localDay, localMonth } from './dates';
 import { store } from './db';
-import { eventAmount, eventCurrency } from './events';
+import { eventAmount, eventCurrency, globalExpenses } from './events';
 import { categoryName, t } from './i18n';
 import { formatMoney } from './money';
 import { notify, onNotificationOpen } from './notify';
@@ -48,7 +48,9 @@ export function eventBudgetStatus(ev: TripEvent): BudgetStatus | null {
  */
 export function periodBudgets(period: string): CategoryBudgetStatus[] {
   const { userId, baseCurrency, totalBudget } = store.settings;
-  return categoryBudgets(store.all('categories'), store.all('expenses'), period, (e) => myShareIn(e, userId, baseCurrency), totalBudget);
+  // los gastos de eventos fuera de los gastos globales no cuentan en los presupuestos
+  const expenses = globalExpenses(store.all('expenses'), store.all('events'));
+  return categoryBudgets(store.all('categories'), expenses, period, (e) => myShareIn(e, userId, baseCurrency), totalBudget);
 }
 
 /** Presupuestos del mes en curso (o del dado). */
