@@ -36,6 +36,8 @@ export interface BalanceFilter {
   categoryId?: string | null;
   /** Fase 2: 'me' = gastos personales y tu parte de los compartidos; o los de un grupo. */
   scope?: Scope;
+  /** Eventos cuyos gastos no cuentan (los excluidos de los totales globales). No se aplica a eventId. */
+  excludeEvents?: ReadonlySet<string>;
 }
 
 export type Scope = { kind: 'me'; userId: string | null } | { kind: 'group'; groupId: string; currency: string };
@@ -84,6 +86,7 @@ export function filterExpenses(expenses: Expense[], f: BalanceFilter): Expense[]
     if (f.to && day > f.to) return false;
     if (f.eventId === 'none' && e.event_id) return false;
     if (f.eventId && f.eventId !== 'none' && e.event_id !== f.eventId) return false;
+    if (!f.eventId && e.event_id && f.excludeEvents?.has(e.event_id)) return false;
     if (f.categoryId && e.category_id !== f.categoryId) return false;
     return true;
   });

@@ -1,3 +1,4 @@
+import { globalExpenses } from './events';
 import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { AppState, Linking } from 'react-native';
@@ -15,7 +16,7 @@ const openReport = (month: string) => router.push({ pathname: '/report', params:
 /** Informe del mes con tus gastos personales y tu parte de los compartidos. */
 export function myMonthlyReport(month: string): MonthlyReport {
   const lookups = { categories: store.map('categories'), merchants: store.map('merchants'), events: store.map('events') };
-  return buildMonthlyReport(store.all('expenses'), lookups, month, { kind: 'me', userId: store.settings.userId }, store.settings.baseCurrency);
+  return buildMonthlyReport(globalExpenses(store.all('expenses'), store.all('events')), lookups, month, { kind: 'me', userId: store.settings.userId }, store.settings.baseCurrency);
 }
 
 /** Texto del aviso: total, comparación con el mes anterior y la categoría principal. */

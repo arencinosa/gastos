@@ -15,6 +15,7 @@ import {
   type Scope,
 } from '../../lib/balances';
 import { addDays, isValidDay, localDay } from '../../lib/dates';
+import { excludedEventIds } from '../../lib/events';
 import { daysBetween } from '../../lib/spread';
 import { store, useStoreVersion } from '../../lib/db';
 import { formatMoney, plural } from '../../lib/money';
@@ -73,13 +74,14 @@ export default function BalancesScreen() {
   const base = scopeGroup ? scopeGroup.base_currency : myBase;
 
   const events = store.all('events').sort((a, b) => b.start_date.localeCompare(a.start_date));
+  const outside = events.filter((e) => e.exclude_from_global);
   const categories = store.all('categories').filter((c) => !c.archived).sort((a, b) => a.sort_order - b.sort_order);
 
   const { result, range } = useMemo(() => {
     // Con un evento elegido se muestran todos sus gastos, sin filtro de fechas,
     // para incluir reservas previas y pagos posteriores.
     const range = eventId ? {} : periodRange(period, from, to);
-    const filter: BalanceFilter = { ...range, eventId, categoryId, scope };
+    const filter: BalanceFilter = { ...range, eventId, categoryId, scope, excludeEvents: excludedEventIds(store.all('events')) };
     const lookups = { categories: store.map('categories'), merchants: store.map('merchants'), events: store.map('events') };
     return { result: computeBalance(store.all('expenses'), dim, lookups, filter, scopeValue(scope, myBase)), range };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -176,6 +178,11 @@ export default function BalancesScreen() {
         {result.income ? (
           <Text style={{ color: colors.ok, marginTop: 4 }}>{t('Ingresos: +{x} · balance {y}', { x: formatMoney(result.income, base), y: formatMoney(result.income - result.total, base) })}
           </Text>
+        ) : null}
+        {!eventId && outside.length ? (
+          <Muted style={{ marginTop: 4 }}>
+            {t('Sin contar {names}: no cuentan en los gastos globales.', { names: outside.map((e) => e.name).join(', ') })}
+          </Muted>
         ) : null}
         {result.unconverted ? (
           <Text style={{ color: colors.warn, marginTop: 4 }}>

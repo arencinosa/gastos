@@ -55,6 +55,10 @@ export interface TripEvent extends SyncRow {
   places?: Place[];
   /** Fase 3: límite de gasto del evento, en su moneda. */
   budget?: EventBudget | null;
+  /** Sus gastos no cuentan en los totales globales (inicio, análisis, balances sin evento elegido). */
+  exclude_from_global?: boolean | null;
+  /** Además, sus gastos no aparecen en la lista de Gastos (siguen en el evento). */
+  hide_from_list?: boolean | null;
 }
 
 /** Límite de un evento. Se reparte por igual entre sus días salvo los ajustados a mano. */
