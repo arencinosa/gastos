@@ -6,7 +6,7 @@ import { dimensionKey, filterExpenses, isIncome, scopeValue, type Dimension, typ
 import { formatDay } from '../lib/dates';
 import { expandSpread, mergeParts } from '../lib/spread';
 import { store, useStoreVersion } from '../lib/db';
-import { eventAmount, eventCurrency } from '../lib/events';
+import { eventAmount, eventCurrency, excludedEventIds } from '../lib/events';
 import { formatMoney, plural, round2 } from '../lib/money';
 import { categoryName, t } from '../lib/i18n';
 
@@ -17,7 +17,8 @@ import { categoryName, t } from '../lib/i18n';
 export default function BreakdownScreen() {
   useStoreVersion();
   const p = useLocalSearchParams<{
-    dim: Dimension;
+    /** Sin dim, todos los gastos (sin ingresos) de los filtros. */
+    dim?: Dimension;
     key: string;
     label?: string;
     event?: string;
@@ -46,9 +47,10 @@ export default function BreakdownScreen() {
     to: p.to || undefined,
     categoryId: p.category || null,
     scope,
+    excludeEvents: excludedEventIds(store.all('events')),
   })
     .filter((e) => (p.category ? true : !isIncome(e, lookups)))
-    .filter((e) => dimensionKey(e, p.dim, lookups).key === (p.key ?? '')))
+    .filter((e) => !p.dim || dimensionKey(e, p.dim, lookups).key === (p.key ?? '')))
     .sort((a, b) => b.spent_at.localeCompare(a.spent_at));
   const total = round2(list.reduce((s, e) => s + (value(e) ?? 0), 0));
   const context = [

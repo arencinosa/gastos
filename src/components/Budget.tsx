@@ -1,12 +1,12 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { levelTone, pacePerDay, type BudgetStatus, type DayBudget } from '../lib/budget';
-import { eventBudgetStatus, setInAppAlertListener, type InAppAlert } from '../lib/budgetWatch';
-import { formatDay, localDay } from '../lib/dates';
+import { budgetId, levelTone, pacePerDay, type BudgetStatus, type CategoryBudgetStatus, type DayBudget } from '../lib/budget';
+import { eventBudgetStatus, monthCategoryBudgets, openAlert, yearCategoryBudgets, setInAppAlertListener, type InAppAlert } from '../lib/budgetWatch';
+import { formatDay, formatMonth, localDay, localMonth } from '../lib/dates';
 import { store } from '../lib/db';
 import { eventCurrency, eventStatus } from '../lib/events';
-import { t } from '../lib/i18n';
+import { categoryName, t } from '../lib/i18n';
 import { formatMoney, parseAmount, plural, round2 } from '../lib/money';
 import { notifyPermission, requestNotifyPermission, type NotifyPermission } from '../lib/notify';
 import type { EventBudget, TripEvent } from '../lib/types';
@@ -288,6 +288,62 @@ export function BudgetBanner() {
           </Pressable>
         );
       })}
+    </View>
+  );
+}
+
+/** Presupuestos del mes y del año en curso (total y por categoría), en Inicio. */
+export function CategoryBudgetBanner() {
+  const month = monthCategoryBudgets();
+  const year = yearCategoryBudgets();
+  if (!month.length && !year.length) return null;
+  const now = localMonth(new Date());
+  return (
+    <>
+      {month.length ? <PeriodBudgetCard title={t('Presupuestos de {m}', { m: formatMonth(now) })} list={month} /> : null}
+      {year.length ? <PeriodBudgetCard title={t('Presupuestos de {m}', { m: now.slice(0, 4) })} list={year} /> : null}
+    </>
+  );
+}
+
+function PeriodBudgetCard({ title, list }: { title: string; list: CategoryBudgetStatus[] }) {
+  const fmt = (n: number) => formatMoney(n, store.settings.baseCurrency);
+  return (
+    <View
+      style={{
+        backgroundColor: colors.card,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: colors.border,
+        padding: 12,
+        marginBottom: 8,
+      }}
+    >
+      <Row style={{ justifyContent: 'space-between', marginBottom: 6 }}>
+        <Text style={{ fontWeight: '700', color: colors.text, flex: 1 }} numberOfLines={1}>
+          {title}
+        </Text>
+        <Pressable onPress={() => router.push('/categories')} hitSlop={8} accessibilityRole="button">
+          <Text style={{ color: colors.primary, fontSize: 13 }}>{t('Editar')}</Text>
+        </Pressable>
+      </Row>
+      {list.map((s) => (
+        <Pressable
+          key={budgetId(s)}
+          onPress={() => openAlert({ categoryId: s.category?.id, period: s.period })}
+          style={({ pressed }) => ({ marginTop: 6, opacity: pressed ? 0.7 : 1 })}
+        >
+          <Row style={{ justifyContent: 'space-between', marginBottom: 3 }}>
+            <Text style={{ color: s.category ? colors.muted : colors.text, fontWeight: s.category ? '400' : '600', fontSize: 13, flex: 1 }} numberOfLines={1}>
+              {s.category ? `${s.category.icon ? s.category.icon + ' ' : ''}${categoryName(s.category)}` : t('Todos los gastos')}
+            </Text>
+            <Text style={{ color: toneColor(s.spent, s.limit), fontSize: 13, fontWeight: '600' }}>
+              {fmt(s.spent)} / {fmt(s.limit)}
+            </Text>
+          </Row>
+          <Progress spent={s.spent} limit={s.limit} height={6} />
+        </Pressable>
+      ))}
     </View>
   );
 }

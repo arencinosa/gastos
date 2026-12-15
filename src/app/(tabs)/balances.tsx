@@ -1,8 +1,10 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { DateField } from '../../components/DateField';
-import { BarRow, Card, Chip, ChipRow, colors, Label, Muted, Row, Screen } from '../../components/ui';
+import { Trends } from '../../components/Trends';
+import { GoalsSummary } from '../../components/Goals';
+import { BarRow, Card, Chip, ChipRow, colors, Label, Muted, Row, Screen, styles } from '../../components/ui';
 import {
   computeBalance,
   dailyAverage,
@@ -14,10 +16,13 @@ import {
   type Scope,
 } from '../../lib/balances';
 import { addDays, isValidDay, localDay } from '../../lib/dates';
+import { excludedEventIds } from '../../lib/events';
 import { daysBetween } from '../../lib/spread';
+import { monthEndForecast, personalHistory } from '../../lib/projectionData';
 import { store, useStoreVersion } from '../../lib/db';
 import { formatMoney, plural } from '../../lib/money';
 import { categoryName, t } from '../../lib/i18n';
+import { describeTrends, summarizeTrends } from '../../lib/trends';
 
 type Period = 'month' | 'last_month' | 'last30' | 'year' | 'all' | 'custom';
 
@@ -72,17 +77,26 @@ export default function BalancesScreen() {
   const base = scopeGroup ? scopeGroup.base_currency : myBase;
 
   const events = store.all('events').sort((a, b) => b.start_date.localeCompare(a.start_date));
+  const outside = events.filter((e) => e.exclude_from_global);
   const categories = store.all('categories').filter((c) => !c.archived).sort((a, b) => a.sort_order - b.sort_order);
 
   const { result, range } = useMemo(() => {
     // Con un evento elegido se muestran todos sus gastos, sin filtro de fechas,
     // para incluir reservas previas y pagos posteriores.
     const range = eventId ? {} : periodRange(period, from, to);
-    const filter: BalanceFilter = { ...range, eventId, categoryId, scope };
+    const filter: BalanceFilter = { ...range, eventId, categoryId, scope, excludeEvents: excludedEventIds(store.all('events')) };
     const lookups = { categories: store.map('categories'), merchants: store.map('merchants'), events: store.map('events') };
     return { result: computeBalance(store.all('expenses'), dim, lookups, filter, scopeValue(scope, myBase)), range };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v, period, from, to, eventId, categoryId, dim, scopeKey]);
+
+  // las tendencias miran todo el historial: no dependen del periodo ni de los filtros
+  const trends = useMemo(() => {
+    const lookups = { categories: store.map('categories'), merchants: store.map('merchants'), events: store.map('events') };
+    const summary = summarizeTrends(store.all('expenses'), lookups, { scope, amountOf: scopeValue(scope, myBase) });
+    return describeTrends(summary, base);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v, scopeKey]);
 
   const max = Math.max(0, ...result.rows.map((r) => Math.abs(r.total)));
   // promedio por día del periodo (sin los gastos excluidos), contando hasta hoy
@@ -93,6 +107,16 @@ export default function BalancesScreen() {
 
   return (
     <Screen>
+      <ProjectionCard />
+      <Pressable
+        onPress={() => router.push('/reports')}
+        accessibilityRole="button"
+        style={({ pressed }) => [styles.card, { flexDirection: 'row', alignItems: 'center', gap: 10, opacity: pressed ? 0.7 : 1 }]}
+      >
+        <Text style={{ fontSize: 20 }}>🗓️</Text>
+        <Text style={{ flex: 1, color: colors.text, fontWeight: '600' }}>{t('Informes mensuales')}</Text>
+        <Text style={{ color: colors.primary }}>{t('Ver todos')} ›</Text>
+      </Pressable>
       <Card>
         {groups.length ? (
           <>
@@ -167,6 +191,11 @@ export default function BalancesScreen() {
           <Text style={{ color: colors.ok, marginTop: 4 }}>{t('Ingresos: +{x} · balance {y}', { x: formatMoney(result.income, base), y: formatMoney(result.income - result.total, base) })}
           </Text>
         ) : null}
+        {!eventId && outside.length ? (
+          <Muted style={{ marginTop: 4 }}>
+            {t('Sin contar {names}: no cuentan en los gastos globales.', { names: outside.map((e) => e.name).join(', ') })}
+          </Muted>
+        ) : null}
         {result.unconverted ? (
           <Text style={{ color: colors.warn, marginTop: 4 }}>
             {t('{n} en otra moneda aún sin tipo de cambio, fuera del total. Se convertirán al sincronizar con conexión.', { n: plural(result.unconverted, 'gasto', 'gastos') })}</Text>
@@ -209,8 +238,40 @@ export default function BalancesScreen() {
         ))}
         {!result.rows.length ? <Muted>{t('No hay gastos en este periodo.')}</Muted> : null}
       </Card>
+      <Trends
+        lines={trends}
+        onOpen={(l) =>
+          l.open &&
+          router.push({ pathname: '/breakdown', params: { dim: l.open.dim, key: l.open.key, label: l.open.label, scope: scopeKey } })
+        }
+      />
       <CurrencyNote />
+      {!scopeGroup ? <GoalsSummary /> : null}
     </Screen>
+  );
+}
+
+/** Acceso a la proyección, con lo previsto al cerrar el mes. */
+function ProjectionCard() {
+  const v = useStoreVersion();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const forecast = useMemo(() => monthEndForecast(personalHistory().history), [v]);
+  const base = store.settings.baseCurrency;
+  return (
+    <Pressable onPress={() => router.push('/projection')} accessibilityRole="button" style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <Text style={{ fontSize: 24 }}>📈</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontWeight: '700', color: colors.text }}>{t('Proyección')}</Text>
+          <Muted>
+            {forecast
+              ? t('Unos {x} al cerrar el mes ({y} gastados)', { x: formatMoney(forecast.total, base), y: formatMoney(forecast.spent, base) })
+              : t('Cuánto gastarás según tus patrones semanales, mensuales y anuales')}
+          </Muted>
+        </View>
+        <Text style={{ color: colors.muted, fontSize: 18 }}>›</Text>
+      </Card>
+    </Pressable>
   );
 }
 

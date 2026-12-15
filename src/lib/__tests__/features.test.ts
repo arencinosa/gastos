@@ -5,7 +5,7 @@ import type { Expense } from '../types';
 import { seedCategoriesIfEmpty, upgradeCategories } from '../categories';
 import { currencyForCountry } from '../currencies';
 import { DEFAULT_CATEGORIES } from '../defaults';
-import { durationSummary, eventAmount, placesFromExpenses } from '../events';
+import { durationSummary, eventAmount, excludedEventIds, globalExpenses, hiddenEventIds, placesFromExpenses } from '../events';
 import { flagOf, parseNominatim } from '../places';
 import { LocalStore } from '../store';
 import { fillMissingRates } from '../sync';
@@ -210,9 +210,16 @@ describe('campos de la lista', () => {
     expect(effectiveListFields(undefined, undefined)).toBe(DEFAULT_LIST_FIELDS);
     expect(DEFAULT_LIST_FIELDS.slice(0, 3)).toEqual(['group', 'paidBy', 'myShare']);
     // lista de la versión 1: se mostraban siempre, así que siguen visibles
-    expect(effectiveListFields(['place', 'note'], undefined)).toEqual(['group', 'paidBy', 'myShare', 'spread', 'noAverage', 'place', 'note']);
+    expect(effectiveListFields(['place', 'note'], undefined)).toEqual(['group', 'paidBy', 'myShare', 'spread', 'noAverage', 'place', 'note', 'tags']);
     // guardada con la versión actual: se respeta aunque oculte los del grupo
     expect(effectiveListFields(['note', 'myShare'], LIST_FIELDS_VERSION)).toEqual(['note', 'myShare']);
+  });
+
+  it('las listas guardadas antes de las etiquetas las reciben tras la nota', async () => {
+    const { effectiveListFields, DEFAULT_LIST_FIELDS } = await import('../listFields');
+    expect(DEFAULT_LIST_FIELDS.includes('tags')).toBe(true);
+    expect(effectiveListFields(['note', 'place'], 2)).toEqual(['note', 'tags', 'place']);
+    expect(effectiveListFields(['place'], 2)).toEqual(['place', 'tags']);
   });
 });
 
@@ -401,5 +408,30 @@ describe('gastos repartidos y promedio diario', () => {
   it('agrupa por semanas de lunes a domingo', () => {
     const r = computeBalance([mk({ id: 'a', spent_at: at('2026-12-13') }), mk({ id: 'b', spent_at: at('2026-12-14') })], 'week', lookups);
     expect(r.rows.map((x) => x.key)).toEqual(['2026-12-14', '2026-12-07']);
+  });
+});
+
+describe('eventos fuera de los gastos globales', () => {
+  const lookups = () => ({ categories: new Map(), merchants: new Map(), events: new Map() });
+  const trip = { ...ev('e1', 'Boda', '2026-03-01', '2026-03-31'), exclude_from_global: true };
+  const hidden = { ...ev('e2', 'Obra', '2026-03-01', '2026-03-31'), exclude_from_global: true, hide_from_list: true };
+  const normal = ev('e3', 'Viaje', '2026-03-01', '2026-03-31');
+  const onlyHide = { ...ev('e4', 'Raro', '2026-03-01', '2026-03-31'), hide_from_list: true };
+  const gone = { ...ev('e5', 'Borrado', '2026-03-01', '2026-03-31'), exclude_from_global: true, deleted_at: '2026-03-02T00:00:00.000Z' };
+  const events = [trip, hidden, normal, onlyHide, gone];
+
+  it('qué eventos quedan fuera y cuáles se ocultan', () => {
+    expect([...excludedEventIds(events)].sort()).toEqual(['e1', 'e2']);
+    // ocultar solo vale si además no cuenta en los globales
+    expect([...hiddenEventIds(events)]).toEqual(['e2']);
+  });
+
+  it('no cuentan en el total global, pero sí al elegir el evento', () => {
+    const list = [exp('a', { event_id: 'e1' }), exp('b', { event_id: 'e3' }), exp('c'), exp('d', { event_id: 'e2' })];
+    const excludeEvents = excludedEventIds(events);
+    expect(computeBalance(list, 'category', lookups(), { excludeEvents }).total).toBe(20);
+    expect(computeBalance(list, 'category', lookups(), {}).total).toBe(40);
+    expect(computeBalance(list, 'category', lookups(), { eventId: 'e1', excludeEvents }).total).toBe(10);
+    expect(globalExpenses(list, events).map((e) => e.id)).toEqual(['b', 'c']);
   });
 });

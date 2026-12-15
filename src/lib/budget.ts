@@ -1,8 +1,8 @@
-import { addDays, localDay } from './dates';
+import { addDays, localDay, localMonth } from './dates';
 import { t } from './i18n';
 import { round2 } from './money';
 import { daysBetween, expandSpread, splitAmount } from './spread';
-import type { EventBudget, Expense, TripEvent } from './types';
+import type { Category, EventBudget, Expense, TripEvent } from './types';
 
 /** Umbrales de aviso por defecto, en porcentaje del límite. */
 export const ALERT_LEVELS: readonly number[] = [80, 100];
@@ -147,8 +147,13 @@ export function levelFor(spent: number, limit: number, levels: readonly number[]
 export interface BudgetAlert {
   /** Clave estable para no repetir el aviso: evento, total o día, y nivel. */
   key: string;
-  eventId: string;
-  scope: 'total' | 'day';
+  /** Evento del aviso (límites de evento y de día). */
+  eventId?: string;
+  /** Categoría del aviso (presupuesto por categoría); sin ella y con period, el total. */
+  categoryId?: string;
+  /** Mes (YYYY-MM) o año (YYYY) del presupuesto, para abrir su desglose. */
+  period?: string;
+  scope: 'total' | 'day' | 'category';
   level: number;
   title: string;
   body: string;
@@ -236,10 +241,14 @@ export function sentKeys(a: BudgetAlert, levels: readonly number[] = ALERT_LEVEL
   return [...new Set([...levels.filter((l) => l < a.level), a.level])].map((l) => prefix + l);
 }
 
-/** Olvida los avisos de hace más de 60 días. */
+/**
+ * Olvida los avisos de hace más de 60 días. Los de presupuestos anuales se
+ * recuerdan mientras dure su año, para no repetirlos a los dos meses.
+ */
 export function pruneSent(sent: Record<string, string>, today: string): Record<string, string> {
   const limit = addDays(today, -60);
-  return Object.fromEntries(Object.entries(sent).filter(([, d]) => d >= limit));
+  const year = today.slice(0, 4);
+  return Object.fromEntries(Object.entries(sent).filter(([k, d]) => d >= limit || (k.startsWith('year:') && k.split(':')[2] >= year)));
 }
 
 /**
@@ -250,4 +259,143 @@ export function mergeSent(a: Record<string, string>, b: Record<string, string>, 
   const out: Record<string, string> = { ...a };
   for (const [k, d] of Object.entries(b)) if (!out[k] || d > out[k]) out[k] = d;
   return pruneSent(out, today);
+}
+
+/** Mes («YYYY-MM») o año («YYYY») de un presupuesto. */
+export type BudgetPeriod = 'month' | 'year';
+
+/** Si la clave es de un mes (YYYY-MM) o de un año (YYYY). */
+export const periodOf = (key: string): BudgetPeriod => (key.length === 4 ? 'year' : 'month');
+
+/** Presupuesto válido (mensual o anual) de una categoría de gasto, o null si no tiene. */
+export function categoryBudgetOf(c: Category, period: BudgetPeriod = 'month'): number | null {
+  if (c.deleted_at || c.archived || c.kind === 'income') return null;
+  return validLimit(period === 'year' ? c.budget_year : c.budget);
+}
+
+const validLimit = (b: number | null | undefined): number | null => (b != null && Number.isFinite(b) && b > 0 ? round2(b) : null);
+
+/** Presupuesto total de todos los gastos (mensual y anual), en la moneda principal. */
+export interface TotalBudget {
+  month?: number | null;
+  year?: number | null;
+}
+
+export interface CategoryBudgetStatus {
+  /** Categoría del presupuesto; null para el total de todos los gastos. */
+  category: Category | null;
+  /** Mes (YYYY-MM) o año (YYYY). */
+  period: string;
+  limit: number;
+  spent: number;
+  remaining: number;
+  /** Gastos sin convertir a la moneda principal (no cuentan aún). */
+  unconverted: number;
+}
+
+/** Id estable de un presupuesto: la categoría o «total». */
+export const budgetId = (s: Pick<CategoryBudgetStatus, 'category'>): string => s.category?.id ?? 'total';
+
+/**
+ * Estado del presupuesto de cada categoría que lo tenga en el mes (YYYY-MM) o
+ * el año (YYYY) dado, con el total de todos los gastos delante si lo hay.
+ * valueOf da el importe que cuenta (tu parte, en tu moneda principal). Los
+ * gastos repartidos en varios días cuentan solo la parte de ese periodo. El
+ * total no cuenta los ingresos.
+ */
+export function categoryBudgets(
+  categories: Category[],
+  expenses: Expense[],
+  period: string,
+  valueOf: (e: Expense) => number | null | undefined,
+  total?: TotalBudget | null,
+): CategoryBudgetStatus[] {
+  const kind = periodOf(period);
+  const limits = new Map<string, number>();
+  for (const c of categories) {
+    const b = categoryBudgetOf(c, kind);
+    if (b != null) limits.set(c.id, b);
+  }
+  const totalLimit = validLimit(kind === 'year' ? total?.year : total?.month);
+  if (!limits.size && totalLimit == null) return [];
+  const income = new Set(categories.filter((c) => c.kind === 'income').map((c) => c.id));
+  const spent = new Map<string, number>();
+  const unconverted = new Map<string, Set<string>>();
+  const add = (id: string, e: Expense, v: number | null | undefined) => {
+    if (v == null) {
+      const set = unconverted.get(id) ?? new Set<string>();
+      set.add(e.id);
+      unconverted.set(id, set);
+    } else spent.set(id, (spent.get(id) ?? 0) + v);
+  };
+  for (const e of expandSpread(expenses)) {
+    if (e.deleted_at || e.transfer_to) continue;
+    if (!localMonth(e.spent_at).startsWith(period)) continue;
+    const inCat = !!e.category_id && limits.has(e.category_id);
+    const inTotal = totalLimit != null && !(e.category_id && income.has(e.category_id));
+    if (!inCat && !inTotal) continue;
+    const v = valueOf(e);
+    if (inCat) add(e.category_id!, e, v);
+    if (inTotal) add('total', e, v);
+  }
+  const status = (category: Category | null, limit: number): CategoryBudgetStatus => {
+    const id = category?.id ?? 'total';
+    const s = round2(spent.get(id) ?? 0);
+    return { category, period, limit, spent: s, remaining: round2(limit - s), unconverted: unconverted.get(id)?.size ?? 0 };
+  };
+  return [
+    ...(totalLimit != null ? [status(null, totalLimit)] : []),
+    ...categories
+      .filter((c) => limits.has(c.id))
+      .sort((a, b) => a.sort_order - b.sort_order)
+      .map((c) => status(c, limits.get(c.id)!)),
+  ];
+}
+
+/**
+ * Avisos nuevos de los presupuestos (por categoría o total, del mes o del
+ * año): el umbral más alto alcanzado en el periodo, si no se ha mostrado ya.
+ * Cambiar el presupuesto o empezar un periodo nuevo vuelve a avisar.
+ */
+export function categoryAlerts(
+  list: CategoryBudgetStatus[],
+  sent: Record<string, string>,
+  fmt: (n: number) => string,
+  name: (c: Category) => string,
+  levels: readonly number[] = ALERT_LEVELS,
+): BudgetAlert[] {
+  const out: BudgetAlert[] = [];
+  for (const s of list) {
+    const level = levelFor(s.spent, s.limit, levels);
+    if (!level) continue;
+    const year = periodOf(s.period) === 'year';
+    const key = `${year ? 'year' : 'cat'}:${budgetId(s)}:${s.period}:${s.limit}:${level}`;
+    if (sent[key]) continue;
+    const label = s.category ? `${s.category.icon ? s.category.icon + ' ' : ''}${name(s.category)}` : t('Todos los gastos');
+    const p = Math.floor((s.spent / s.limit) * 100);
+    const x = fmt(s.spent);
+    const y = fmt(s.limit);
+    out.push({
+      key,
+      categoryId: s.category?.id,
+      period: s.period,
+      scope: 'category',
+      level,
+      title: year
+        ? level === 100
+          ? t('{name}: presupuesto del año alcanzado', { name: label })
+          : t('{name}: {p} % del presupuesto del año', { name: label, p })
+        : level === 100
+          ? t('{name}: presupuesto del mes alcanzado', { name: label })
+          : t('{name}: {p} % del presupuesto del mes', { name: label, p }),
+      body: year
+        ? s.remaining < 0
+          ? t('Este año llevas {x} de {y} ({z} por encima).', { x, y, z: fmt(-s.remaining) })
+          : t('Este año llevas {x} de {y}. Quedan {z}.', { x, y, z: fmt(s.remaining) })
+        : s.remaining < 0
+          ? t('Este mes llevas {x} de {y} ({z} por encima).', { x, y, z: fmt(-s.remaining) })
+          : t('Este mes llevas {x} de {y}. Quedan {z}.', { x, y, z: fmt(s.remaining) }),
+    });
+  }
+  return out;
 }

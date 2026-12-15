@@ -79,11 +79,12 @@ export function NavShell({ routes, children }: { routes: StackRoute[]; children:
   // (row-reverse pone la barra lateral a la izquierda aunque vaya después del contenido)
   return (
     <View style={[styles.flex, { flexDirection: wide ? 'row-reverse' : 'column' }]}>
-      <View style={styles.flex}>{children}</View>
+      {/* en horizontal la muesca o la cámara pueden quedar a un lado: el contenido no se mete debajo */}
+      <View style={[styles.flex, { paddingRight: insets.right, paddingLeft: wide ? 0 : insets.left }]}>{children}</View>
       {wide ? (
         <View
           {...NAV_ROLE}
-          style={[styles.side, labels ? styles.sideWide : styles.sideNarrow, { paddingTop: insets.top + 8, paddingLeft: insets.left + 8 }]}
+          style={[styles.side, labels ? styles.sideWide : styles.sideNarrow, { paddingTop: insets.top + 8, paddingLeft: insets.left + 8, paddingBottom: insets.bottom }]}
         >
           <Pressable
             onPress={toggle}

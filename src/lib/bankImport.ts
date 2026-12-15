@@ -6,6 +6,7 @@
 import { categorize, cleanDescription, looksLikeTransfer as looksLikeTransferText, patternFor, type CategorySource } from './bankRules';
 import type { BankTxn } from './bankFormats';
 import { localDay } from './dates';
+import { duplicateReason, type DupItem, type DuplicateReason } from './duplicates';
 import { suggestEvent } from './events';
 import { normalizeMerchant } from './merchants';
 import { round2 } from './money';
@@ -13,6 +14,14 @@ import type { LocalStore } from './store';
 import type { BankAccount, BankRule, Category, Expense } from './types';
 
 export type ProposalAction = 'match' | 'new' | 'ignore';
+
+/** Algo que se parece a un movimiento nuevo: un gasto ya guardado u otro movimiento del mismo archivo. */
+export interface Similar {
+  reason: DuplicateReason;
+  expenseId?: string;
+  /** Clave de otro movimiento del archivo. */
+  key?: string;
+}
 
 export interface Proposal {
   txn: BankTxn;
@@ -30,6 +39,10 @@ export interface Proposal {
   eventId: string | null;
   /** Lo propuesto al principio, para saber qué corrigió el usuario. */
   suggested: { action: ProposalAction; categoryId: string | null };
+  /** Posibles duplicados (solo de los movimientos que se crearían como gasto nuevo). */
+  similar: Similar[];
+  /** Ignorado por ser un duplicado: no enseña ninguna regla. */
+  asDuplicate?: boolean;
 }
 
 export const refKey = (account: BankAccount, txn: BankTxn) => `${account.id}:${txn.ref}`;
@@ -122,6 +135,7 @@ export function buildProposals(ctx: ImportContext, txns: BankTxn[]): Proposal[] 
       name: c.name,
       eventId: ev?.id ?? null,
       suggested: { action, categoryId: c.categoryId },
+      similar: [],
     };
   });
 
@@ -145,7 +159,62 @@ export function buildProposals(ctx: ImportContext, txns: BankTxn[]): Proposal[] 
     p.matchScore = score;
     p.suggested = { ...p.suggested, action: 'match' };
   }
+
+  markDuplicates(ctx, proposals, used);
   return proposals;
+}
+
+/** Un movimiento, en la forma que compara la búsqueda de duplicados (gasto = importe positivo). */
+function txnDupItem(p: Proposal, currency: string): DupItem {
+  return {
+    amount: -p.txn.amount,
+    currency,
+    spent_at: noonOf(p.txn.date),
+    timeKnown: false,
+    merchant: p.name || cleanDescription(p.txn.description),
+    text: p.txn.description,
+  };
+}
+
+/**
+ * Avisa de los movimientos nuevos que parecen duplicados: de un gasto ya
+ * guardado que no se concilió (el mismo vuelo anotado a mano en otra moneda,
+ * el mismo cargo importado desde otra cuenta) o de otro movimiento del mismo
+ * archivo (un cargo repetido). En el archivo se marca solo el segundo.
+ */
+function markDuplicates(ctx: ImportContext, proposals: Proposal[], used: Set<string>): void {
+  const { store, account } = ctx;
+  const existing = store
+    .all('expenses')
+    .filter((e) => !e.transfer_to && !used.has(e.id) && (!e.group_id || !ctx.userId || e.paid_by === ctx.userId || !e.paid_by))
+    .map((e) => {
+      const got = amountIn(e, account.currency);
+      const item: DupItem = {
+        id: e.id,
+        amount: got ? got.value : e.amount,
+        currency: got ? account.currency : e.currency,
+        spent_at: e.spent_at,
+        timeKnown: e.source !== 'bank',
+        merchant: store.get('merchants', e.merchant_id)?.name ?? e.merchant_name ?? null,
+        text: [e.name, e.note].filter(Boolean).join(' '),
+      };
+      return { e, item };
+    });
+  const seen: { p: Proposal; item: DupItem }[] = [];
+  for (const p of proposals) {
+    if (p.done || p.action !== 'new' || p.txn.amount === 0) continue;
+    const item = txnDupItem(p, account.currency);
+    for (const x of existing) {
+      if (x.e.bank_ref === p.key) continue;
+      const reason = duplicateReason(item, x.item);
+      if (reason) p.similar.push({ reason, expenseId: x.e.id });
+    }
+    for (const o of seen) {
+      const reason = duplicateReason(item, o.item);
+      if (reason) p.similar.push({ reason, key: o.p.key });
+    }
+    seen.push({ p, item });
+  }
 }
 
 function looksLikeTransferTxn(txn: BankTxn, account: BankAccount): boolean {
@@ -170,6 +239,8 @@ export interface ImportSummary {
   matched: number;
   ignored: number;
   learned: number;
+  /** De los ignorados, los que eran duplicados. */
+  duplicates: number;
 }
 
 /** Mediodía local del día del movimiento (el banco no da la hora). */
@@ -216,7 +287,7 @@ export function applyImport(
   opts: { newId: () => string; baseCurrency: string; now?: Date },
 ): ImportSummary {
   const { store, account } = ctx;
-  const sum: ImportSummary = { created: 0, matched: 0, ignored: 0, learned: 0 };
+  const sum: ImportSummary = { created: 0, matched: 0, ignored: 0, learned: 0, duplicates: 0 };
   const ignoredRefs = new Set(account.ignored_refs ?? []);
   const categories = new Map<string, Category>(store.all('categories').map((c) => [c.id, c]));
   const hits = new Map<string, number>();
@@ -231,7 +302,8 @@ export function applyImport(
     if (p.action === 'ignore') {
       ignoredRefs.add(p.txn.ref);
       sum.ignored++;
-      if (p.suggested.action !== 'ignore' && learn(store, p, null, true, opts.newId)) sum.learned++;
+      if (p.asDuplicate) sum.duplicates++;
+      else if (p.suggested.action !== 'ignore' && learn(store, p, null, true, opts.newId)) sum.learned++;
       continue;
     }
 

@@ -65,6 +65,22 @@ Un movimiento se concilia con un gasto tuyo (o de un grupo, si lo pagaste tú) q
 Si el nombre del comercio o del gasto aparece en la descripción del banco, la coincidencia gana peso. Cada gasto se
 enlaza con un solo movimiento, empezando por los pares más claros.
 
+### Posibles duplicados
+
+Antes de crear un movimiento nuevo, la app comprueba si se parece a algo que ya tienes, y si es así lo marca con
+**⚠️ ¿Duplicado?** (y avisa arriba de cuántos hay):
+
+- **un gasto ya guardado** que no se concilió: el mismo trayecto (por ejemplo `AIR CANADA YUL-CDG` y un gasto
+  «Vuelo YUL → CDG») el mismo día, aunque esté en otra moneda; o el mismo importe y comercio en fechas cercanas,
+  también si ese gasto vino del extracto de otra cuenta;
+- **otro movimiento del mismo archivo** con el mismo importe y comercio el mismo día (un cargo repetido). Se marca
+  solo el segundo.
+
+Cada aviso dice con qué se parece y por qué. **Es este gasto** lo enlaza con el gasto guardado (si aún no viene de
+otro extracto) y **Es un duplicado: ignorar** lo descarta sin aprender una regla de ignorar ese comercio. Si no es
+un duplicado, basta con importarlo. El resumen final cuenta los duplicados descartados. Las reglas están en
+`src/lib/duplicates.ts`.
+
 ### Gastos creados
 
 - Importe en la moneda de la cuenta; la conversión a la moneda principal se completa como en cualquier otro gasto.

@@ -36,7 +36,8 @@ Todo se lee **en el dispositivo**, gratis y sin cuentas: el recibo no sale de tu
 
 - La foto, el PDF o el texto del correo se guarda **cifrado** con la misma clave que el gasto (la del
   [grupo](grupos.md) si es compartido), en el almacenamiento de fotos. Si el gasto cambia de grupo, se vuelve a
-  cifrar; si se borra, se borra también.
+  cifrar. Si el gasto se borra, el recibo se queda con él en la
+  [papelera](registro-de-gastos.md#papelera) y se borra cuando el gasto se borra para siempre.
 - Se abre con **Ver recibo**. En la [lista](lista-de-gastos.md), los gastos con recibo llevan 🧾.
 - Sin conexión se guarda en el dispositivo y se sube en la siguiente [sincronización](sincronizacion.md).
 - No necesita migración: los campos nuevos viajan cifrados dentro del gasto.
@@ -44,13 +45,17 @@ Todo se lee **en el dispositivo**, gratis y sin cuentas: el recibo no sale de tu
 ## Comercios y duplicados
 
 - Los nombres se limpian: «MERCADONA 1234» pasa a «Mercadona», «SQ *CAFE OLIMPICO» a «Cafe Olimpico».
-- Al crear un gasto (o al escanear), si hay otro con el mismo importe y moneda, fecha cercana (±2 días) y el mismo
-  comercio, se avisa con un enlace al existente.
+- Al crear un gasto (o al escanear), se avisa con un enlace al existente, y el motivo, si hay otro:
+  - con el mismo importe y moneda, fecha cercana (±2 días) y el mismo comercio (o sin comercio);
+  - del mismo comercio con menos de una hora de diferencia y un importe parecido (±30 %): dos recibos de Uber del
+    mismo viaje, uno con la propina;
+  - con el mismo trayecto el mismo día (`YUL-CDG`, «Montreal → París» en el nombre o la nota), en cualquier moneda.
+- Las mismas reglas avisan al [importar un extracto](bancos-y-tarjetas.md#posibles-duplicados).
 
 ## Código
 
 - Lectura en el dispositivo: `src/lib/ocrEngine.ts` (página con Tesseract y pdf.js), `src/lib/ocr.ts`,
   `src/components/OcrHost.tsx` (WebView oculta) y `src/lib/receiptText.ts` (reglas)
-- Validación, comercios, duplicados y correos: `src/lib/receipts.ts`; archivos: `src/lib/receiptFiles.ts`
+- Validación, comercios y correos: `src/lib/receipts.ts`; duplicados: `src/lib/duplicates.ts`; archivos: `src/lib/receiptFiles.ts`
 - Pantalla: `src/components/ReceiptCapture.tsx`, `src/app/expense/[id].tsx`
-- Pruebas: `src/lib/__tests__/receipts.test.ts`, `src/lib/__tests__/receiptText.test.ts`
+- Pruebas: `src/lib/__tests__/receipts.test.ts`, `src/lib/__tests__/receiptText.test.ts`, `src/lib/__tests__/duplicates.test.ts`
