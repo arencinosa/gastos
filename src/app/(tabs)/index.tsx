@@ -5,12 +5,13 @@ import { Analysis, DeltaText } from '../../components/Analysis';
 import { AssignSheet } from '../../components/AssignSheet';
 import { BudgetBanner, CategoryBudgetBanner } from '../../components/Budget';
 import { ExpenseRow } from '../../components/ExpenseRow';
+import { FoldAllButton, hiddenBySort, SectionHeader, sectionTitle, storeSortLookups, useFolded } from '../../components/ExpenseSections';
 import { Fab } from '../../components/Fab';
 import { SyncBadge } from '../../components/SyncBadge';
 import { Button, Chip, colors, styles } from '../../components/ui';
 import { scopeValue, type Scope } from '../../lib/balances';
 import { previousMonthRange, deltaOf } from '../../lib/compare';
-import { formatDay, formatShortRange, localDay, localMonth } from '../../lib/dates';
+import { formatShortRange, localDay, localMonth } from '../../lib/dates';
 import { excludedEventIds, hiddenEventIds } from '../../lib/events';
 import { buildSections, LIST_SORTS, type ListSort } from '../../lib/listSort';
 import { setSyncedPrefs } from '../../lib/prefs';
@@ -21,7 +22,7 @@ import { myShareIn } from '../../lib/splits';
 import { expandSpread } from '../../lib/spread';
 import { hasTag, splitTagQuery, tagKey, tagsInUse } from '../../lib/tags';
 import type { Expense } from '../../lib/types';
-import { categoryName, t } from '../../lib/i18n';
+import { t } from '../../lib/i18n';
 
 export default function ExpensesScreen() {
   const v = useStoreVersion();
@@ -121,25 +122,20 @@ export default function ExpensesScreen() {
       prevTotal: round2(prevTotal),
       tags: tagsInUse(all),
       tagSummary,
-      sections: buildSections(shown, sort, {
-        group: (id) => store.group(id),
-        event: (id) => store.get('events', id),
-        category: (e) => {
-          const c = store.get('categories', e.category_id) ?? e.category_snapshot ?? undefined;
-          return c ? { name: categoryName(c), icon: c.icon } : undefined;
-        },
-        mine,
-        labels: { personal: t('Personales'), noEvent: t('Sin evento'), noCategory: t('Sin categoría'), byAmount: t('Mayor importe primero') },
-      }),
+      sections: buildSections(shown, sort, storeSortLookups(mine)),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v, q, sort, tag]);
   const visibleIds = sections.flatMap((s) => s.data.map((e) => e.id));
+  // secciones plegadas, por criterio de orden: tocar la cabecera las pliega o despliega
+  const fold = useFolded(sort, sections);
+  // una sección plegada se queda sin filas, pero conserva sus gastos para la cabecera
+  const shownSections = sections.map((s) => ({ ...s, data: fold.isFolded(s.key) ? [] : s.data, all: s.data }));
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <SectionList
-        sections={sections}
+        sections={shownSections}
         keyExtractor={(e) => e.id}
         contentContainerStyle={{ padding: 16, paddingBottom: 100, width: '100%', maxWidth: 720, alignSelf: 'center' }}
         keyboardShouldPersistTaps="handled"
@@ -256,6 +252,7 @@ export default function ExpensesScreen() {
                 </>
               ) : (
                 <>
+                  <FoldAllButton fold={fold} count={sections.length} />
                   <View style={{ flex: 1 }} />
                   <Pressable onPress={() => startSelecting()} hitSlop={8} accessibilityRole="button">
                     <Text style={{ color: colors.primary }}>{t('Seleccionar')}</Text>
@@ -266,29 +263,26 @@ export default function ExpensesScreen() {
           </View>
         }
         renderSectionHeader={({ section }) => {
-          const ids = section.data.map((e) => e.id);
+          const ids = section.all.map((e) => e.id);
           const all = selecting && ids.every((id) => selected.has(id));
           return (
-            <Pressable
-              disabled={!selecting}
-              onPress={() => toggle(ids)}
-              accessibilityRole={selecting ? 'checkbox' : undefined}
-              accessibilityState={selecting ? { checked: all } : undefined}
-              style={{ flexDirection: 'row', justifyContent: 'space-between', paddingTop: 14, paddingBottom: 2 }}
-            >
-              <Text style={{ fontWeight: '700', color: colors.text, flex: 1 }} numberOfLines={1}>
-                {selecting ? (all ? '☑ ' : '☐ ') : ''}
-                {section.day ? formatDay(section.day) : `${section.icon ? section.icon + ' ' : ''}${section.title}`}
-              </Text>
-              <Text style={{ color: colors.muted }}>{formatMoney(section.total, base)}</Text>
-            </Pressable>
+            <SectionHeader
+              title={sectionTitle(section)}
+              count={ids.length}
+              total={formatMoney(section.total, base)}
+              folded={fold.isFolded(section.key)}
+              onFold={() => fold.toggle(section.key)}
+              prefix={selecting ? (all ? '☑ ' : '☐ ') : null}
+              onPress={selecting ? () => toggle(ids) : undefined}
+              checked={selecting ? all : undefined}
+            />
           );
         }}
         renderItem={({ item }) => (
           <ExpenseRow
             e={item}
             showDate={sort !== 'date'}
-            hide={sort === 'event' ? ['event'] : sort === 'group' ? ['group'] : []}
+            hide={hiddenBySort(sort)}
             selected={selecting ? selected.has(item.id) : undefined}
             onPress={selecting ? () => toggle([item.id]) : undefined}
             onLongPress={selecting ? undefined : () => startSelecting(item.id)}

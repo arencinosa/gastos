@@ -2,7 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Platform, Pressable, Share, Text, View } from 'react-native';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
-import { ExpenseRow } from '../../components/ExpenseRow';
+import { ExpenseSections } from '../../components/ExpenseSections';
 import { Button, Card, Chip, ChipRow, colors, Field, Label, Muted, Row, Screen, SectionTitle } from '../../components/ui';
 import { goBack } from '../../lib/nav';
 import { formatDay, localDay } from '../../lib/dates';
@@ -10,7 +10,7 @@ import { newId, store, useStoreVersion } from '../../lib/db';
 import { createInvite, removeMember, revokeInvites, updateGroup } from '../../lib/groups';
 import { formatMoney, plural } from '../../lib/money';
 import { useSession } from '../../lib/session';
-import { groupBalance, memberName, settleUp, type Transfer } from '../../lib/splits';
+import { groupAmount, groupBalance, memberName, settleUp, type Transfer } from '../../lib/splits';
 import { supabase } from '../../lib/supabase';
 import { fillMissingRates } from '../../lib/sync';
 import type { GroupInfo } from '../../lib/types';
@@ -283,9 +283,14 @@ export default function GroupScreen() {
 
       <Card>
         <SectionTitle>{t('Gastos del grupo')}</SectionTitle>
-        {expenses.slice(0, 100).map((e) => (
-          <ExpenseRow key={e.id} e={e} hide={['group']} />
-        ))}
+        <ExpenseSections
+          expenses={expenses}
+          sorts={['date', 'event', 'category', 'amount']}
+          value={(e) => groupAmount(e, cur) ?? 0}
+          currency={cur}
+          hide={['group']}
+          limit={100}
+        />
         {!expenses.length ? <Muted>{t('Aún no hay gastos compartidos.')}</Muted> : null}
       </Card>
 

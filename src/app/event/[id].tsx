@@ -5,7 +5,7 @@ import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { DateField } from '../../components/DateField';
 import { DiscoverSheet } from '../../components/DiscoverSheet';
 import { EventPhoto } from '../../components/EventPhoto';
-import { ExpenseRow } from '../../components/ExpenseRow';
+import { ExpenseSections } from '../../components/ExpenseSections';
 import { PlacePicker } from '../../components/PlacePicker';
 import { BarRow, Button, Card, Chip, ChipRow, colors, Field, Label, Muted, Row, Screen, SectionTitle, styles } from '../../components/ui';
 import { goBack } from '../../lib/nav';
@@ -540,11 +540,13 @@ export default function EventScreen() {
           {t('Gastos')}
         </SectionTitle>
         {notice ? <Text style={{ color: colors.ok, marginBottom: 6 }}>{notice}</Text> : null}
-        {expenses
-          .sort((a, b) => b.spent_at.localeCompare(a.spent_at))
-          .map((e) => (
-            <ExpenseRow key={e.id} e={e} showEvent={false} />
-          ))}
+        <ExpenseSections
+          expenses={expenses}
+          sorts={evGroup ? ['date', 'category', 'group', 'amount'] : ['date', 'category', 'amount']}
+          value={(e) => value(e) ?? 0}
+          currency={cur}
+          showEvent={false}
+        />
         {!expenses.length ? <Muted>{t('Aún no hay gastos en este evento.')}</Muted> : null}
       </Card>
       <DiscoverSheet
