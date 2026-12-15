@@ -911,4 +911,5 @@ export const EN: Record<string, string> = {
   "👆 Elegir el total en la foto": "👆 Pick the total on the photo",
   "Toca el importe que es el total.": "Tap the amount that is the total.",
   "Usaré {x} como total.": "I'll use {x} as the total.",
+  "en el mapa": "on the map",
 };

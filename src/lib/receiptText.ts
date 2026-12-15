@@ -179,12 +179,66 @@ function findCountry(text: string): string | null {
   return null;
 }
 
-function findCity(lines: string[]): string | null {
+function findCity(lines: string[], country: string | null): string | null {
   for (const l of lines.slice(0, 15)) {
+    // "28013 Madrid", "75001 Paris"
+    const eu = country && ['ES', 'FR', 'MX', 'IT', 'DE'].includes(country) ? /^(\d{5})\s+([\p{L} .'-]{3,})$/u.exec(l) : null;
+    if (eu) return tidyCity(eu[2]);
     const ca = new RegExp(`^(?:.*?\\d+[A-Za-z]?\\s+[^,]+,\\s*)?([A-Za-zÀ-ÿ .'-]{3,}?)[ ,]+(${CA_PROVINCES})\\b`, 'i').exec(l);
     if (ca) return tidyCity(ca[1]);
     const us = US_ZIP.exec(l);
     if (us) return tidyCity(us[1]);
+  }
+  return null;
+}
+
+const STREET_WORDS = words(
+  'st|street|rue|ave|av|avenue|blvd|boul|boulevard|road|rd|drive|dr|chemin|ch|calle|c/|avenida|avda|plaza|pl|place|way|lane|ln|route|rte|highway|hwy|carrer|paseo|p[ºo]',
+);
+
+/** Pasa "5685 CHEMIN COTE DE NEIGES" a "5685 Chemin Cote De Neiges" (si viene todo en mayúsculas). */
+function titleCase(s: string): string {
+  return s === s.toUpperCase() ? s.toLowerCase().replace(/(^|[\s'-])\p{L}/gu, (m) => m.toUpperCase()) : s;
+}
+
+/** Calle y número del comercio, en las primeras líneas ("5685 Chemin Côte-des-Neiges", "Calle Mayor 12"). */
+export function findStreet(lines: string[]): string | null {
+  for (const raw of lines.slice(0, 15)) {
+    const l = raw
+      .replace(/[|_*=~]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/^[^\p{L}\p{N}]+/u, '')
+      .replace(/^\p{L}\s+(?=\d)/u, '') // letra suelta del OCR delante: "o 5685 CHEMIN…"
+      .replace(/[^\p{L}\p{N}.)]+$/u, '');
+    if (LINK.test(l) || amountsIn(l).length || /\d{3}[\s.-]\d{3}[\s.-]\d{4}/.test(l)) continue;
+    if ((l.match(/\d/g) ?? []).length > 6) continue;
+    // la línea de la ciudad ("4 MONTREAL, QC H3T 1Y8"), sin palabra de calle, no es la calle
+    if (!STREET_WORDS.test(l) && (CA_POSTAL.test(l) || new RegExp(`\\b(${CA_PROVINCES})\\b`).test(l) || US_ZIP.test(l))) continue;
+    const numberFirst = /^\d{1,6}[A-Za-z]?(?:-\d{1,5})?[\s,]+\p{L}{2,}/u.test(l);
+    const numberLast = STREET_WORDS.test(l) && /^\p{L}/u.test(l) && /\s\d{1,5}[A-Za-z]?$/.test(l.replace(/,.*$/, ''));
+    if (!numberFirst && !numberLast) continue;
+    if (!numberLast && !STREET_WORDS.test(l) && !/,/.test(l)) {
+      // "5685 Côte-des-Neiges": vale si la línea siguiente es la ciudad o el código postal
+      const next = lines[lines.indexOf(raw) + 1] ?? '';
+      if (!CA_POSTAL.test(next) && !US_ZIP.test(next) && !new RegExp(`\\b(${CA_PROVINCES})\\b`, 'i').test(next)) continue;
+    }
+    // si la ciudad viene en la misma línea ("..., Montréal, QC"), solo la calle
+    const street = l.split(',')[0].trim();
+    if (street.length >= 5) return titleCase(street);
+  }
+  return null;
+}
+
+/** Código postal del recibo: Canadá ("H3T 1Y8"), EE. UU. (ZIP) o de 5 cifras delante de la ciudad (España, Francia, México). */
+export function findPostalCode(text: string, country: string | null): string | null {
+  const ca = CA_POSTAL.exec(text);
+  if (ca) return ca[0].replace(/\s/g, '').replace(/^(.{3})/, '$1 ');
+  const us = /\b[A-Z]{2}\s+(\d{5}(?:-\d{4})?)\b/.exec(text);
+  if (us && US_ZIP.test(text)) return us[1];
+  if (country && ['ES', 'FR', 'MX', 'IT', 'DE'].includes(country)) {
+    const eu = /(?<![\d.,])(\d{5})\s+\p{L}{3,}/u.exec(text);
+    if (eu) return eu[1];
   }
   return null;
 }
@@ -198,12 +252,18 @@ function tidyCity(s: string): string | null {
 function findCurrency(text: string, country: string | null, hints: TextHints): string {
   const code = /\b(CAD|USD|EUR|GBP|MXN|CHF|JPY|AUD)\b/.exec(text);
   if (code) return code[1];
-  if (/€/.test(text)) return 'EUR';
-  if (/£/.test(text)) return 'GBP';
   if (/\b(CA\$|C\$|CDN\$?)/.test(text)) return 'CAD';
   if (/\bUS\$/.test(text)) return 'USD';
   if (/MX\$/.test(text)) return 'MXN';
-  return currencyForCountry(country) ?? currencyForCountry(hints.countryCode) ?? hints.baseCurrency;
+  // El país del recibo (código postal, TPS/TVQ…) manda sobre un símbolo suelto:
+  // el OCR a veces lee como «€» una «C» o un «$».
+  const byCountry = currencyForCountry(country);
+  if (byCountry) return byCountry;
+  const euro = /\d\s?€|€\s?\d/.test(text);
+  const dollar = /\d\s?\$|\$\s?\d/.test(text);
+  if (euro && !dollar) return 'EUR';
+  if (/£\s?\d|\d\s?£/.test(text) && !dollar) return 'GBP';
+  return currencyForCountry(hints.countryCode) ?? hints.baseCurrency;
 }
 
 /* --------------------------------- fecha ---------------------------------- */
@@ -243,28 +303,42 @@ export function findDate(text: string, today: string, preferDayFirst: boolean): 
   const add = (d: string | null) => {
     if (d && plausible(d, today)) found.push(d);
   };
-  for (const m of text.matchAll(/\b(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\b/g)) add(ymd(+m[1], +m[2], +m[3]));
-  for (const m of text.matchAll(/\b(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}|\d{2})\b/g)) {
+  // el OCR deja a veces espacios junto a los separadores: "13 / 12 / 2026"
+  const sep = '\\s?[-/.]\\s?';
+  for (const m of text.matchAll(new RegExp(`(?<!\\d)(20\\d{2})${sep}(\\d{1,2})${sep}(\\d{1,2})(?!\\d)`, 'g'))) add(ymd(+m[1], +m[2], +m[3]));
+  for (const m of text.matchAll(new RegExp(`(?<![\\d/.-])(\\d{1,2})${sep}(\\d{1,2})${sep}(\\d{4}|\\d{2})(?!\\d)`, 'g'))) {
     const a = +m[1], b = +m[2], y = +m[3];
     const dmy = ymd(y, b, a), mdy = ymd(y, a, b);
-    if (dmy && !mdy) add(dmy);
-    else if (mdy && !dmy) add(mdy);
-    else if (dmy && mdy) {
-      const ok = [dmy, mdy].filter((d) => plausible(d, today));
-      if (ok.length === 1) add(ok[0]);
-      else add(preferDayFirst ? dmy : mdy);
-    }
+    const ok = [dmy, mdy].filter((d): d is string => d != null && plausible(d, today));
+    if (ok.length === 1) add(ok[0]);
+    else if (ok.length === 2) add(preferDayFirst ? dmy : mdy);
+    // "26/12/13": año de dos cifras delante (aaaa/mm/dd abreviado)
+    else if (m[3].length === 2) add(ymd(a, b, y));
   }
   const word = '([A-Za-zÀ-ÿ]{3,10}\\.?)';
-  for (const m of text.matchAll(new RegExp(`\\b(\\d{1,2})(?:er)?\\s+(?:de\\s+)?${word}\\s+(?:de\\s+)?(\\d{4})\\b`, 'g'))) {
+  const year = '(\\d{4}|\\d{2})(?!\\d)';
+  // "13 déc. 2026", "13-DEC-26", "13 de diciembre de 2026"
+  for (const m of text.matchAll(new RegExp(`(?<!\\d)(\\d{1,2})(?:er)?[\\s-]*(?:de\\s+)?${word}[\\s-]*(?:de\\s+)?,?\\s*${year}`, 'g'))) {
     const mo = monthOf(m[2]);
     if (mo) add(ymd(+m[3], mo, +m[1]));
   }
-  for (const m of text.matchAll(new RegExp(`\\b${word}\\s+(\\d{1,2}),?\\s+(\\d{4})\\b`, 'g'))) {
+  // "Dec 13, 2026", "DEC 13 26"
+  for (const m of text.matchAll(new RegExp(`\\b${word}[\\s-]*(\\d{1,2})(?:st|nd|rd|th)?,?[\\s-]+${year}`, 'g'))) {
     const mo = monthOf(m[1]);
     if (mo) add(ymd(+m[3], mo, +m[2]));
   }
-  return found[0] ?? null;
+  if (found.length) return found[0];
+  // sin año: "13 DEC" o "Dec 13" (este año, o el pasado si aún no ha llegado)
+  for (const m of text.matchAll(new RegExp(`(?<![\\d/.])(?:(\\d{1,2})[\\s-]*${word}|\\b${word}[\\s-]*(\\d{1,2}))(?![\\d/.:])`, 'g'))) {
+    const mo = monthOf(m[2] ?? m[3]);
+    const d = +(m[1] ?? m[4]);
+    if (!mo) continue;
+    const y = +today.slice(0, 4);
+    const thisYear = ymd(y, mo, d);
+    add(thisYear && plausible(thisYear, today) ? thisYear : ymd(y - 1, mo, d));
+    if (found.length) return found[0];
+  }
+  return null;
 }
 
 export function findTime(text: string): string | null {
@@ -354,7 +428,10 @@ export function parseReceiptText(raw: string, hints: TextHints): ReceiptReading 
     name: null,
     category: guessCategory(`${merchant ?? ''}\n${all}`),
     country_code: country,
-    city: findCity(lines),
+    city: findCity(lines, country),
+    // sin cleanLine, que quitaría el número del final ("Calle Mayor 12")
+    address: findStreet(text.split('\n').map((l) => l.trim()).filter(Boolean)),
+    postal_code: findPostalCode(all, country),
     is_refund: words('refund|remboursement|rembours[ée]|devoluci[óo]n|reembolso|retour').test(all),
     doubts,
   };

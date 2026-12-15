@@ -8,8 +8,11 @@ el formulario; tú los revisas antes de guardar.
 ## Escanear
 
 - Al crear un gasto, o con el botón 📷 de la lista, elige **Cámara**, **Galería** o **PDF o correo**.
-- Se leen el **importe**, la **moneda**, la **fecha y hora**, el **comercio**, la **ciudad** y el **país**, y se
-  sugiere la **categoría**. Si ya tienes un comercio equivalente, se usa el tuyo con su categoría.
+- Se leen el **importe**, la **moneda**, la **fecha y hora**, el **comercio**, la **dirección** (calle y código
+  postal), la **ciudad** y el **país**, y se sugiere la **categoría**. Si ya tienes un comercio equivalente, se usa el
+  tuyo con su categoría.
+- La dirección del recibo se guarda con el gasto (cifrada) y se buscan sus coordenadas en OpenStreetMap, para poder
+  ver más adelante los gastos en un mapa. Solo se envía la dirección, nunca el importe ni otros datos.
 - En el APK, **Cámara** abre el escáner de documentos del teléfono: encuentra los bordes del recibo, corrige la
   perspectiva, recorta y quita sombras antes de leerlo (en Expo Go y en la web se usa la cámara normal).
 - Si algo no cuadra (por ejemplo, el total no es el subtotal más los impuestos) o no se encuentra la fecha o el
@@ -31,6 +34,10 @@ Todo se lee **en el dispositivo**, gratis y sin cuentas: el recibo no sale de tu
 - Cada línea leída lleva su posición en la foto. Con ella se rehacen las filas del recibo (el OCR del teléfono
   suele dar las etiquetas en una columna y los importes en otra) para que cada importe quede junto a su etiqueta.
 - La foto se lee a buena resolución (hasta 2400 px de lado) y se guarda una copia más pequeña con el gasto.
+- La moneda sale del código (CAD, EUR…) o de símbolos claros (CA$, US$); si no, del país del recibo; un «€» suelto
+  solo cuenta si no hay país ni «$» junto a los importes (el OCR a veces lee una «C» o un «$» como «€»).
+- La fecha se reconoce en muchos formatos: 2026-12-13, 13/12/2026, 12/13/26, 26/12/13, «13 déc. 2026»,
+  «13-Dec-26», «Dec 13, 2026» y también sin año («13 DEC»).
 - Luego unas reglas buscan el total («Total», «Montant», «Importe»…, sin subtotales ni impuestos), la fecha en
   varios formatos, la hora, el comercio (las primeras líneas que no son dirección ni teléfono; en los correos, el
   remitente), la moneda y el país (códigos postales, TPS/TVQ, símbolos), y adivinan la categoría por palabras clave.

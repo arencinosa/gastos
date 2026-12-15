@@ -1,5 +1,5 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, Switch, Text, TextInput, View } from 'react-native';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { DateField } from '../../components/DateField';
@@ -19,7 +19,7 @@ import { deletePhoto, photoBase64, savePhoto } from '../../lib/photos';
 import { formatTags, parseTags, tagKey, tagsInUse, toggleTagText } from '../../lib/tags';
 import { findDuplicates } from '../../lib/receipts';
 import { amountInput, formatMoney, parseAmount, toBase } from '../../lib/money';
-import { flagFor } from '../../lib/places';
+import { flagFor, geocodeAddress } from '../../lib/places';
 import { parentHref } from '../../lib/nav';
 import { resolveCountryCode } from '../../lib/countries';
 import { validateSplit } from '../../lib/splits';
@@ -40,7 +40,7 @@ function close(params: { event?: string; group?: string }) {
   else router.replace(parentHref('expense/[id]', params) as never);
 }
 
-type ExpensePlace = Pick<Expense, 'city' | 'region' | 'country' | 'country_code' | 'latitude' | 'longitude'>;
+type ExpensePlace = Pick<Expense, 'city' | 'region' | 'country' | 'country_code' | 'latitude' | 'longitude' | 'address' | 'postal_code'>;
 
 const placeToExpense = (p: Place): ExpensePlace => ({
   city: p.kind === 'city' ? p.name : null,
@@ -49,6 +49,8 @@ const placeToExpense = (p: Place): ExpensePlace => ({
   country_code: p.country_code,
   latitude: p.latitude,
   longitude: p.longitude,
+  address: null,
+  postal_code: null,
 });
 
 export default function ExpenseForm() {
@@ -83,7 +85,11 @@ export default function ExpenseForm() {
     country_code: existing?.country_code ?? null,
     latitude: existing?.latitude ?? null,
     longitude: existing?.longitude ?? null,
+    address: existing?.address ?? null,
+    postal_code: existing?.postal_code ?? null,
   });
+  // dirección del recibo que se está situando en el mapa (para no pisar un lugar elegido después)
+  const geocoding = useRef<string | null>(null);
   const [placeOpen, setPlaceOpen] = useState(false);
   const autoLocate = isNew && store.settings.autoLocation;
   const [locStatus, setLocStatus] = useState<'idle' | 'loading' | 'done' | 'failed'>(autoLocate ? 'loading' : 'idle');
@@ -136,7 +142,8 @@ export default function ExpenseForm() {
     if (!autoLocate) return;
     currentPlace().then((p) => {
       if (p) {
-        setPlace(placeToExpense(placeFromGeo(p)));
+        // si ya se escaneó un recibo con dirección, esa manda
+        setPlace((prev) => (prev.address || prev.postal_code ? prev : placeToExpense(placeFromGeo(p))));
         setLocStatus('done');
       } else setLocStatus('failed');
     });
@@ -303,7 +310,7 @@ export default function ExpenseForm() {
     if (fields.merchant) setMerchant(fields.merchant);
     if (fields.name) setName(fields.name);
     if (fields.categoryId) setCategoryId(fields.categoryId);
-    if (fields.countryCode || fields.city) {
+    if (fields.countryCode || fields.city || fields.address || fields.postalCode) {
       let country: string | null = null;
       try {
         country = fields.countryCode ? (new Intl.DisplayNames(['es'], { type: 'region' }).of(fields.countryCode) ?? null) : null;
@@ -312,15 +319,39 @@ export default function ExpenseForm() {
       }
       // el lugar del recibo manda sobre el GPS (se puede escanear días después)
       const sameCountry = place.country_code && fields.countryCode && place.country_code.toUpperCase() === fields.countryCode;
-      setPlace({
+      const next: ExpensePlace = {
         city: fields.city,
         region: sameCountry && !fields.city ? place.region : null,
         country: country ?? (sameCountry ? place.country : null),
-        country_code: fields.countryCode,
+        country_code: fields.countryCode ?? (sameCountry ? place.country_code : null),
         latitude: null,
         longitude: null,
-      });
+        address: fields.address,
+        postal_code: fields.postalCode,
+      };
+      setPlace(next);
       setLocStatus('done');
+      // con calle o código postal, se buscan las coordenadas para el mapa
+      if (fields.address || fields.postalCode) {
+        const key = `${fields.address}|${fields.postalCode}`;
+        geocoding.current = key;
+        void geocodeAddress([fields.address, fields.postalCode, fields.city, country]).then((found) => {
+          if (!found || geocoding.current !== key) return;
+          setPlace((p) =>
+            p.address === next.address && p.postal_code === next.postal_code
+              ? {
+                  ...p,
+                  latitude: found.latitude,
+                  longitude: found.longitude,
+                  city: p.city ?? found.city,
+                  region: p.region ?? found.region,
+                  country: p.country ?? found.country,
+                  country_code: p.country_code ?? found.country_code,
+                }
+              : p,
+          );
+        });
+      }
     }
   };
 
@@ -961,13 +992,28 @@ export default function ExpenseForm() {
             <Pressable
               hitSlop={10}
               onPress={() =>
-                setPlace({ city: null, region: null, country: null, country_code: null, latitude: null, longitude: null })
+                setPlace({
+                  city: null,
+                  region: null,
+                  country: null,
+                  country_code: null,
+                  latitude: null,
+                  longitude: null,
+                  address: null,
+                  postal_code: null,
+                })
               }
             >
               <Text style={{ color: colors.muted }}>✕</Text>
             </Pressable>
           ) : null}
         </Pressable>
+        {place.address || place.postal_code ? (
+          <Muted style={{ marginTop: 6 }}>
+            {`📍 ${[place.address, place.postal_code].filter(Boolean).join(', ')}`}
+            {place.latitude != null ? ` · ${t('en el mapa')}` : ''}
+          </Muted>
+        ) : null}
         {locStatus === 'failed' && !placeText ? (
           <Muted style={{ marginTop: 6 }}>{t('No se pudo obtener la ubicación. Elige el lugar a mano.')}</Muted>
         ) : null}
