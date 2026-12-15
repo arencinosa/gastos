@@ -81,6 +81,25 @@ otro extracto) y **Es un duplicado: ignorar** lo descarta sin aprender una regla
 un duplicado, basta con importarlo. El resumen final cuenta los duplicados descartados. Las reglas están en
 `src/lib/duplicates.ts`.
 
+### Movimientos pendientes («en camino»)
+
+Algunos extractos traen movimientos que el banco aún no ha contabilizado (autorizados o en espera): su importe puede
+cambiar (la propina, la gasolinera) o anularse. La app los reconoce por:
+
+- la columna de estado del CSV (`Pending`, `Authorized`, `En attente`, `Pendiente`, `En cours`...);
+- una fecha de contabilización vacía, cuando el CSV trae también la fecha de la operación;
+- la lista de pendientes del OFX 2 (`<STMTTRNP>`);
+- una descripción que empieza por `PENDING` o `EN ATTENTE`.
+
+En la revisión llevan **⏳ Pendiente en el banco**. Al importarlos, el gasto queda marcado como pendiente: se ve más
+claro y en cursiva en las listas, con **⏳ En camino**, y se cuenta aparte de los totales (ver
+[Lista de gastos](lista-de-gastos.md#totales)). Si coincide con un gasto que anotaste a mano, ese gasto pasa a pendiente.
+
+Cuando un extracto posterior trae el **cargo definitivo**, se concilia con el pendiente (aunque el banco le dé otra
+referencia o el importe haya subido con la propina), el gasto deja de estar pendiente y, si vino del banco, toma el
+importe definitivo. La referencia del pendiente queda descartada para no volver a importarlo. También se puede
+**Marcar como confirmado** a mano al abrir el gasto. Si el banco anula un pendiente, hay que borrarlo a mano.
+
 ### Gastos creados
 
 - Importe en la moneda de la cuenta; la conversión a la moneda principal se completa como en cualquier otro gasto.

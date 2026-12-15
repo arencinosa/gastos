@@ -201,3 +201,44 @@ TOTAL (€)
     expect(findTime('12:15 AM')).toBe('00:15');
   });
 });
+
+describe('moneda, fecha y dirección del recibo', () => {
+  const ca = { today: '2026-12-15', baseCurrency: 'CAD', countryCode: 'CA' };
+
+  it('un «€» suelto no gana a un recibo de Canadá', () => {
+    const r = parseReceiptText('CAFE\n5685 CHEMIN COTE DE NEIGES\nMONTREAL, QC H3T 1Y8\nSubtotal 10,00 €\nTPS 0,50\nTotal 10,50 €', ca);
+    expect(r.currency).toBe('CAD');
+  });
+
+  it('euros si el recibo es de España', () => {
+    expect(parseReceiptText('SHOP\nCalle Mayor 12\n28013 Madrid\nNIF B12345678\nTotal 12,00 €', ca).currency).toBe('EUR');
+  });
+
+  it('con «$» junto a los importes y sin país, la moneda del usuario', () => {
+    expect(parseReceiptText('X\nTotal 9,99 €\nVisa $9.99', ca).currency).toBe('CAD');
+  });
+
+  it('fechas con espacios, mes abreviado, año de dos cifras y sin año', () => {
+    expect(findDate('Date 2026 / 12 / 13', '2026-12-15', true)).toBe('2026-12-13');
+    expect(findDate('13-Dec-26 14:32', '2026-12-15', true)).toBe('2026-12-13');
+    expect(findDate('DEC 13 26', '2026-12-15', false)).toBe('2026-12-13');
+    expect(findDate('26/12/13', '2026-12-15', true)).toBe('2026-12-13');
+    expect(findDate('13 déc. 2026', '2026-12-15', true)).toBe('2026-12-13');
+    expect(findDate('Le 13 DEC à 14h32', '2026-12-15', true)).toBe('2026-12-13');
+    expect(findDate('DEC 20', '2026-01-05', false)).toBe('2025-12-20');
+  });
+
+  it('calle y código postal', () => {
+    const r = parseReceiptText('ALLO!MONCOCO\n| 5685 CHEMIN COTE DE NEIGES E\nMONTREAL, QC H3T1Y8\n514 508 4111\nTotal 11,50', ca);
+    expect(r.address).toBe('5685 Chemin Cote De Neiges E');
+    expect(r.postal_code).toBe('H3T 1Y8');
+    expect(r.city).toBe('Montreal');
+    const es = parseReceiptText('SHOP\nCalle Mayor 12\n28013 Madrid\nNIF B12345678\nTotal 12,00 €', ca);
+    expect([es.address, es.postal_code, es.city]).toEqual(['Calle Mayor 12', '28013', 'Madrid']);
+  });
+
+  it('no toma un teléfono ni un número de transacción por la calle', () => {
+    const r = parseReceiptText('CAFE\n514 508 4111\nTransaction 1413018\nTotal 5,00', ca);
+    expect(r.address).toBeNull();
+  });
+});

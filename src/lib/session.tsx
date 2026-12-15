@@ -28,6 +28,7 @@ import { fillMissingRates, syncAll, type KeyFor } from './sync';
 import { notifyGroupExpenses } from './groupWatch';
 import { t } from './i18n';
 import { readBioLogin, saveBioLogin, forgetBioLogin } from './bioLogin';
+import type { BioAfterPassword } from './bioChoice';
 import { fastScrypt } from './kdf';
 
 /** scrypt de la contraseña, en la WebView en el móvil (ver kdf.ts). */
@@ -52,7 +53,8 @@ interface SessionCtx {
   lastSyncAt: Date | null;
   syncError: string | null;
   /** remember: guardar el acceso para entrar con huella la próxima vez. */
-  signIn: (email: string, password: string, mode: 'signin' | 'signup', remember?: boolean) => Promise<{ error?: string; info?: string }>;
+  /** `bio`: qué hacer con el acceso con huella si se entra bien (por defecto, dejarlo como está). */
+  signIn: (email: string, password: string, mode: 'signin' | 'signup', bio?: BioAfterPassword) => Promise<{ error?: string; info?: string }>;
   /** Entrar con la huella guardada; null si se canceló. */
   signInWithBiometrics: () => Promise<{ error?: string } | null>;
   unlock: (password: string) => Promise<string | null>;
@@ -340,11 +342,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signIn = useCallback(
-    async (email: string, password: string, mode: 'signin' | 'signup', remember = false) => {
+    async (email: string, password: string, mode: 'signin' | 'signup', bio: BioAfterPassword = 'keep') => {
       if (!supabase) return {};
       const master = await deriveMaster(email, password);
       const { rejected: _r, ...r } = await signInMaster(email, master, mode);
-      if (!r.error && remember) await saveBioLogin(email, master).catch(() => undefined);
+      if (!r.error && bio === 'save') await saveBioLogin(email, master).catch(() => undefined);
+      if (!r.error && bio === 'forget') await forgetBioLogin();
       return r;
     },
     [signInMaster],
@@ -355,6 +358,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (saved === 'cancel') return null;
     if (saved === 'invalid')
       return { error: t('El acceso con huella ya no sirve en este dispositivo. Entra con tu contraseña para volver a activarlo.') };
+    if (saved === 'error') return { error: t('No se pudo usar la huella. Inténtalo otra vez o entra con tu contraseña.') };
     const r = await signInMaster(saved.email, saved.master, 'signin');
     if (r.rejected) {
       // la contraseña cambió desde que se guardó
@@ -382,6 +386,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!supabase || !session?.user.email) return t('No hay sesión.');
     const saved = await readBioLogin();
     if (saved === 'cancel') return null;
+    if (saved === 'error') return t('No se pudo usar la huella. Inténtalo otra vez o entra con tu contraseña.');
     if (saved === 'invalid' || saved.email.toLowerCase() !== session.user.email.toLowerCase())
       return t('El acceso con huella ya no sirve en este dispositivo. Entra con tu contraseña para volver a activarlo.');
     try {

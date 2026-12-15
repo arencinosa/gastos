@@ -117,6 +117,9 @@ export interface Expense extends SyncRow {
   city: string | null;
   latitude: number | null;
   longitude: number | null;
+  /** Calle y número, y código postal, leídos del recibo (para un mapa de gastos). */
+  address?: string | null;
+  postal_code?: string | null;
   note: string | null;
   /** Etiquetas libres, sin # (p. ej. "deducible"), para filtrar y exportar. */
   tags?: string[] | null;
@@ -141,6 +144,12 @@ export interface Expense extends SyncRow {
   receipt_mime?: string | null;
   /** Fase 5: movimiento bancario al que corresponde ("cuenta:referencia"), para no importarlo dos veces. */
   bank_ref?: string | null;
+  /**
+   * Movimiento que el banco aún tiene pendiente (autorizado pero sin
+   * contabilizar): el importe puede cambiar o anularse. Se confirma solo al
+   * importar el extracto con el cargo definitivo.
+   */
+  pending?: boolean | null;
   /**
    * Borrado definitivo desde la papelera (o al caducar): el gasto sigue
    * borrado (deleted_at) pero ya no aparece en la papelera ni tiene recibo.

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { invertSigns, parseBankDate, parseMoney, parseStatement } from '../bankFormats';
 import { applyImport, buildProposals, matchScore } from '../bankImport';
 import { categorize, cleanDescription, looksLikeTransfer, patternFor, prettyName } from '../bankRules';
+import { buildSections } from '../listSort';
 import { LocalStore } from '../store';
 import type { BankAccount } from '../types';
 import { cat, exp, mer, MemoryKV } from './helpers';
@@ -157,6 +158,34 @@ All,2026-03-11,Deposit,PAYROLL,posted,Credit,800.00
     expect(prettyName('Ryanair     000000Yuc8Tb0')).toBe('Ryanair');
   });
 
+  it('movimientos pendientes: columna de estado, fecha de contabilización vacía y OFX <STMTTRNP>', () => {
+    const ws = `transaction_date,account_name,transaction_type,status,merchant,amount,currency
+2026-12-11,Wealthsimple credit card,Purchase,Pending,Piri-Piri Longue-Pointe,-77.73,CAD
+2026-12-10,Wealthsimple credit card,Purchase,Completed,Esso Couche-Tard1265,-10.11,CAD
+2026-12-09,Wealthsimple credit card,Purchase,Authorized,Metro,-20.00,CAD
+`;
+    expect(parseStatement(ws, { credit: true }).txns.map((x) => !!x.pending)).toEqual([true, false, true]);
+
+    const posted = `Transaction Date,Posted Date,Description,Amount
+2026-03-12,,TIM HORTONS #1234,-4.35
+2026-03-10,2026-03-11,IGA EXTRA,-52.10
+`;
+    expect(parseStatement(posted).txns.map((x) => [x.date, !!x.pending])).toEqual([
+      ['2026-03-12', true],
+      ['2026-03-10', false],
+    ]);
+
+    const ofx = `<OFX><CREDITCARDMSGSRSV1><CCSTMTTRNRS><CCSTMTRS><CURDEF>CAD
+<BANKTRANLIST><STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20260310<TRNAMT>-12.00<FITID>A1<NAME>SAQ</STMTTRN></BANKTRANLIST>
+<BANKTRANLISTP><STMTTRNP><TRNTYPE>DEBIT<DTTRAN>20260312<TRNAMT>-30.00<NAME>UBER EATS</STMTTRNP></BANKTRANLISTP>
+</CCSTMTRS></CCSTMTTRNRS></CREDITCARDMSGSRSV1></OFX>`;
+    const o = parseStatement(ofx).txns;
+    expect(o.map((x) => [x.date, x.amount, x.description, !!x.pending])).toEqual([
+      ['2026-03-10', -12, 'SAQ', false],
+      ['2026-03-12', -30, 'UBER EATS', true],
+    ]);
+  });
+
   it('fechas día/mes detectadas por el contenido y huellas estables', () => {
     const csv = `Date,Description,Amount
 25/03/2026,CAFE X,-3.00
@@ -299,6 +328,80 @@ describe('conciliación', () => {
     applyImport(ctx, p, { newId, baseCurrency: 'CAD' });
     const e = store.all('expenses').find((x) => x.bank_ref === 'visa:r')!;
     expect([e.amount, e.currency, e.amount_base, e.fx_rate]).toEqual([-25, 'USD', null, null]);
+  });
+});
+
+describe('movimientos pendientes', () => {
+  it('se importan como pendientes y se confirman con el cargo definitivo (otra referencia)', () => {
+    const { store, account, newId } = setup();
+    const ctx = { store, account, userId: 'u1' };
+    const first = buildProposals(ctx, [{ ref: 'p1', date: '2026-03-12', amount: -42.5, description: 'LE PETIT RESTO', pending: true }]);
+    const s1 = applyImport(ctx, first, { newId, baseCurrency: 'CAD' });
+    expect(s1).toMatchObject({ created: 1, pending: 1 });
+    const e = store.all('expenses').find((x) => x.bank_ref === 'acc:p1')!;
+    expect(e.pending).toBe(true);
+
+    // llega contabilizado con propina y otra referencia: se concilia con el pendiente
+    const acc = store.get('bank_accounts', 'acc')!;
+    const second = buildProposals({ ...ctx, account: acc }, [
+      { ref: 'F9', date: '2026-03-13', amount: -50, description: 'LE PETIT RESTO MONTREAL' },
+    ]);
+    expect(second[0]).toMatchObject({ action: 'match', expenseId: e.id });
+    const s2 = applyImport({ ...ctx, account: acc }, second, { newId, baseCurrency: 'CAD' });
+    expect(s2).toMatchObject({ matched: 1, settled: 1, created: 0 });
+    expect(store.get('expenses', e.id)).toMatchObject({ pending: null, bank_ref: 'acc:F9', amount: 50, amount_base: 50 });
+    // el pendiente ya no vuelve a proponerse
+    const third = buildProposals({ ...ctx, account: store.get('bank_accounts', 'acc')! }, [
+      { ref: 'p1', date: '2026-03-12', amount: -42.5, description: 'LE PETIT RESTO', pending: true },
+    ]);
+    expect(third[0].done).toBe(true);
+  });
+
+  it('mismo movimiento con la misma referencia: deja de estar pendiente', () => {
+    const { store, account, newId } = setup();
+    const ctx = { store, account, userId: 'u1' };
+    applyImport(ctx, buildProposals(ctx, [{ ref: 'h1', date: '2026-03-12', amount: -4.35, description: 'TIM HORTONS', pending: true }]), {
+      newId,
+      baseCurrency: 'CAD',
+    });
+    const acc = store.get('bank_accounts', 'acc')!;
+    const again = buildProposals({ ...ctx, account: acc }, [{ ref: 'h1', date: '2026-03-12', amount: -4.35, description: 'TIM HORTONS' }]);
+    expect(again[0].done).toBe(true);
+    const sum = applyImport({ ...ctx, account: acc }, again, { newId, baseCurrency: 'CAD' });
+    expect(sum.settled).toBe(1);
+    expect(store.all('expenses').filter((x) => x.pending)).toEqual([]);
+  });
+
+  it('un pendiente que coincide con un gasto anotado a mano lo marca como pendiente', () => {
+    const { store, account, newId } = setup();
+    store.insert('expenses', exp('cena', { name: 'Cena', amount: 42.5, spent_at: '2026-03-10T23:00:00.000Z' }));
+    const ctx = { store, account, userId: 'u1' };
+    const p = buildProposals(ctx, [{ ref: 'p1', date: '2026-03-11', amount: -42.5, description: 'LE PETIT RESTO', pending: true }]);
+    expect(p[0]).toMatchObject({ action: 'match', expenseId: 'cena' });
+    applyImport(ctx, p, { newId, baseCurrency: 'CAD' });
+    expect(store.get('expenses', 'cena')).toMatchObject({ pending: true, bank_ref: 'acc:p1', amount: 42.5 });
+    // al contabilizarse, el gasto a mano conserva su importe
+    const acc = store.get('bank_accounts', 'acc')!;
+    const next = buildProposals({ ...ctx, account: acc }, [{ ref: 'F1', date: '2026-03-12', amount: -42.5, description: 'LE PETIT RESTO' }]);
+    expect(next[0]).toMatchObject({ action: 'match', expenseId: 'cena' });
+    applyImport({ ...ctx, account: acc }, next, { newId, baseCurrency: 'CAD' });
+    expect(store.get('expenses', 'cena')).toMatchObject({ pending: null, bank_ref: 'acc:F1' });
+  });
+
+  it('las secciones cuentan aparte lo pendiente', () => {
+    const lookups = {
+      group: () => undefined,
+      event: () => undefined,
+      category: () => undefined,
+      mine: (e: { amount: number }) => e.amount,
+      labels: { personal: 'P', noEvent: 'E', noCategory: 'C', byAmount: 'I' },
+    };
+    const s = buildSections(
+      [exp('a', { amount: 10 }), exp('b', { amount: 5.25, pending: true })],
+      'date',
+      lookups,
+    );
+    expect(s.map((x) => [x.total, x.pending])).toEqual([[15.25, 5.25]]);
   });
 });
 

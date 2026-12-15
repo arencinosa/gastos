@@ -17,7 +17,7 @@
     "android": {
       "package": "com.arencinosa.gastos",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#1F6FEB",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -64,6 +64,12 @@
         }
       ],
       [
+        "react-native-document-scanner-plugin",
+        {
+          "cameraPermission": "Gastos usa la cámara para fotografiar recibos y leer sus datos."
+          }
+        ],
+        [
         "expo-build-properties",
         {
           "android": {

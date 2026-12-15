@@ -37,13 +37,16 @@ Se cuentan igual que los totales: tus gastos personales y tu parte de los compar
 
 **Seleccionar** (bajo «Ordenar por») o una pulsación larga sobre un gasto activan el modo selección: cada gasto
 muestra una casilla, tocar el encabezado de una sección marca o desmarca todos los suyos y **Todos** marca los que
-se ven (respeta la búsqueda). Abajo aparecen dos acciones:
+se ven (respeta la búsqueda). Abajo aparecen las acciones:
 
 - **Añadir a evento**: elige el evento, o **Quitar del evento**. Si el evento es de un [grupo](grupos.md), se
   ofrece repartir también los gastos en ese grupo (activado por defecto, como al crear un gasto en él).
 - **Compartir en grupo** (solo si perteneces a alguno): elige el grupo, o **Solo mío** para dejar de compartirlos.
   Se reparten a partes iguales entre todos los miembros; si quien pagó no es miembro, pasa a figurar que pagaste
   tú. El reparto de cada gasto se puede ajustar después. Los recibos se vuelven a cifrar con la clave del grupo.
+- **Borrar**: pide un segundo toque («¿Borrar 3 gastos?») y los lleva todos a la [papelera](registro-de-gastos.md#papelera),
+  con sus recibos. Un aviso con **Deshacer** los recupera de una vez durante unos segundos; después se pueden
+  recuperar uno a uno desde la papelera durante 30 días.
 
 Solo quien creó un gasto puede cambiar su grupo y los pagos para saldar deudas no se mueven: esos se omiten y el
 aviso final lo dice («1 gasto sin mover…»). Los importes en la moneda del evento o del grupo que falten se
@@ -105,10 +108,18 @@ gasto. Por ejemplo, «👤 40,00 $» → «Tu parte: 40,00 $», y «↔ 7» → 
 Por defecto, Inicio muestra tus gastos personales más **tu parte** de los gastos compartidos. Ver
 [Grupos](grupos.md).
 
+Los gastos importados que el banco aún tiene **pendientes** (ver [Bancos y tarjetas](bancos-y-tarjetas.md#movimientos-pendientes-en-camino))
+se ven más claros y en cursiva, con **⏳ En camino**, y se cuentan aparte: Hoy y Este mes muestran solo lo confirmado
+y debajo «⏳ 12,00 $ en camino»; la cabecera de cada sección, «45,00 $ + ⏳ 12,00 $». La comparación con el mes
+anterior, el análisis y los límites sí los incluyen, porque es dinero que ya salió.
+
+Para ver solo los pendientes, toca **⏳ En camino** en la fila **Estado** (sale bajo el orden cuando hay alguno) o
+toca «⏳ … en camino» en Hoy o Este mes. Debajo se muestra cuántos son y cuánto suman; **Todos** quita el filtro.
+
 ## Código
 
 - Pantalla: `src/app/(tabs)/index.tsx`, fila: `src/components/ExpenseRow.tsx`, explicaciones: `src/components/Hint.tsx`
 - Campos visibles: `src/lib/listFields.ts`, `src/lib/prefs.ts`
 - Orden y secciones: `src/lib/listSort.ts`; secciones plegables y la lista de evento, grupo y desglose: `src/components/ExpenseSections.tsx`
-- Selección y asignación: `src/lib/assign.ts`, `src/components/AssignSheet.tsx`
+- Selección y asignación: `src/lib/assign.ts`, `src/components/AssignSheet.tsx`; borrado en bloque: `trashExpenses` en `src/lib/trash.ts`
 - Comparación con el mes anterior: `src/lib/compare.ts`, `src/components/Analysis.tsx`

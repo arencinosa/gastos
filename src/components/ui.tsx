@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -10,6 +10,7 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
+import { t } from '../lib/i18n';
 import { colors, themed, type Palette } from '../lib/theme';
 
 export { colors };
@@ -39,12 +40,44 @@ export function Muted({ children, style }: { children: ReactNode; style?: object
   return <Text style={[styles.muted, style]}>{children}</Text>;
 }
 
+/**
+ * Campo de texto con etiqueta. Si es una contraseña (`secureTextEntry`), lleva
+ * un botón con un ojo para mostrarla u ocultarla.
+ */
 export function Field(props: TextInputProps & { label?: string }) {
-  const { label, style, ...rest } = props;
+  const { label, style, secureTextEntry, ...rest } = props;
+  const [visible, setVisible] = useState(false);
+  if (!secureTextEntry) {
+    return (
+      <View style={{ marginBottom: 12 }}>
+        {label ? <Label>{label}</Label> : null}
+        <TextInput placeholderTextColor={colors.muted} style={[styles.input, style]} {...rest} />
+      </View>
+    );
+  }
   return (
     <View style={{ marginBottom: 12 }}>
       {label ? <Label>{label}</Label> : null}
-      <TextInput placeholderTextColor={colors.muted} style={[styles.input, style]} {...rest} />
+      <View style={styles.passwordWrap}>
+        <TextInput
+          placeholderTextColor={colors.muted}
+          style={[styles.input, styles.passwordInput, style]}
+          autoCapitalize="none"
+          autoCorrect={false}
+          {...rest}
+          secureTextEntry={!visible}
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={visible ? t('Ocultar contraseña') : t('Mostrar contraseña')}
+          accessibilityState={{ selected: visible }}
+          hitSlop={8}
+          onPress={() => setVisible((v) => !v)}
+          style={({ pressed }) => [styles.passwordToggle, { opacity: pressed ? 0.6 : 1 }]}
+        >
+          <Text style={[styles.passwordToggleIcon, !visible && { opacity: 0.55 }]}>{visible ? '🙈' : '👁️'}</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -189,6 +222,10 @@ const makeStyles = (colors: Palette) =>
     fontSize: 16,
     color: colors.text,
   },
+  passwordWrap: { position: 'relative', justifyContent: 'center' },
+  passwordInput: { paddingRight: 48 },
+  passwordToggle: { position: 'absolute', right: 0, top: 0, bottom: 0, width: 44, alignItems: 'center', justifyContent: 'center' },
+  passwordToggleIcon: { fontSize: 18 },
   button: { paddingVertical: 12, paddingHorizontal: 16, borderRadius: 10, alignItems: 'center' },
   buttonSmall: { paddingVertical: 8, paddingHorizontal: 12 },
   buttonText: { fontSize: 16, fontWeight: '600' },
