@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { DateField } from '../../components/DateField';
+import { Trends } from '../../components/Trends';
 import { GoalsSummary } from '../../components/Goals';
 import { BarRow, Card, Chip, ChipRow, colors, Label, Muted, Row, Screen, styles } from '../../components/ui';
 import {
@@ -20,6 +21,7 @@ import { daysBetween } from '../../lib/spread';
 import { store, useStoreVersion } from '../../lib/db';
 import { formatMoney, plural } from '../../lib/money';
 import { categoryName, t } from '../../lib/i18n';
+import { describeTrends, summarizeTrends } from '../../lib/trends';
 
 type Period = 'month' | 'last_month' | 'last30' | 'year' | 'all' | 'custom';
 
@@ -86,6 +88,14 @@ export default function BalancesScreen() {
     return { result: computeBalance(store.all('expenses'), dim, lookups, filter, scopeValue(scope, myBase)), range };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v, period, from, to, eventId, categoryId, dim, scopeKey]);
+
+  // las tendencias miran todo el historial: no dependen del periodo ni de los filtros
+  const trends = useMemo(() => {
+    const lookups = { categories: store.map('categories'), merchants: store.map('merchants'), events: store.map('events') };
+    const summary = summarizeTrends(store.all('expenses'), lookups, { scope, amountOf: scopeValue(scope, myBase) });
+    return describeTrends(summary, base);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v, scopeKey]);
 
   const max = Math.max(0, ...result.rows.map((r) => Math.abs(r.total)));
   // promedio por día del periodo (sin los gastos excluidos), contando hasta hoy
@@ -226,6 +236,13 @@ export default function BalancesScreen() {
         ))}
         {!result.rows.length ? <Muted>{t('No hay gastos en este periodo.')}</Muted> : null}
       </Card>
+      <Trends
+        lines={trends}
+        onOpen={(l) =>
+          l.open &&
+          router.push({ pathname: '/breakdown', params: { dim: l.open.dim, key: l.open.key, label: l.open.label, scope: scopeKey } })
+        }
+      />
       <CurrencyNote />
       {!scopeGroup ? <GoalsSummary /> : null}
     </Screen>
