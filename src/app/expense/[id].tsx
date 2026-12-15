@@ -569,6 +569,17 @@ export default function ExpenseForm() {
   return (
     <Screen>
       <Stack.Screen options={{ title: isNew ? t('Nuevo gasto') : t('Editar gasto') }} />
+      {existing?.pending ? (
+        <Card style={{ backgroundColor: colors.primarySoft }}>
+          <Text style={{ color: colors.text, fontWeight: '600' }}>⏳ {t('En camino')}</Text>
+          <Muted>
+            {t('El banco aún tiene este movimiento pendiente: el importe puede cambiar o anularse. Se confirmará solo al importar el extracto con el cargo definitivo, y mientras tanto se cuenta aparte.')}
+          </Muted>
+          <Row style={{ marginTop: 8 }}>
+            <Button small kind="secondary" title={t('Marcar como confirmado')} onPress={() => store.update('expenses', existing.id, { pending: null })} />
+          </Row>
+        </Card>
+      ) : null}
       {isNew ? (
         <ReceiptCapture onRead={applyReceipt} onStart={() => setScanned(false)} autoCamera={params.scan === 'camera'} countryCode={place.country_code} />
       ) : null}

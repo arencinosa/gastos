@@ -76,11 +76,14 @@ export function ExpenseRow({
     currency: null,
   };
   const segs: Seg[] = [
+    ...(e.pending ? [{ text: `⏳ ${t('En camino')}`, hint: t('El banco aún no lo ha confirmado: el importe puede cambiar o anularse.') }] : []),
     ...(showDate ? [{ text: formatShortDay(localDay(e.spent_at)) }] : []),
     ...fields.map((f) => parts[f]).filter((x): x is Seg => !!x),
     ...(e.receipt_id ? [{ text: '🧾', hint: t('Con recibo') }] : []),
     ...(e.recurring_id ? [{ text: '🔁', hint: t('Gasto recurrente') }] : []),
   ];
+  // pendiente en el banco: más claro, como algo que aún no es del todo real
+  const faded = e.pending ? { opacity: 0.5 } : null;
   const showConverted = fields.includes('currency') && e.currency !== e.base_currency;
   return (
     <Pressable
@@ -113,20 +116,23 @@ export function ExpenseRow({
         </View>
       ) : (
         <View
-          style={{
-            width: 36,
-            height: 36,
-            borderRadius: 18,
-            backgroundColor: (cat?.color ?? '#999') + '22',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
+          style={[
+            {
+              width: 36,
+              height: 36,
+              borderRadius: 18,
+              backgroundColor: (cat?.color ?? '#999') + '22',
+              alignItems: 'center',
+              justifyContent: 'center',
+            },
+            faded,
+          ]}
         >
           <Text style={{ fontSize: 18 }}>{cat?.icon ?? '💸'}</Text>
         </View>
       )}
-      <View style={{ flex: 1 }}>
-        <Text style={{ fontSize: 15, color: colors.text, fontWeight: '600' }} numberOfLines={1}>
+      <View style={[{ flex: 1 }, faded]}>
+        <Text style={{ fontSize: 15, color: colors.text, fontWeight: '600', fontStyle: e.pending ? 'italic' : 'normal' }} numberOfLines={1}>
           {title}
         </Text>
         <Text style={{ fontSize: 12, color: colors.muted }} numberOfLines={2}>
@@ -138,8 +144,8 @@ export function ExpenseRow({
           ))}
         </Text>
       </View>
-      <View style={{ alignItems: 'flex-end' }}>
-        <Text style={{ fontSize: 15, fontWeight: '700', color: e.amount < 0 || income ? colors.ok : colors.text }}>
+      <View style={[{ alignItems: 'flex-end' }, faded]}>
+        <Text style={{ fontSize: 15, fontWeight: '700', fontStyle: e.pending ? 'italic' : 'normal', color: e.amount < 0 || income ? colors.ok : colors.text }}>
           {income ? '+' : ''}
           {formatMoney(e.amount, e.currency)}
         </Text>

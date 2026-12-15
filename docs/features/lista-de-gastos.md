@@ -105,6 +105,11 @@ gasto. Por ejemplo, «👤 40,00 $» → «Tu parte: 40,00 $», y «↔ 7» → 
 Por defecto, Inicio muestra tus gastos personales más **tu parte** de los gastos compartidos. Ver
 [Grupos](grupos.md).
 
+Los gastos importados que el banco aún tiene **pendientes** (ver [Bancos y tarjetas](bancos-y-tarjetas.md#movimientos-pendientes-en-camino))
+se ven más claros y en cursiva, con **⏳ En camino**, y se cuentan aparte: Hoy y Este mes muestran solo lo confirmado
+y debajo «⏳ 12,00 $ en camino»; la cabecera de cada sección, «45,00 $ + ⏳ 12,00 $». La comparación con el mes
+anterior, el análisis y los límites sí los incluyen, porque es dinero que ya salió.
+
 ## Código
 
 - Pantalla: `src/app/(tabs)/index.tsx`, fila: `src/components/ExpenseRow.tsx`, explicaciones: `src/components/Hint.tsx`

@@ -109,8 +109,8 @@ export function buildProposals(ctx: ImportContext, txns: BankTxn[]): Proposal[] 
   const imported = new Set(expenses.map((e) => e.bank_ref).filter(Boolean));
   const ignored = new Set((account.ignored_refs ?? []).map((r) => `${account.id}:${r}`));
   const mine = expenses.filter(
-    (e) => !e.transfer_to && !e.bank_ref && (!e.group_id || !ctx.userId || e.paid_by === ctx.userId || !e.paid_by),
-  );
+    (e) => (!e.transfer_to && !e.bank_ref) || awaitingPosting(e, account),
+  ).filter((e) => !e.group_id || !ctx.userId || e.paid_by === ctx.userId || !e.paid_by);
 
   const proposals: Proposal[] = txns.map((txn) => {
     const key = refKey(account, txn);
@@ -144,6 +144,8 @@ export function buildProposals(ctx: ImportContext, txns: BankTxn[]): Proposal[] 
   for (const p of proposals) {
     if (p.done || p.action === 'ignore') continue;
     for (const e of mine) {
+      // un pendiente solo se cambia por el cargo definitivo, no por otro pendiente
+      if (e.bank_ref && p.txn.pending) continue;
       const m = store.get('merchants', e.merchant_id);
       const score = matchScore(p.txn, e, account.currency, m?.name ?? e.merchant_name ?? null);
       if (score >= MATCH_THRESHOLD) pairs.push({ p, e, score });
@@ -217,6 +219,14 @@ function markDuplicates(ctx: ImportContext, proposals: Proposal[], used: Set<str
   }
 }
 
+/**
+ * Gasto importado de esta cuenta cuando el banco aún lo tenía pendiente: el
+ * cargo definitivo llega luego con otra referencia y se concilia con él.
+ */
+export function awaitingPosting(e: Expense, account: BankAccount): boolean {
+  return !!e.pending && !e.transfer_to && !!e.bank_ref?.startsWith(`${account.id}:`);
+}
+
 function looksLikeTransferTxn(txn: BankTxn, account: BankAccount): boolean {
   // en una tarjeta, todo abono que no sea un reembolso es un pago de la tarjeta
   return looksLikeTransferText(txn.description) || (account.kind === 'credit' && txn.amount > 0 && /payment|paiement|pago/i.test(txn.description));
@@ -227,7 +237,7 @@ export function matchCandidates(ctx: ImportContext, txn: BankTxn, taken: Set<str
   const { store, account } = ctx;
   return store
     .all('expenses')
-    .filter((e) => !e.transfer_to && !e.bank_ref && !taken.has(e.id))
+    .filter((e) => ((!e.transfer_to && !e.bank_ref) || awaitingPosting(e, account)) && !taken.has(e.id))
     .map((e) => ({ e, s: matchScore(txn, e, account.currency, store.get('merchants', e.merchant_id)?.name ?? e.merchant_name ?? null) }))
     .filter((x) => x.s > 0)
     .sort((a, b) => b.s - a.s)
@@ -241,6 +251,10 @@ export interface ImportSummary {
   learned: number;
   /** De los ignorados, los que eran duplicados. */
   duplicates: number;
+  /** Movimientos que llegaron pendientes (importados o conciliados). */
+  pending: number;
+  /** Gastos pendientes que el banco ya contabilizó. */
+  settled: number;
 }
 
 /** Mediodía local del día del movimiento (el banco no da la hora). */
@@ -287,14 +301,43 @@ export function applyImport(
   opts: { newId: () => string; baseCurrency: string; now?: Date },
 ): ImportSummary {
   const { store, account } = ctx;
-  const sum: ImportSummary = { created: 0, matched: 0, ignored: 0, learned: 0, duplicates: 0 };
+  const sum: ImportSummary = { created: 0, matched: 0, ignored: 0, learned: 0, duplicates: 0, pending: 0, settled: 0 };
   const ignoredRefs = new Set(account.ignored_refs ?? []);
   const categories = new Map<string, Category>(store.all('categories').map((c) => [c.id, c]));
   const hits = new Map<string, number>();
   let lastDate = account.last_txn_date ?? null;
 
+  /** Importe del gasto según el movimiento: salida = gasto; entrada = ingreso o reembolso. */
+  const amountOf = (p: Proposal, categoryId: string | null) => {
+    const magnitude = round2(Math.abs(p.txn.amount));
+    return p.txn.amount < 0 || (categoryId && categories.get(categoryId)?.kind === 'income') ? magnitude : -magnitude;
+  };
+  /** El banco contabilizó un pendiente: deja de serlo y toma el importe definitivo (propina, gasolina...). */
+  const settle = (e: Expense, p: Proposal) => {
+    const patch: Partial<Expense> = { bank_ref: p.key, pending: null };
+    if (e.source === 'bank') {
+      const amount = amountOf(p, e.category_id);
+      if (amount !== e.amount) {
+        patch.amount = amount;
+        if (e.currency === e.base_currency) patch.amount_base = amount;
+        else if (e.fx_rate != null) patch.amount_base = round2(amount * e.fx_rate);
+      }
+    }
+    // la referencia del pendiente ya no se importa si vuelve a aparecer
+    const old = e.bank_ref?.startsWith(`${account.id}:`) ? e.bank_ref.slice(account.id.length + 1) : null;
+    if (old && old !== p.txn.ref) ignoredRefs.add(old);
+    store.update('expenses', e.id, patch);
+    sum.settled++;
+  };
+
   for (const p of proposals) {
-    if (p.done) continue;
+    if (p.done) {
+      // el mismo movimiento, que antes estaba pendiente y ahora ya no
+      const e = p.txn.pending ? undefined : store.all('expenses').find((x) => x.bank_ref === p.key && x.pending);
+      if (e) settle(e, p);
+      continue;
+    }
+    if (p.txn.pending) sum.pending++;
     if (!lastDate || p.txn.date > lastDate) lastDate = p.txn.date;
     const rule = categorizeRule(store, p);
     if (rule) hits.set(rule.id, (hits.get(rule.id) ?? 0) + 1);
@@ -310,17 +353,16 @@ export function applyImport(
     if (p.action === 'match' && p.expenseId) {
       const e = store.get('expenses', p.expenseId);
       if (!e) continue;
-      store.update('expenses', e.id, { bank_ref: p.key });
+      if (e.pending && !p.txn.pending) settle(e, p);
+      // un gasto anotado a mano que el banco aún tiene pendiente
+      else store.update('expenses', e.id, p.txn.pending ? { bank_ref: p.key, pending: true } : { bank_ref: p.key });
       sum.matched++;
       // el gasto registrado a mano enseña la categoría de este comercio
       if (e.category_id && !rule && learn(store, p, e.category_id, false, opts.newId)) sum.learned++;
       continue;
     }
 
-    const cat = p.categoryId ? categories.get(p.categoryId) : undefined;
-    const magnitude = round2(Math.abs(p.txn.amount));
-    // salida de dinero = gasto; entrada = ingreso (categoría de ingreso) o reembolso (importe negativo)
-    const amount = p.txn.amount < 0 || cat?.kind === 'income' ? magnitude : -magnitude;
+    const amount = amountOf(p, p.categoryId);
     const same = account.currency === opts.baseCurrency;
     const name = p.name.trim() || p.txn.description;
     store.insert('expenses', {
@@ -345,6 +387,7 @@ export function applyImport(
       note: p.txn.description !== name ? p.txn.description : null,
       source: 'bank',
       bank_ref: p.key,
+      ...(p.txn.pending ? { pending: true } : {}),
     });
     sum.created++;
     const corrected = p.suggested.action === 'ignore' || p.suggested.categoryId !== p.categoryId;

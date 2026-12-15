@@ -26,6 +26,16 @@ export function storeSortLookups(mine: (e: Expense) => number): SortLookups {
 
 export const sectionTitle = (s: ListSection) => (s.day ? formatDay(s.day) : `${s.icon ? s.icon + ' ' : ''}${s.title}`);
 
+/**
+ * Importes de la cabecera: lo confirmado y, aparte, lo que el banco aún tiene
+ * pendiente («en camino»).
+ */
+export function sectionAmounts(s: ListSection, currency: string): { total: string; pending?: string } {
+  const pending = Math.round(s.pending * 100) / 100;
+  if (!pending) return { total: formatMoney(s.total, currency) };
+  return { total: formatMoney(Math.round((s.total - pending) * 100) / 100, currency), pending: formatMoney(pending, currency) };
+}
+
 /** Datos que ya dice la cabecera de la sección, para no repetirlos en cada fila. */
 export const hiddenBySort = (sort: ListSort): ListField[] => (sort === 'event' ? ['event'] : sort === 'group' ? ['group'] : []);
 
@@ -63,6 +73,7 @@ export function SectionHeader({
   title,
   count,
   total,
+  pending,
   folded,
   onFold,
   prefix,
@@ -72,6 +83,8 @@ export function SectionHeader({
   title: string;
   count: number;
   total: string;
+  /** Lo pendiente en el banco, que no suma en `total`. */
+  pending?: string;
   folded: boolean;
   onFold: () => void;
   prefix?: ReactNode;
@@ -103,7 +116,15 @@ export function SectionHeader({
           {title}
           {folded ? <Text style={{ fontWeight: '400', color: colors.muted }}> · {plural(count, 'gasto', 'gastos')}</Text> : null}
         </Text>
-        <Text style={{ color: colors.muted }}>{total}</Text>
+        <Text style={{ color: colors.muted }}>
+          {total}
+          {pending ? (
+            <Text
+              style={{ opacity: 0.6, fontStyle: 'italic' }}
+              accessibilityLabel={t('{x} en camino', { x: pending })}
+            >{` + ⏳ ${pending}`}</Text>
+          ) : null}
+        </Text>
       </Pressable>
     </View>
   );
@@ -164,7 +185,7 @@ export function ExpenseSections({
             <SectionHeader
               title={sectionTitle(s)}
               count={s.data.length}
-              total={formatMoney(s.total, currency)}
+              {...sectionAmounts(s, currency)}
               folded={folded}
               onFold={() => fold.toggle(s.key)}
             />
