@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 import { showUndo } from '../components/Hint';
 import { Button, Card, colors, Muted, Row, Screen } from '../components/ui';
 import { formatShortDay, localDay } from '../lib/dates';
-import { store, useStoreVersion } from '../lib/db';
+import { store, useScreenStoreVersion } from '../lib/db';
 import { categoryName, t } from '../lib/i18n';
 import { formatMoney, plural } from '../lib/money';
 import { deletePhoto } from '../lib/photos';
@@ -12,7 +12,7 @@ import type { Expense } from '../lib/types';
 
 /** Papelera: gastos borrados en los últimos días, para recuperarlos o borrarlos para siempre. */
 export default function TrashScreen() {
-  useStoreVersion();
+  useScreenStoreVersion();
   const [confirm, setConfirm] = useState<string | null>(null);
   useEffect(() => {
     void expireTrash(store, deletePhoto);

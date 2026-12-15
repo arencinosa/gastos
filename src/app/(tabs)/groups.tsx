@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { Button, Card, colors, Field, Label, Muted, Screen, SectionTitle } from '../../components/ui';
-import { store, useStoreVersion } from '../../lib/db';
+import { store, useScreenStoreVersion } from '../../lib/db';
 import { acceptInvite, createGroup } from '../../lib/groups';
 import { activeKey } from '../../lib/keyring';
 import { formatMoney, plural } from '../../lib/money';
@@ -13,7 +13,7 @@ import { supabase } from '../../lib/supabase';
 import { t } from '../../lib/i18n';
 
 export default function GroupsScreen() {
-  useStoreVersion();
+  useScreenStoreVersion();
   const { localOnly, syncNow } = useSession();
   const groups = store.settings.groups ?? [];
   const me = store.settings.userId;

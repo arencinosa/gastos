@@ -4,7 +4,7 @@ import { Switch, Text, TextInput, View } from 'react-native';
 import { DateField } from '../components/DateField';
 import { Button, Card, Chip, ChipRow, colors, Field, Label, Muted, Row, Screen, styles } from '../components/ui';
 import { addDays, formatDay, localDay } from '../lib/dates';
-import { store, useStoreVersion } from '../lib/db';
+import { store, useScreenStoreVersion } from '../lib/db';
 import { categoryName, t } from '../lib/i18n';
 import { amountInput, formatMoney, parseAmount } from '../lib/money';
 import { frequencyLabel, nextDate, RECURRENCE_OPTIONS } from '../lib/recurring';
@@ -12,7 +12,7 @@ import type { RecurringExpense } from '../lib/types';
 
 /** Gastos recurrentes: alquiler, suscripciones, cuotas... */
 export default function RecurringScreen() {
-  useStoreVersion();
+  useScreenStoreVersion();
   const items = store
     .all('recurring')
     .sort((a, b) => Number(a.paused) - Number(b.paused) || (nextDate(a) ?? '9999').localeCompare(nextDate(b) ?? '9999'));

@@ -5,7 +5,7 @@ import { Card, colors, Muted, Screen } from '../components/ui';
 import { dimensionKey, filterExpenses, isIncome, scopeValue, type Dimension, type Scope } from '../lib/balances';
 import { formatDay } from '../lib/dates';
 import { expandSpread, mergeParts } from '../lib/spread';
-import { store, useStoreVersion } from '../lib/db';
+import { store, useScreenStoreVersion } from '../lib/db';
 import { eventAmount, eventCurrency, excludedEventIds } from '../lib/events';
 import { formatMoney, plural, round2 } from '../lib/money';
 import { categoryName, t } from '../lib/i18n';
@@ -15,7 +15,7 @@ import { categoryName, t } from '../lib/i18n';
  * Parámetros: dim y key (la fila), y los filtros del resumen (event, from, to, category).
  */
 export default function BreakdownScreen() {
-  useStoreVersion();
+  useScreenStoreVersion();
   const p = useLocalSearchParams<{
     /** Sin dim, todos los gastos (sin ingresos) de los filtros. */
     dim?: Dimension;

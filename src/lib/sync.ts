@@ -103,31 +103,41 @@ export async function pull(
   keyFor: KeyFor,
   onNew?: (expenses: Expense[]) => void,
 ): Promise<number> {
+  // Las tablas se descargan a la vez: cada una lleva su propio cursor.
+  const counts = await Promise.all(TABLES.map((t) => pullTable(sb, store, keyFor, t, onNew)));
+  return counts.reduce((a, b) => a + b, 0);
+}
+
+async function pullTable(
+  sb: SupabaseClient,
+  store: LocalStore,
+  keyFor: KeyFor,
+  t: TableName,
+  onNew?: (expenses: Expense[]) => void,
+): Promise<number> {
   let n = 0;
-  for (const t of TABLES) {
-    const cursor = store.settings.cursors[t];
-    let since = cursor ? new Date(Date.parse(cursor) - OVERLAP_MS).toISOString() : null;
-    let maxSeen = cursor ?? null;
-    for (;;) {
-      let q = sb.from(t).select(SELECT).order('synced_at', { ascending: true }).limit(PAGE);
-      if (since) q = q.gt('synced_at', since);
-      const { data, error } = await q;
-      if (isMissingTable(t, error)) break;
-      if (error) throw new Error(`Error al descargar ${t}: ${error.message}`);
-      const rows = (data ?? []) as unknown as (ServerRow & { synced_at: string })[];
-      const plain = rows.map((r) => decryptRow(t, r, keyFor)).filter((r): r is SyncRow => r != null);
-      if (onNew && t === 'expenses') onNew(plain.filter((r) => !store.get('expenses', r.id)) as Expense[]);
-      store.applyRemote(t as TableName, plain as never);
-      n += plain.length;
-      if (rows.length) {
-        const last = rows[rows.length - 1].synced_at;
-        if (!maxSeen || Date.parse(last) > Date.parse(maxSeen)) maxSeen = last;
-        since = last;
-      }
-      if (rows.length < PAGE) break;
+  const cursor = store.settings.cursors[t];
+  let since = cursor ? new Date(Date.parse(cursor) - OVERLAP_MS).toISOString() : null;
+  let maxSeen = cursor ?? null;
+  for (;;) {
+    let q = sb.from(t).select(SELECT).order('synced_at', { ascending: true }).limit(PAGE);
+    if (since) q = q.gt('synced_at', since);
+    const { data, error } = await q;
+    if (isMissingTable(t, error)) return n;
+    if (error) throw new Error(`Error al descargar ${t}: ${error.message}`);
+    const rows = (data ?? []) as unknown as (ServerRow & { synced_at: string })[];
+    const plain = rows.map((r) => decryptRow(t, r, keyFor)).filter((r): r is SyncRow => r != null);
+    if (onNew && t === 'expenses') onNew(plain.filter((r) => !store.get('expenses', r.id)) as Expense[]);
+    store.applyRemote(t, plain as never);
+    n += plain.length;
+    if (rows.length) {
+      const last = rows[rows.length - 1].synced_at;
+      if (!maxSeen || Date.parse(last) > Date.parse(maxSeen)) maxSeen = last;
+      since = last;
     }
-    if (maxSeen) store.setSettings({ cursors: { ...store.settings.cursors, [t]: maxSeen } });
+    if (rows.length < PAGE) break;
   }
+  if (maxSeen) store.setSettings({ cursors: { ...store.settings.cursors, [t]: maxSeen } });
   return n;
 }
 

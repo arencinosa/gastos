@@ -4,14 +4,10 @@ import type { ListSort } from './listSort';
 import type { TotalBudget } from './budget';
 import type { ThemePref } from './theme';
 import { mergeRow } from './merge';
+import { KvRows, PREFIX, type KV, type RowPersistence, type TableChange } from './rowStore';
 import { TABLES, type GroupInfo, type SyncRow, type TableName, type Tables } from './types';
 
-/** Almacenamiento clave-valor (AsyncStorage en la app, memoria en tests). */
-export interface KV {
-  getItem(key: string): Promise<string | null>;
-  setItem(key: string, value: string): Promise<void>;
-  removeItem(key: string): Promise<void>;
-}
+export type { KV } from './rowStore';
 
 export interface Settings {
   baseCurrency: string;
@@ -90,8 +86,6 @@ const DEFAULT_SETTINGS: Settings = {
 
 type TableState<K extends TableName> = Map<string, Tables[K]>;
 
-const PREFIX = 'gastos:v1:';
-
 /**
  * Base de datos local: toda la app lee y escribe aquí, con o sin conexión.
  * Las filas modificadas quedan marcadas como pendientes ("dirty") hasta
@@ -104,21 +98,28 @@ export class LocalStore {
   private listeners = new Set<() => void>();
   private version = 0;
   private persistTimer: ReturnType<typeof setTimeout> | null = null;
-  private changedTables = new Set<TableName | 'settings'>();
+  /** Filas cambiadas por tabla desde el último guardado. */
+  private changed = new Map<TableName, Set<string>>();
+  private settingsChanged = false;
+  /** Guardado en curso: los guardados van de uno en uno y en orden. */
+  private writing: Promise<void> = Promise.resolve();
+  private rows: RowPersistence;
   loaded = false;
 
-  constructor(private kv: KV, private now: () => Date = () => new Date()) {}
+  /** `rows` es dónde se guardan las filas (SQLite en el móvil); por defecto, `kv` con una clave por tabla. */
+  constructor(private kv: KV, private now: () => Date = () => new Date(), rows?: RowPersistence) {
+    this.rows = rows ?? new KvRows(kv);
+  }
 
   async load(): Promise<void> {
+    const [tables, s] = await Promise.all([this.rows.load(), this.kv.getItem(PREFIX + 'settings')]);
     for (const t of TABLES) {
-      const raw = await this.kv.getItem(PREFIX + t);
-      if (raw) {
-        const parsed = JSON.parse(raw) as { rows: SyncRow[]; dirty: string[] };
-        this.tables[t] = new Map(parsed.rows.map((r) => [r.id, r])) as never;
-        this.dirty[t] = new Set(parsed.dirty);
+      const d = tables[t];
+      if (d) {
+        this.tables[t] = new Map(d.rows.map((r) => [r.id, r])) as never;
+        this.dirty[t] = new Set(d.dirty);
       }
     }
-    const s = await this.kv.getItem(PREFIX + 'settings');
     if (s) this.settings = { ...DEFAULT_SETTINGS, ...JSON.parse(s) };
     this.loaded = true;
     this.emit();
@@ -136,26 +137,49 @@ export class LocalStore {
     for (const l of this.listeners) l();
   }
 
-  private schedulePersist(t: TableName | 'settings') {
-    this.changedTables.add(t);
+  /** Apunta para el próximo guardado las filas `ids` de `t` (o los ajustes). */
+  private schedulePersist(t: TableName | 'settings', ids: Iterable<string> = []) {
+    if (t === 'settings') this.settingsChanged = true;
+    else {
+      const set = this.changed.get(t) ?? new Set<string>();
+      for (const id of ids) set.add(id);
+      this.changed.set(t, set);
+    }
     if (this.persistTimer) return;
     this.persistTimer = setTimeout(() => void this.flush(), 300);
   }
 
-  /** Escribe en disco los cambios pendientes. */
-  async flush(): Promise<void> {
+  /** Escribe en disco los cambios pendientes (solo las filas que cambiaron). */
+  flush(): Promise<void> {
     if (this.persistTimer) clearTimeout(this.persistTimer);
     this.persistTimer = null;
-    const changed = [...this.changedTables];
-    this.changedTables.clear();
-    for (const t of changed) {
-      if (t === 'settings') await this.kv.setItem(PREFIX + 'settings', JSON.stringify(this.settings));
-      else
-        await this.kv.setItem(
-          PREFIX + t,
-          JSON.stringify({ rows: [...this.tables[t].values()], dirty: [...this.dirty[t]] }),
-        );
-    }
+    const changes: TableChange[] = [...this.changed].map(([t, ids]) => {
+      const put: TableChange['put'] = [];
+      const del: string[] = [];
+      for (const id of ids) {
+        const row = this.tables[t].get(id);
+        if (row) put.push({ row, dirty: this.dirty[t].has(id) });
+        else del.push(id);
+      }
+      return { table: t, put, del, whole: () => ({ rows: [...this.tables[t].values()], dirty: [...this.dirty[t]] }) };
+    });
+    this.changed.clear();
+    const settings = this.settingsChanged ? JSON.stringify(this.settings) : null;
+    this.settingsChanged = false;
+    this.writing = this.writing
+      .catch(() => undefined)
+      .then(async () => {
+        try {
+          if (changes.length) await this.rows.save(changes);
+          if (settings) await this.kv.setItem(PREFIX + 'settings', settings);
+        } catch (e) {
+          // Se vuelve a intentar en el próximo guardado.
+          for (const c of changes) this.schedulePersist(c.table, [...c.put.map((p) => p.row.id), ...c.del]);
+          if (settings) this.schedulePersist('settings');
+          throw e;
+        }
+      });
+    return this.writing;
   }
 
   // --- lectura ---------------------------------------------------------------
@@ -186,7 +210,7 @@ export class LocalStore {
     if (!full.owner_id) full.owner_id = this.settings.userId;
     this.tables[t].set(full.id, full as never);
     this.dirty[t].add(full.id);
-    this.schedulePersist(t);
+    this.schedulePersist(t, [full.id]);
     this.emit();
     return full;
   }
@@ -197,7 +221,7 @@ export class LocalStore {
     const next = { ...cur, ...patch, id, updated_at: this.now().toISOString() } as Tables[K];
     this.tables[t].set(id, next as never);
     this.dirty[t].add(id);
-    this.schedulePersist(t);
+    this.schedulePersist(t, [id]);
     this.emit();
     return next;
   }
@@ -228,7 +252,7 @@ export class LocalStore {
       const cur = this.tables[t].get(r.id);
       if (cur && cur.updated_at === r.updated_at) this.dirty[t].delete(r.id);
     }
-    this.schedulePersist(t);
+    this.schedulePersist(t, rows.map((r) => r.id));
     this.emit();
   }
 
@@ -241,7 +265,7 @@ export class LocalStore {
       if (dirty) this.dirty[t].add(remote.id);
       else this.dirty[t].delete(remote.id);
     }
-    this.schedulePersist(t);
+    this.schedulePersist(t, rows.map((r) => r.id));
     this.emit();
   }
 
@@ -262,6 +286,7 @@ export class LocalStore {
           ids.set(r.id, existing);
           this.tables[t].delete(r.id);
           this.dirty[t].delete(r.id);
+          this.schedulePersist(t, [r.id]);
         }
       }
       return ids;
@@ -294,9 +319,9 @@ export class LocalStore {
         if (Object.keys(patch).length) {
           this.tables[t].set(r.id, { ...r, ...patch } as never);
           this.dirty[t].add(r.id);
+          this.schedulePersist(t, [r.id]);
         }
       }
-      this.schedulePersist(t);
     }
     this.setSettings({ userId });
   }
@@ -308,16 +333,14 @@ export class LocalStore {
   purgeGroups(keep: Set<string>): number {
     let n = 0;
     for (const t of TABLES) {
-      let changed = false;
       for (const r of [...this.tables[t].values()]) {
         if (r.group_id && !keep.has(r.group_id)) {
           this.tables[t].delete(r.id);
           this.dirty[t].delete(r.id);
-          changed = true;
+          this.schedulePersist(t, [r.id]);
           n++;
         }
       }
-      if (changed) this.schedulePersist(t);
     }
     if (n) this.emit();
     return n;
@@ -332,10 +355,20 @@ export class LocalStore {
     for (const t of TABLES) {
       this.tables[t] = new Map() as never;
       this.dirty[t] = new Set();
-      await this.kv.removeItem(PREFIX + t);
     }
     this.settings = { ...DEFAULT_SETTINGS, baseCurrency: this.settings.baseCurrency };
-    await this.kv.setItem(PREFIX + 'settings', JSON.stringify(this.settings));
+    if (this.persistTimer) clearTimeout(this.persistTimer);
+    this.persistTimer = null;
+    this.changed.clear();
+    this.settingsChanged = false;
+    const settings = JSON.stringify(this.settings);
+    this.writing = this.writing
+      .catch(() => undefined)
+      .then(async () => {
+        await this.rows.clear();
+        await this.kv.setItem(PREFIX + 'settings', settings);
+      });
     this.emit();
+    await this.writing;
   }
 }

@@ -6,7 +6,7 @@ import { pickStatementFile, setPendingImport } from '../../lib/bankFiles';
 import { parseStatement } from '../../lib/bankFormats';
 import { institution, INSTITUTIONS } from '../../lib/banks';
 import { formatDay } from '../../lib/dates';
-import { newId, store, useStoreVersion } from '../../lib/db';
+import { newId, store, useScreenStoreVersion } from '../../lib/db';
 import { t } from '../../lib/i18n';
 import { plural } from '../../lib/money';
 import type { BankAccount, BankInstitution } from '../../lib/types';
@@ -14,7 +14,7 @@ import type { BankAccount, BankInstitution } from '../../lib/types';
 const institutionName = (id: BankInstitution) => (id === 'other' ? t('Otro banco') : institution(id).name);
 
 export default function BankAccountsScreen() {
-  useStoreVersion();
+  useScreenStoreVersion();
   const accounts = store.all('bank_accounts').sort((a, b) => a.name.localeCompare(b.name));
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);

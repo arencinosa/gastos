@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Button, Card, Chip, ChipRow, colors, Field, Label, Muted, Row, Screen } from '../../components/ui';
-import { newId, store, useStoreVersion } from '../../lib/db';
+import { newId, store, useScreenStoreVersion } from '../../lib/db';
 import { categoryName, t } from '../../lib/i18n';
 import { normalizeMerchant } from '../../lib/merchants';
 import type { BankRule } from '../../lib/types';
 
 export default function BankRulesScreen() {
-  useStoreVersion();
+  useScreenStoreVersion();
   const rules = store.all('bank_rules').sort((a, b) => b.hits - a.hits || a.pattern.localeCompare(b.pattern));
   const [editing, setEditing] = useState<string | null>(null);
 

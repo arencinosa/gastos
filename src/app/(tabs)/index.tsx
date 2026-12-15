@@ -16,7 +16,7 @@ import { formatShortRange, localDay, localMonth } from '../../lib/dates';
 import { excludedEventIds, hiddenEventIds } from '../../lib/events';
 import { buildSections, LIST_SORTS, type ListSort } from '../../lib/listSort';
 import { setSyncedPrefs } from '../../lib/prefs';
-import { store, useStoreVersion } from '../../lib/db';
+import { store, useScreenStoreVersion } from '../../lib/db';
 import { useSession } from '../../lib/session';
 import { formatMoney, plural, round2 } from '../../lib/money';
 import { myShareIn } from '../../lib/splits';
@@ -42,7 +42,7 @@ function PendingLine({ value, currency, onPress }: { value: number; currency: st
 }
 
 export default function ExpensesScreen() {
-  const v = useStoreVersion();
+  const v = useScreenStoreVersion();
   const [q, setQ] = useState('');
   const [tag, setTag] = useState<string | null>(null);
   // solo los gastos que el banco aún tiene pendientes («en camino»)

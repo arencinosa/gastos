@@ -5,7 +5,7 @@ import { Button, Card, colors, Muted, Row, Screen, styles } from '../components/
 import { budgetId, type CategoryBudgetStatus } from '../lib/budget';
 import { monthCategoryBudgets, yearCategoryBudgets } from '../lib/budgetWatch';
 import { setSyncedPrefs } from '../lib/prefs';
-import { newId, store, useStoreVersion } from '../lib/db';
+import { newId, store, useScreenStoreVersion } from '../lib/db';
 import { amountInput, formatMoney, parseAmount } from '../lib/money';
 import { requestNotifyPermission } from '../lib/notify';
 import { CATEGORY_COLORS } from '../lib/defaults';
@@ -13,7 +13,7 @@ import type { Category } from '../lib/types';
 import { categoryName, t } from '../lib/i18n';
 
 export default function CategoriesScreen() {
-  useStoreVersion();
+  useScreenStoreVersion();
   const cats = store.all('categories').sort((a, b) => a.sort_order - b.sort_order);
   const [newName, setNewName] = useState('');
   const [newIcon, setNewIcon] = useState('');

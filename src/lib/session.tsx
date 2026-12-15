@@ -168,15 +168,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      await store.load();
-      if (!supabase) {
+      // Los datos locales y la sesión guardada se leen a la vez.
+      const [, auth] = await Promise.all([store.load(), supabase?.auth.getSession()]);
+      if (!supabase || !auth) {
         seedCategoriesIfEmpty();
         upgradeCategories(store, newId);
         if (!cancelled) setReady(true);
         void syncNow();
         return;
       }
-      const { data } = await supabase.auth.getSession();
+      const { data } = auth;
       if (cancelled) return;
       setSession(data.session);
       setReady(true);

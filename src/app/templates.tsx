@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Text, View } from 'react-native';
 import { Button, Card, colors, Muted, Row, Screen } from '../components/ui';
-import { store, useStoreVersion } from '../lib/db';
+import { store, useScreenStoreVersion } from '../lib/db';
 import { categoryName, t } from '../lib/i18n';
 import { formatMoney } from '../lib/money';
 import { sortTemplates } from '../lib/templates';
@@ -9,7 +9,7 @@ import type { ExpenseTemplate } from '../lib/types';
 
 /** Plantillas de gastos que se repiten: usarlas para crear un gasto, o borrarlas. */
 export default function TemplatesScreen() {
-  useStoreVersion();
+  useScreenStoreVersion();
   const templates = sortTemplates(store.all('expense_templates'));
 
   return (

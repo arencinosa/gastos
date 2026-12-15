@@ -30,7 +30,7 @@ qué se fue el dinero: por día, mes, viaje, categoría, país, ciudad o comerci
 | Web | `react-native-web`, exportada como sitio estático de una sola página |
 | Backend | [Supabase](https://supabase.com): Postgres con seguridad por fila (RLS), Auth, Storage y Realtime |
 | Cifrado | [`@noble/ciphers`](https://github.com/paulmillr/noble-ciphers) (XChaCha20-Poly1305), [`@noble/hashes`](https://github.com/paulmillr/noble-hashes) (scrypt), [`@noble/curves`](https://github.com/paulmillr/noble-curves) (X25519) |
-| Almacenamiento local | AsyncStorage (móvil) / localStorage (web); claves en Keychain/Keystore con `expo-secure-store` |
+| Almacenamiento local | SQLite con `expo-sqlite`, una fila por registro (móvil) / localStorage (web); claves en Keychain/Keystore con `expo-secure-store` |
 | Servicios externos | [Frankfurter](https://frankfurter.dev) (tipos de cambio del BCE), OpenStreetMap ([Nominatim](https://nominatim.org) y [Photon](https://photon.komoot.io)) para lugares, jsDelivr (Tesseract y pdf.js para leer recibos) |
 | Calidad | Vitest, ESLint (`eslint-config-expo`), `tsc`, GitHub Actions |
 | Distribución | `expo export` para la web, [EAS Build](https://docs.expo.dev/build/introduction/) para el APK |
@@ -160,7 +160,8 @@ CI (`.github/workflows/ci.yml`) ejecuta en cada pull request y en `main`: `npm c
 
 - `src/app/`: pantallas (Expo Router). Pestañas: Gastos, Eventos, Grupos, Balances y Ajustes.
 - `src/components/`: componentes compartidos (selectores, hojas, editor de repartos, análisis).
-- `src/lib/store.ts`: base de datos local con cola de cambios.
+- `src/lib/store.ts`: base de datos local con cola de cambios; `src/lib/rowStore.ts` la guarda en SQLite (móvil) o
+  en el almacén clave-valor (web).
 - `src/lib/sync.ts`: sincronización y cifrado de filas; `session.tsx`: sesión, claves y avisos en tiempo real.
 - `src/lib/crypto.ts`, `keyring.ts`, `keystore.ts`: derivación de claves, cifrado y custodia de claves.
 - `src/lib/balances.ts`, `splits.ts`, `spread.ts`, `events.ts`, `csv.ts`, `money.ts`…: lógica pura, con pruebas

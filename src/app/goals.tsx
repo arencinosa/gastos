@@ -3,12 +3,12 @@ import { View } from 'react-native';
 import { GoalCard, GoalForm } from '../components/Goals';
 import { Button, Muted, Screen, SectionTitle } from '../components/ui';
 import { localDay } from '../lib/dates';
-import { store, useStoreVersion } from '../lib/db';
+import { store, useScreenStoreVersion } from '../lib/db';
 import { t } from '../lib/i18n';
 import { sortGoals } from '../lib/savings';
 
 export default function GoalsScreen() {
-  useStoreVersion();
+  useScreenStoreVersion();
   const goals = sortGoals(store.all('savings_goals'), localDay(new Date()));
   const active = goals.filter((g) => !g.archived);
   const archived = goals.filter((g) => g.archived);

@@ -1,10 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { randomUUID } from 'expo-crypto';
-import { useSyncExternalStore } from 'react';
+import { useIsFocused } from 'expo-router';
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import { createRowPersistence } from './localDb';
 import { LocalStore } from './store';
 import { getThemeVersion, subscribeTheme } from './theme';
 
-export const store = new LocalStore(AsyncStorage);
+export const store = new LocalStore(AsyncStorage, undefined, createRowPersistence(AsyncStorage));
 
 export const newId = (): string => randomUUID();
 
@@ -12,4 +14,21 @@ export const newId = (): string => randomUUID();
 export function useStoreVersion(): number {
   useSyncExternalStore(subscribeTheme, getThemeVersion, getThemeVersion);
   return useSyncExternalStore(store.subscribe, store.getVersion, store.getVersion);
+}
+
+const noSubscription = () => () => undefined;
+
+/**
+ * Como useStoreVersion, para las pantallas: mientras la pantalla no se ve
+ * (otra pestaña, o tapada por otra pantalla) no se vuelve a pintar con cada
+ * cambio, p. ej. durante la sincronización; al volver a ella se pone al día.
+ */
+export function useScreenStoreVersion(): number {
+  const focused = useIsFocused();
+  useSyncExternalStore(subscribeTheme, getThemeVersion, getThemeVersion);
+  // la versión del momento en que dejó de verse
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- se vuelve a leer al cambiar el foco
+  const frozen = useMemo(() => store.getVersion(), [focused]);
+  const getVersion = useCallback(() => (focused ? store.getVersion() : frozen), [focused, frozen]);
+  return useSyncExternalStore(focused ? store.subscribe : noSubscription, getVersion, getVersion);
 }

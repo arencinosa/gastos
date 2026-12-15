@@ -10,7 +10,7 @@ import { draftFromSplit, splitFromDraft, SplitEditor, type SplitDraft } from '..
 import { showUndo } from '../../components/Hint';
 import { Button, Card, Chip, ChipRow, colors, Field, Label, Muted, Row, Screen, styles } from '../../components/ui';
 import { addDays, combineLocal, formatDay, formatRange, isValidDay, isValidTime, localDay, localTime } from '../../lib/dates';
-import { newId, store, useStoreVersion } from '../../lib/db';
+import { newId, store, useScreenStoreVersion } from '../../lib/db';
 import { suggestEvent } from '../../lib/events';
 import { fetchRate, fxKey } from '../../lib/fx';
 import { currentPlace } from '../../lib/location';
@@ -52,7 +52,7 @@ const placeToExpense = (p: Place): ExpensePlace => ({
 });
 
 export default function ExpenseForm() {
-  const version = useStoreVersion();
+  const version = useScreenStoreVersion();
   const params = useLocalSearchParams<{ id: string; event?: string; group?: string; scan?: string; template?: string }>();
   const isNew = params.id === 'new';
   const existing = isNew ? undefined : store.get('expenses', params.id);

@@ -18,7 +18,7 @@ import { requestNotifyPermission } from '../../lib/notify';
 import { currencyForCountry, currencyLabel } from '../../lib/currencies';
 import { expensesToCsv } from '../../lib/csv';
 import { addDays, formatDay, formatRange, isValidDay, localDay } from '../../lib/dates';
-import { newId, store, useStoreVersion } from '../../lib/db';
+import { newId, store, useScreenStoreVersion } from '../../lib/db';
 import { EMOJI_SUGGESTIONS } from '../../lib/defaults';
 import { durationSummary, eventAmount, eventStatus, eventCurrency, placeKey, placeLabel, placesFromExpenses } from '../../lib/events';
 import { shareTextFile } from '../../lib/exportFile';
@@ -300,7 +300,7 @@ function PreviewImage({ b64 }: { b64: string }) {
 }
 
 export default function EventScreen() {
-  useStoreVersion();
+  useScreenStoreVersion();
   const { id } = useLocalSearchParams<{ id: string }>();
   const isNew = id === 'new';
   const ev = isNew ? undefined : store.get('events', id);

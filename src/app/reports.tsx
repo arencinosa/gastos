@@ -3,14 +3,14 @@ import { router } from 'expo-router';
 import { Fragment } from 'react';
 import { BarRow, Card, Muted, SectionTitle, Screen } from '../components/ui';
 import { formatMonth, localMonth } from '../lib/dates';
-import { store, useStoreVersion } from '../lib/db';
+import { store, useScreenStoreVersion } from '../lib/db';
 import { lang, t } from '../lib/i18n';
 import { formatMoney, plural } from '../lib/money';
 import { reportHistory } from '../lib/monthlyReport';
 
 /** Histórico de informes mensuales: todos los meses con gastos. */
 export default function ReportsScreen() {
-  useStoreVersion();
+  useScreenStoreVersion();
   const base = store.settings.baseCurrency;
   const lookups = { categories: store.map('categories'), merchants: store.map('merchants'), events: store.map('events') };
   const months = reportHistory(globalExpenses(store.all('expenses'), store.all('events')), lookups, { kind: 'me', userId: store.settings.userId }, base);
