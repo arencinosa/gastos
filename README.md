@@ -213,9 +213,37 @@ npx eas-cli@latest build -p android --profile preview      # APK de distribució
 npx eas-cli@latest build -p android --profile production   # APK de producción
 ```
 
+Para compilar en tu ordenador en lugar de en los servidores de EAS (sin esperar la cola), añade `--local`. Funciona
+en macOS y Linux; en Windows, dentro de WSL2. Antes, comprueba que tienes todo lo necesario (Node, Java 17, SDK de
+Android, sesión de Expo) con:
+
+```bash
+bash scripts/check-local-build.sh                                        # macOS, Linux o WSL
+powershell -ExecutionPolicy Bypass -File scripts\check-local-build.ps1   # Windows
+```
+
 Al terminar, EAS da un enlace para descargar e instalar el APK. Las variables de `.env` locales no se suben a EAS:
 defínelas como variables de entorno del proyecto en EAS (`npx eas-cli@latest env:create`) o en `eas.json`, o la
 app usará el proyecto por defecto.
+
+El APK se compila solo para `arm64-v8a` (todos los móviles Android actuales), con R8 y sin los recursos que no se
+usan (`expo-build-properties` en `app.json`). Así pesa bastante menos y compila antes. Un móvil o emulador de 32 bits
+o x86 no podrá instalarlo; para eso, añade su arquitectura a `buildArchs`.
+
+#### Actualizaciones sin recompilar (EAS Update)
+
+Los cambios que son solo de JavaScript (pantallas, textos, lógica) no necesitan un APK nuevo: se publican con
+EAS Update y la app los descarga al abrirse y los aplica la siguiente vez que se abre.
+
+```bash
+npx eas-cli@latest update --channel preview --environment preview --message "Qué cambia"
+npx eas-cli@latest update --channel production --environment production --message "Qué cambia"
+```
+
+Cada APK solo recibe las actualizaciones del canal de su perfil (`preview` o `production`) y de su misma versión
+nativa (`runtimeVersion` con la política `fingerprint`). Si cambias librerías nativas, permisos o plugins de
+`app.json`, la huella cambia: hay que compilar e instalar un APK nuevo, y las actualizaciones anteriores no le
+llegan. El primer APK con EAS Update hay que instalarlo a mano.
 
 ### iOS
 

@@ -62,6 +62,25 @@
         {
           "faceIDPermission": "Gastos usa Face ID para que solo tú puedas abrir la app."
         }
+      ],
+      [
+        "react-native-document-scanner-plugin",
+        {
+          "cameraPermission": "Gastos usa la cámara para fotografiar recibos y leer sus datos."
+          }
+        ],
+        [
+        "expo-build-properties",
+        {
+          "android": {
+            "buildArchs": [
+              "arm64-v8a"
+            ],
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true,
+            "useLegacyPackaging": true
+          }
+        }
       ]
     ],
     "experiments": {
@@ -71,6 +90,14 @@
       "eas": {
         "projectId": "c55fdc77-a9a2-4774-86a4-c2a5f58b87fd"
       }
+    },
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/c55fdc77-a9a2-4774-86a4-c2a5f58b87fd",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
     }
   }
 }

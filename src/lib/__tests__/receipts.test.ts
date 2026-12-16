@@ -46,6 +46,8 @@ describe('datos leídos de un recibo', () => {
       categoryId: 'c2',
       countryCode: 'CA',
       city: 'Montreal',
+      address: null,
+      postalCode: null,
       isRefund: false,
     });
   });

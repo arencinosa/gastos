@@ -20,8 +20,15 @@ export interface ReceiptReading {
   category: string | null;
   country_code: string | null;
   city: string | null;
+  /** Calle y número, y código postal, si el recibo los trae. */
+  address?: string | null;
+  postal_code?: string | null;
   is_refund: boolean;
+  /** Datos que conviene revisar: no se encontraron o no cuadran. */
+  doubts?: ReadingDoubt[];
 }
+
+export type ReadingDoubt = 'total' | 'date' | 'merchant';
 
 /** Datos del recibo listos para rellenar el formulario. */
 export interface ReceiptFields {
@@ -34,6 +41,8 @@ export interface ReceiptFields {
   categoryId: string | null;
   countryCode: string | null;
   city: string | null;
+  address: string | null;
+  postalCode: string | null;
   isRefund: boolean;
 }
 
@@ -84,6 +93,8 @@ export function toReceiptFields(
     categoryId,
     countryCode: country && /^[A-Z]{2}$/.test(country) ? country : null,
     city: clean(r.city),
+    address: clean(r.address),
+    postalCode: clean(r.postal_code)?.toUpperCase() ?? null,
     isRefund: !!r.is_refund,
   };
 }
