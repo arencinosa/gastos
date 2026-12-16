@@ -19,7 +19,7 @@ import { addDays, isValidDay, localDay } from '../../lib/dates';
 import { excludedEventIds } from '../../lib/events';
 import { daysBetween } from '../../lib/spread';
 import { monthEndForecast, personalHistory } from '../../lib/projectionData';
-import { store, useStoreVersion } from '../../lib/db';
+import { store, useScreenStoreVersion } from '../../lib/db';
 import { formatMoney, plural } from '../../lib/money';
 import { categoryName, t } from '../../lib/i18n';
 import { describeTrends, summarizeTrends } from '../../lib/trends';
@@ -60,7 +60,7 @@ function periodRange(p: Period, from: string, to: string): Pick<BalanceFilter, '
 }
 
 export default function BalancesScreen() {
-  const v = useStoreVersion();
+  const v = useScreenStoreVersion();
   const [period, setPeriod] = useState<Period>('month');
   const [from, setFrom] = useState(addDays(localDay(new Date()), -29));
   const [to, setTo] = useState(localDay(new Date()));
@@ -253,7 +253,7 @@ export default function BalancesScreen() {
 
 /** Acceso a la proyección, con lo previsto al cerrar el mes. */
 function ProjectionCard() {
-  const v = useStoreVersion();
+  const v = useScreenStoreVersion();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const forecast = useMemo(() => monthEndForecast(personalHistory().history), [v]);
   const base = store.settings.baseCurrency;

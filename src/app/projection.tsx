@@ -5,7 +5,7 @@ import Svg, { Circle, Line, Path } from 'react-native-svg';
 import { StatTile } from '../components/Analysis';
 import { BarRow, Card, Chip, ChipRow, colors, Label, Muted, Screen } from '../components/ui';
 import { formatDay, formatMonth, formatShortMonth, localDay } from '../lib/dates';
-import { useStoreVersion } from '../lib/db';
+import { useScreenStoreVersion } from '../lib/db';
 import { t } from '../lib/i18n';
 import { formatMoney, round2 } from '../lib/money';
 import { personalHistory } from '../lib/projectionData';
@@ -39,7 +39,7 @@ const REF_LABELS: Record<Reference, { title: string; hint: string }> = {
 const PAST_MONTHS = 5;
 
 export default function ProjectionScreen() {
-  const v = useStoreVersion();
+  const v = useScreenStoreVersion();
   const [horizon, setHorizon] = useState<Horizon>(0);
   const [picked, setPicked] = useState<Reference | null>(null);
   const [selectedBar, setSelectedBar] = useState<string | null>(null);

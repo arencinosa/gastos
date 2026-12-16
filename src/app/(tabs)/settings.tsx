@@ -8,7 +8,7 @@ import { notify, notifyPermission, requestNotifyPermission } from '../../lib/not
 import { Button, Card, Chip, ChipRow, colors, Field, Label, Muted, Row, Screen } from '../../components/ui';
 import { expensesToCsv } from '../../lib/csv';
 import { localDay, localTime } from '../../lib/dates';
-import { store, useStoreVersion } from '../../lib/db';
+import { store, useScreenStoreVersion } from '../../lib/db';
 import { shareTextFile } from '../../lib/exportFile';
 import { effectiveListFields, LIST_FIELD_LABELS, LIST_FIELDS_VERSION, listFieldOrder, moveField, toggleField, type ListField } from '../../lib/listFields';
 import { setSyncedPrefs } from '../../lib/prefs';
@@ -25,7 +25,7 @@ import { bioLoginAvailable, bioLoginEmail, forgetBioLogin } from '../../lib/bioL
 import { trashItems } from '../../lib/trash';
 
 export default function SettingsScreen() {
-  useStoreVersion();
+  useScreenStoreVersion();
   const { session, localOnly, syncState, lastSyncAt, syncError, syncNow, signOut, setBaseCurrency } = useSession();
   const base = store.settings.baseCurrency;
   const pending = store.pendingCount();

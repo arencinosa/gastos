@@ -4,7 +4,7 @@
 
 ## Local primero
 
-Todo se guarda primero en el dispositivo (AsyncStorage en el móvil, localStorage en la web) y la app funciona
+Todo se guarda primero en el dispositivo (SQLite en el móvil, donde cada cambio escribe solo su fila; localStorage en la web) y la app funciona
 igual sin conexión. Los cambios quedan en una cola y se suben al recuperar la conexión.
 
 ## Cómo se sincroniza

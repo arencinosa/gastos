@@ -3,7 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import { Fab } from '../../components/Fab';
 import { Card, colors, Muted, Screen, SectionTitle } from '../../components/ui';
 import { formatRange, localDay } from '../../lib/dates';
-import { store, useStoreVersion } from '../../lib/db';
+import { store, useScreenStoreVersion } from '../../lib/db';
 import { eventAmount, eventCurrency, eventStatus, type EventStatus } from '../../lib/events';
 import { flagFor } from '../../lib/places';
 import { formatMoney, plural, round2 } from '../../lib/money';
@@ -12,7 +12,7 @@ import { t } from '../../lib/i18n';
 const STATUS_LABEL: Record<EventStatus, string> = { active: 'En curso', upcoming: 'Próximos', past: 'Pasados' };
 
 export default function EventsScreen() {
-  useStoreVersion();
+  useScreenStoreVersion();
   const today = localDay(new Date());
   const base = store.settings.baseCurrency;
   const totals = new Map<string, { total: number; count: number }>();

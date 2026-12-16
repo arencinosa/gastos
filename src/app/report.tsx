@@ -5,7 +5,7 @@ import { ExpenseRow } from '../components/ExpenseRow';
 import { Button, Card, colors, Muted, Row, Screen, SectionTitle } from '../components/ui';
 import { scopeValue, type Scope } from '../lib/balances';
 import { formatMonth, localMonth } from '../lib/dates';
-import { store, useStoreVersion } from '../lib/db';
+import { store, useScreenStoreVersion } from '../lib/db';
 import { lang, t } from '../lib/i18n';
 import { formatMoney, plural } from '../lib/money';
 import { shiftMonth } from '../lib/monthlyReport';
@@ -15,7 +15,7 @@ import { useState } from 'react';
 
 /** Informe de un mes (por defecto, el anterior): tus gastos y tu parte de los compartidos. */
 export default function ReportScreen() {
-  useStoreVersion();
+  useScreenStoreVersion();
   const p = useLocalSearchParams<{ month?: string }>();
   const current = localMonth(new Date());
   const month = p.month && /^\d{4}-\d{2}$/.test(p.month) ? p.month : shiftMonth(current, -1);

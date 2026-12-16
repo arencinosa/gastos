@@ -7,7 +7,7 @@ import { getPendingImport, setPendingImport } from '../../lib/bankFiles';
 import { invertSigns } from '../../lib/bankFormats';
 import { applyImport, buildProposals, matchCandidates, type ImportSummary, type Proposal, type ProposalAction } from '../../lib/bankImport';
 import { formatDay, localDay } from '../../lib/dates';
-import { newId, store, useStoreVersion } from '../../lib/db';
+import { newId, store, useScreenStoreVersion } from '../../lib/db';
 import { categoryName, t } from '../../lib/i18n';
 import { formatMoney, plural } from '../../lib/money';
 
@@ -18,7 +18,7 @@ const SECTIONS: { action: ProposalAction; title: string; help: string }[] = [
 ];
 
 export default function BankReviewScreen() {
-  useStoreVersion();
+  useScreenStoreVersion();
   const pending = getPendingImport();
   const account = store.get('bank_accounts', pending?.accountId);
   const [inverted, setInverted] = useState(false);

@@ -6,7 +6,7 @@ import { ExpenseSections } from '../../components/ExpenseSections';
 import { Button, Card, Chip, ChipRow, colors, Field, Label, Muted, Row, Screen, SectionTitle } from '../../components/ui';
 import { goBack } from '../../lib/nav';
 import { formatDay, localDay } from '../../lib/dates';
-import { newId, store, useStoreVersion } from '../../lib/db';
+import { newId, store, useScreenStoreVersion } from '../../lib/db';
 import { createInvite, removeMember, revokeInvites, updateGroup } from '../../lib/groups';
 import { formatMoney, plural } from '../../lib/money';
 import { useSession } from '../../lib/session';
@@ -30,7 +30,7 @@ function inviteLink(code: string): string | null {
 }
 
 export default function GroupScreen() {
-  useStoreVersion();
+  useScreenStoreVersion();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { syncNow } = useSession();
   const group = store.group(id);

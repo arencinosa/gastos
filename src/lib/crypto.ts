@@ -34,16 +34,23 @@ export function toB64(bytes: Uint8Array): string {
   }
   return out;
 }
+/** Valor de cada carácter base64 por su código (más rápido que buscarlo en B64). */
+const B64_INDEX = (() => {
+  const t = new Int16Array(128).fill(-1);
+  for (let i = 0; i < B64.length; i++) t[B64.charCodeAt(i)] = i;
+  return t;
+})();
+const b64At = (s: string, i: number) => B64_INDEX[s.charCodeAt(i) & 127];
 export function fromB64(s: string): Uint8Array {
   const clean = s.replace(/=+$/, '');
   const out = new Uint8Array(Math.floor((clean.length * 3) / 4));
   let o = 0;
   for (let i = 0; i < clean.length; i += 4) {
     const n =
-      (B64.indexOf(clean[i]) << 18) |
-      (B64.indexOf(clean[i + 1]) << 12) |
-      ((i + 2 < clean.length ? B64.indexOf(clean[i + 2]) : 0) << 6) |
-      (i + 3 < clean.length ? B64.indexOf(clean[i + 3]) : 0);
+      (b64At(clean, i) << 18) |
+      (b64At(clean, i + 1) << 12) |
+      ((i + 2 < clean.length ? b64At(clean, i + 2) : 0) << 6) |
+      (i + 3 < clean.length ? b64At(clean, i + 3) : 0);
     out[o++] = (n >> 16) & 255;
     if (i + 2 < clean.length) out[o++] = (n >> 8) & 255;
     if (i + 3 < clean.length) out[o++] = n & 255;
