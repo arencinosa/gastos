@@ -103,6 +103,8 @@ const CHUNK = 200;
  */
 export class SqliteRows implements RowPersistence {
   private ready: Promise<SqlDb> | null = null;
+  /** Qué pasó en la última carga, para comprobarlo en desarrollo. */
+  lastLoad: { migratedNow: boolean; rows: number; ms: number } | null = null;
 
   constructor(private open: () => Promise<SqlDb>, private legacy: KV) {}
 
@@ -115,6 +117,7 @@ export class SqliteRows implements RowPersistence {
   }
 
   async load(): Promise<Partial<Record<TableName, TableDump>>> {
+    const t0 = Date.now();
     const db = await this.db();
     const meta = new Set((await db.getAllAsync<{ key: string }>('SELECT key FROM meta', [])).map((m) => m.key));
     const migrated = meta.has('migrated');
@@ -133,6 +136,7 @@ export class SqliteRows implements RowPersistence {
       await this.dropLegacy();
       await db.runAsync('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)', ['legacyDropped', new Date().toISOString()]);
     }
+    this.lastLoad = { migratedNow: !migrated, rows: rows.length, ms: Date.now() - t0 };
     return out;
   }
 
