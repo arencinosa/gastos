@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Text } from '../../components/Text';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
+import { Fab } from '../../components/Fab';
+import { Sheet } from '../../components/Sheet';
 import { Button, Card, colors, EmptyState, Field, Label, Muted, Screen, SectionTitle } from '../../components/ui';
 import { store, useScreenStoreVersion } from '../../lib/db';
 import { acceptInvite, createGroup } from '../../lib/groups';
@@ -76,79 +78,86 @@ export default function GroupsScreen() {
 
   const expenses = store.all('expenses');
 
+  const closeCreate = () => {
+    setCreating(false);
+    setError(null);
+  };
+
   return (
-    <Screen>
-      {!groups.length ? (
-        <EmptyState
-          icon="users"
-          title={t('Aún no hay grupos')}
-          text={t('Crea un grupo para compartir gastos con tu familia o con amigos de viaje: quién pagó, cómo se reparte y quién debe a quién.')}
-        />
-      ) : (
-        <SectionTitle>{t('Tus grupos')}</SectionTitle>
-      )}
-      {groups.map((g) => {
-        const b = groupBalance(expenses, g);
-        const mine = (me && b.net.get(me)) || 0;
-        return (
-          <Pressable key={g.id} onPress={() => router.push(`/group/${g.id}`)}>
-            <Card>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-                <Text style={{ fontSize: fs.lg, fontWeight: '700', color: colors.text, flex: 1 }}>
-                  <InlineIcon name="users" size={16} color={colors.text} /> {g.name}
-                </Text>
-                <Text style={{ fontWeight: '700', color: mine > 0 ? colors.ok : mine < 0 ? colors.danger : colors.muted }}>
-                  {mine > 0
-                    ? t('Te deben {x}', { x: formatMoney(mine, g.base_currency) })
-                    : mine < 0
-                      ? t('Debes {x}', { x: formatMoney(-mine, g.base_currency) })
-                      : t('Al día')}
-                </Text>
-              </View>
-              <Muted>
-                {g.members.map((m) => (m.user_id === me ? 'Tú' : m.display_name)).join(', ')} ·{' '}
-                {plural(b.count, 'gasto', 'gastos')} · {formatMoney(b.total, g.base_currency)}
-              </Muted>
-            </Card>
-          </Pressable>
-        );
-      })}
-
-      <Card>
-        {creating ? (
-          <>
-            <Field label={t('Nombre del grupo')} value={name} onChangeText={setName} placeholder={t('Ej. Familia, Viaje a Japón')} autoFocus />
-            <Label>{t('Moneda del grupo')}</Label>
-            <CurrencyPicker value={currency} onChange={setCurrency} suggested={[store.settings.baseCurrency, 'CAD', 'USD', 'EUR']} />
-            <Muted style={{ marginVertical: 8 }}>{t('Las deudas entre miembros se calculan en esta moneda.')}</Muted>
-            <Button title={busy === 'create' ? t('Creando…') : t('Crear grupo')} onPress={() => void create()} disabled={!!busy} />
-            <View style={{ height: 8 }} />
-            <Button kind="secondary" title={t('Cancelar')} onPress={() => setCreating(false)} />
-          </>
+    <View style={{ flex: 1 }}>
+      <Screen>
+        {!groups.length ? (
+          <EmptyState
+            icon="users"
+            title={t('Aún no hay grupos')}
+            text={t('Pulsa + para crear un grupo y compartir gastos con tu familia o con amigos de viaje: quién pagó, cómo se reparte y quién debe a quién.')}
+          />
         ) : (
-          <Button title={t('+ Crear un grupo')} onPress={() => setCreating(true)} />
+          <SectionTitle>{t('Tus grupos')}</SectionTitle>
         )}
-      </Card>
+        {groups.map((g) => {
+          const b = groupBalance(expenses, g);
+          const mine = (me && b.net.get(me)) || 0;
+          return (
+            <Pressable key={g.id} onPress={() => router.push(`/group/${g.id}`)}>
+              <Card>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                  <Text style={{ fontSize: fs.lg, fontWeight: '700', color: colors.text, flex: 1 }}>
+                    <InlineIcon name="users" size={16} color={colors.text} /> {g.name}
+                  </Text>
+                  <Text style={{ fontWeight: '700', color: mine > 0 ? colors.ok : mine < 0 ? colors.danger : colors.muted }}>
+                    {mine > 0
+                      ? t('Te deben {x}', { x: formatMoney(mine, g.base_currency) })
+                      : mine < 0
+                        ? t('Debes {x}', { x: formatMoney(-mine, g.base_currency) })
+                        : t('Al día')}
+                  </Text>
+                </View>
+                <Muted>
+                  {g.members.map((m) => (m.user_id === me ? 'Tú' : m.display_name)).join(', ')} ·{' '}
+                  {plural(b.count, 'gasto', 'gastos')} · {formatMoney(b.total, g.base_currency)}
+                </Muted>
+              </Card>
+            </Pressable>
+          );
+        })}
 
-      <Card>
-        <Label>{t('Unirme a un grupo')}</Label>
-        <Field
-          value={code}
-          onChangeText={setCode}
-          placeholder={t('Pega el código o el enlace de invitación')}
-          autoCapitalize="characters"
-          autoCorrect={false}
-        />
-        <Button
-          kind="secondary"
-          title={busy === 'join' ? t('Uniéndome…') : t('Unirme')}
-          onPress={() => void join()}
-          disabled={!!busy || !code.trim()}
-        />
-      </Card>
+        <Card>
+          <Label>{t('Unirme a un grupo')}</Label>
+          <Field
+            value={code}
+            onChangeText={setCode}
+            placeholder={t('Pega el código o el enlace de invitación')}
+            autoCapitalize="characters"
+            autoCorrect={false}
+          />
+          <Button
+            kind="secondary"
+            title={busy === 'join' ? t('Uniéndome…') : t('Unirme')}
+            onPress={() => void join()}
+            disabled={!!busy || !code.trim()}
+          />
+        </Card>
 
-      {error ? <Text style={{ color: colors.danger, marginBottom: 12 }}>{error}</Text> : null}
-      <Muted>{t('Todo lo del grupo (nombre, gastos, eventos) se cifra con una clave que solo tienen sus miembros. El servidor no puede leerlo.')}</Muted>
-    </Screen>
+        {error && !creating ? <Text style={{ color: colors.danger, marginBottom: 12 }}>{error}</Text> : null}
+        <Muted>{t('Todo lo del grupo (nombre, gastos, eventos) se cifra con una clave que solo tienen sus miembros. El servidor no puede leerlo.')}</Muted>
+      </Screen>
+      {/* el mismo botón + que en Gastos y Eventos; crear un grupo solo pide nombre y moneda, así que va en una hoja */}
+      <Fab
+        a11y={t('Nuevo grupo')}
+        onPress={() => {
+          setError(null);
+          setCreating(true);
+        }}
+      />
+      <Sheet visible={creating} title={t('Nuevo grupo')} onClose={closeCreate}>
+        <Field label={t('Nombre del grupo')} value={name} onChangeText={setName} placeholder={t('Ej. Familia, Viaje a Japón')} autoFocus />
+        <Label>{t('Moneda del grupo')}</Label>
+        <CurrencyPicker value={currency} onChange={setCurrency} suggested={[store.settings.baseCurrency, 'CAD', 'USD', 'EUR']} />
+        <Muted style={{ marginVertical: 8 }}>{t('Las deudas entre miembros se calculan en esta moneda.')}</Muted>
+        {error ? <Text style={{ color: colors.danger, marginBottom: 8 }}>{error}</Text> : null}
+        <Button title={busy === 'create' ? t('Creando…') : t('Crear grupo')} onPress={() => void create()} disabled={!!busy} />
+      </Sheet>
+    </View>
   );
 }
