@@ -91,8 +91,8 @@ cambiar (la propina, la gasolinera) o anularse. La app los reconoce por:
 - la lista de pendientes del OFX 2 (`<STMTTRNP>`);
 - una descripción que empieza por `PENDING` o `EN ATTENTE`.
 
-En la revisión llevan **⏳ Pendiente en el banco**. Al importarlos, el gasto queda marcado como pendiente: se ve más
-claro y en cursiva en las listas, con **⏳ En camino**, y se cuenta aparte de los totales (ver
+En la revisión llevan **Pendiente en el banco** (con un reloj de arena). Al importarlos, el gasto queda marcado como pendiente: se ve más
+claro y en cursiva en las listas, con **En camino**, y se cuenta aparte de los totales (ver
 [Lista de gastos](lista-de-gastos.md#totales)). Si coincide con un gasto que anotaste a mano, ese gasto pasa a pendiente.
 
 Cuando un extracto posterior trae el **cargo definitivo**, se concilia con el pendiente (aunque el banco le dé otra
