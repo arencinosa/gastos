@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { computeBalance, dailyAverage } from '../balances';
 import { daysBetween, expandSpread, mergeParts, splitAmount } from '../spread';
 import type { Expense } from '../types';
-import { seedCategoriesIfEmpty, upgradeCategories } from '../categories';
+import { addCategory, seedCategoriesIfEmpty, upgradeCategories } from '../categories';
 import { currencyForCountry } from '../currencies';
 import { DEFAULT_CATEGORIES } from '../defaults';
 import { durationSummary, eventAmount, excludedEventIds, globalExpenses, hiddenEventIds, placesFromExpenses } from '../events';
@@ -46,6 +46,25 @@ describe('categorías por defecto', () => {
     expect(names.filter((x) => x === 'Transporte')).toHaveLength(1);
     expect(names).toContain('Lavandería');
     expect(upgradeCategories(s, id)).toBe(false);
+  });
+
+  it('crear una categoría: al final, sin duplicar y restaurando una archivada', async () => {
+    const s = await newStore();
+    seedCategoriesIfEmpty(s, id);
+    const last = Math.max(...s.all('categories').map((c) => c.sort_order));
+    const gym = addCategory(s, id, { name: '  Gimnasio ', icon: '🏋️' })!;
+    expect(gym.name).toBe('Gimnasio');
+    expect(gym.sort_order).toBe(last + 1);
+    expect(gym.kind).toBeUndefined();
+    expect(addCategory(s, id, { name: 'gimnasio' })!.id).toBe(gym.id);
+    expect(addCategory(s, id, { name: '   ' })).toBeNull();
+    const bonus = addCategory(s, id, { name: 'Bono', kind: 'income' })!;
+    expect(bonus.kind).toBe('income');
+    s.update('categories', bonus.id, { archived: true });
+    const again = addCategory(s, id, { name: 'Bono' })!;
+    expect(again.id).toBe(bonus.id);
+    expect(again.archived).toBe(false);
+    expect(s.all('categories').filter((c) => c.name === 'Bono')).toHaveLength(1);
   });
 });
 

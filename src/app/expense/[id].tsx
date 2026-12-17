@@ -32,6 +32,7 @@ import type { Category, Expense, ExpenseTemplate, Place, RecurringFrequency } fr
 import { categoryName, t } from '../../lib/i18n';
 import { fs } from '../../lib/theme';
 import { Icon, InlineIcon } from '../../components/Icon';
+import { NewCategoryForm } from '../../components/NewCategory';
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
@@ -70,6 +71,7 @@ export default function ExpenseForm() {
   const [isRefund, setIsRefund] = useState(existing ? existing.amount < 0 : false);
   const [chosenCurrency, setChosenCurrency] = useState<string | null>(existing?.currency ?? null);
   const [categoryId, setCategoryId] = useState<string | null>(existing?.category_id ?? null);
+  const [addingCategory, setAddingCategory] = useState(false);
   const [merchant, setMerchant] = useState(store.get('merchants', existing?.merchant_id)?.name ?? existing?.merchant_name ?? '');
   const [merchantFocused, setMerchantFocused] = useState(false);
   const [day, setDay] = useState(existing ? localDay(existing.spent_at) : localDay(now));
@@ -739,7 +741,20 @@ export default function ExpenseForm() {
               onPress={() => setCategoryId(null)}
             />
           ) : null}
+          {addingCategory ? null : <Chip icon="plus" label={t('Nueva categoría')} onPress={() => setAddingCategory(true)} />}
         </ChipRow>
+        {addingCategory ? (
+          <View style={{ marginBottom: 12 }}>
+            <NewCategoryForm
+              autoFocus
+              onCreated={(c) => {
+                setCategoryId(c.id);
+                setAddingCategory(false);
+              }}
+              onCancel={() => setAddingCategory(false)}
+            />
+          </View>
+        ) : null}
         {incomeCats.length ? (
           <>
             <Label>{t('Ingresos')}</Label>
