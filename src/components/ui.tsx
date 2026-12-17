@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import {
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -178,6 +179,51 @@ export function GroupedRow({ first, last, children }: { first: boolean; last: bo
   );
 }
 
+/** Estado vacío de una lista: icono en un círculo, un título corto y, si hace falta, una explicación. */
+export function EmptyState({ icon, title, text }: { icon: IconName; title: string; text?: string }) {
+  return (
+    <View style={styles.empty}>
+      <View style={styles.emptyIcon}>
+        <Icon name={icon} size={26} color={colors.primary} />
+      </View>
+      <Text style={styles.emptyTitle}>{title}</Text>
+      {text ? <Text style={styles.emptyText}>{text}</Text> : null}
+    </View>
+  );
+}
+
+/** Buscador: campo con la lupa delante y una X para borrar lo escrito. */
+export function SearchField({
+  value,
+  onChangeText,
+  placeholder,
+  style,
+}: {
+  value: string;
+  onChangeText: (q: string) => void;
+  placeholder: string;
+  style?: StyleProp<ViewStyle>;
+}) {
+  return (
+    <View style={[styles.search, style]}>
+      <Icon name="search" size={18} color={colors.muted} />
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={colors.muted}
+        accessibilityLabel={placeholder}
+        style={styles.searchInput}
+      />
+      {value ? (
+        <Pressable onPress={() => onChangeText('')} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('Borrar la búsqueda')}>
+          <Icon name="x" size={18} color={colors.muted} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
 export function Row({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   return <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 8 }, style]}>{children}</View>;
 }
@@ -274,6 +320,31 @@ const makeStyles = (colors: Palette) =>
     borderColor: colors.border,
     backgroundColor: colors.card,
   },
+  empty: { alignItems: 'center', paddingVertical: space.xxl, paddingHorizontal: space.xl, gap: space.sm },
+  emptyIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: space.xs,
+  },
+  emptyTitle: { fontSize: fs.lg, fontWeight: '600', color: colors.text, textAlign: 'center' },
+  emptyText: { fontSize: fs.sm, color: colors.muted, textAlign: 'center', maxWidth: 360 },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    minHeight: 44,
+    paddingHorizontal: space.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
+  // en la web, sin el recuadro de foco del navegador: el borde del buscador ya marca el campo
+  searchInput: { flex: 1, fontSize: fs.md, color: colors.text, paddingVertical: space.sm + 2, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null) },
   groupedRow: {
     backgroundColor: colors.card,
     paddingHorizontal: space.md + 2,

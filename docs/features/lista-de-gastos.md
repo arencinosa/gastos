@@ -14,7 +14,8 @@ La pestaña **Gastos** es la pantalla de inicio.
 - **Comparación con el mes anterior**: ver [Mes anterior](#mes-anterior).
 - Los gastos de los eventos marcados [fuera de los gastos globales](eventos.md#datos-del-evento) no suman en Hoy,
   Este mes ni el análisis; si el evento además los oculta, tampoco salen en la lista.
-- **Búsqueda** por nombre, comercio, categoría, evento, ciudad o etiqueta (`#deducible`).
+- **Búsqueda** por nombre, comercio, categoría, evento, ciudad o etiqueta (`#deducible`). La X del buscador borra lo
+  escrito; si nada coincide, la lista lo dice y propone quitar el filtro.
 - **Filtro por etiqueta** bajo el orden. Ver [Etiquetas](etiquetas.md).
 - Gastos agrupados por día (o por grupo, evento, categoría o importe: ver [Ordenar](#ordenar)). Al tocar uno se
   abre para editarlo.

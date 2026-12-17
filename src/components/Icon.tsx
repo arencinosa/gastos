@@ -13,6 +13,7 @@ import Building2Icon from 'lucide-react-native/icons/building-2';
 import BusIcon from 'lucide-react-native/icons/bus';
 import CalendarIcon from 'lucide-react-native/icons/calendar';
 import TrendingDownIcon from 'lucide-react-native/icons/trending-down';
+import SearchIcon from 'lucide-react-native/icons/search';
 import SquareIcon from 'lucide-react-native/icons/square';
 import SquareCheckIcon from 'lucide-react-native/icons/square-check';
 import CameraIcon from 'lucide-react-native/icons/camera';
@@ -130,6 +131,7 @@ const ICONS = {
   partyPopper: PartyPopperIcon,
   target: TargetIcon,
   square: SquareIcon,
+  search: SearchIcon,
   squareCheck: SquareCheckIcon,
 } satisfies Record<string, ComponentType<LucideProps>>;
 
