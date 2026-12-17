@@ -78,6 +78,7 @@ import WashingMachineIcon from 'lucide-react-native/icons/washing-machine';
 import WineIcon from 'lucide-react-native/icons/wine';
 import XIcon from 'lucide-react-native/icons/x';
 import { Text } from './Text';
+import type { ListField } from '../lib/listFields';
 import { colors } from '../lib/theme';
 
 /**
@@ -133,6 +134,15 @@ const ICONS = {
 } satisfies Record<string, ComponentType<LucideProps>>;
 
 export type IconName = keyof typeof ICONS;
+
+/** Datos de la lista de gastos que se muestran con un ícono (ver lib/listFields). */
+export const LIST_FIELD_ICONS: Partial<Record<ListField, IconName>> = {
+  group: 'users',
+  paidBy: 'card',
+  myShare: 'user',
+  spread: 'spread',
+  noAverage: 'noAverage',
+};
 
 /** Emojis de las categorías, eventos y objetivos que tienen un icono de línea equivalente. */
 const EMOJI_ICONS: Record<string, ComponentType<LucideProps>> = {

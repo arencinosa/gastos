@@ -90,8 +90,8 @@ lista se aplica a todos los gastos, personales y compartidos. La preferencia se 
 | Grupo (icono de personas) | Solo en gastos compartidos |
 | Quién pagó (icono de tarjeta) | Solo en gastos compartidos («tú» si fuiste tú) |
 | Tu parte (icono de persona) | Solo en gastos compartidos |
-| ↔ Días repartidos | Solo si el gasto se reparte en varios días |
-| ⊘ Fuera del promedio diario | Solo si no cuenta en el promedio |
+| Días repartidos (icono de flechas) | Solo si el gasto se reparte en varios días |
+| Fuera del promedio diario (círculo tachado) | Solo si no cuenta en el promedio |
 | Nota, etiquetas, lugar (con bandera), categoría, comercio, evento, hora, importe en otra moneda | Si el gasto lo tiene |
 
 Por defecto se muestra todo menos la hora, con los datos del grupo y los íconos primero. Quien ya había elegido su

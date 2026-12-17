@@ -14,13 +14,13 @@ export type ListField =
   | 'time'
   | 'currency';
 
-/** Los que se muestran como ícono: el texto explica qué significa cada uno en Ajustes. */
+/** Nombre de cada dato en Ajustes (los que se muestran como ícono llevan el ícono al lado, ver LIST_FIELD_ICONS). */
 export const LIST_FIELD_LABELS: Record<ListField, string> = {
-  group: '👥 Grupo',
-  paidBy: '💳 Quién pagó',
-  myShare: '👤 Tu parte',
-  spread: '↔ Días repartidos',
-  noAverage: '⊘ Fuera del promedio diario',
+  group: 'Grupo',
+  paidBy: 'Quién pagó',
+  myShare: 'Tu parte',
+  spread: 'Días repartidos',
+  noAverage: 'Fuera del promedio diario',
   note: 'Nota',
   tags: 'Etiquetas',
   place: 'Lugar',
@@ -55,7 +55,7 @@ export const DEFAULT_LIST_FIELDS: ListField[] = ALL_LIST_FIELDS.filter((f) => f 
 
 /**
  * Versión de la lista de datos. En la 1 los datos del grupo y los íconos
- * ↔ y ⊘ se mostraban siempre, fuera de la lista; en la 2 no había etiquetas.
+ * de días repartidos y fuera del promedio se mostraban siempre, fuera de la lista; en la 2 no había etiquetas.
  */
 export const LIST_FIELDS_VERSION = 3;
 const ADDED_IN_V2: ListField[] = ['group', 'paidBy', 'myShare', 'spread', 'noAverage'];
