@@ -50,6 +50,8 @@ export interface TripEvent extends SyncRow {
   base_currency: string | null;
   note: string | null;
   icon?: string | null;
+  /** Tipo de evento (negocio, turismo, fiesta…): sirve para reconocerlo y filtrar la lista. */
+  kind?: EventKind | null;
   /** Foto cifrada en Supabase Storage. */
   photo_id?: string | null;
   places?: Place[];
@@ -60,6 +62,10 @@ export interface TripEvent extends SyncRow {
   /** Además, sus gastos no aparecen en la lista de Gastos (siguen en el evento). */
   hide_from_list?: boolean | null;
 }
+
+/** Tipos de evento. El orden es el de los selectores. */
+export const EVENT_KINDS = ['business', 'tourism', 'vacation', 'party', 'workshop', 'conference', 'family', 'sport'] as const;
+export type EventKind = (typeof EVENT_KINDS)[number];
 
 /** Límite de un evento. Se reparte por igual entre sus días salvo los ajustados a mano. */
 export interface EventBudget {

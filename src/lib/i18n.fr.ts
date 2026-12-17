@@ -937,4 +937,12 @@ export const FR: Record<string, string> = {
   "Prueba con otras palabras o quita el filtro.": "Essayez d’autres mots ou retirez le filtre.",
   "Aún no hay eventos": "Aucun événement pour l’instant",
   "Aún no hay grupos": "Aucun groupe pour l’instant",
+  "Negocio": "Affaires",
+  "Turismo": "Tourisme",
+  "Vacaciones": "Vacances",
+  "Fiesta": "Fête",
+  "Taller": "Atelier",
+  "Congreso": "Congrès",
+  "Familia": "Famille",
+  "Deporte": "Sport",
 };

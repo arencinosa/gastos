@@ -21,17 +21,17 @@ import { expensesToCsv } from '../../lib/csv';
 import { addDays, formatDay, formatRange, isValidDay, localDay } from '../../lib/dates';
 import { newId, store, useScreenStoreVersion } from '../../lib/db';
 import { EMOJI_SUGGESTIONS } from '../../lib/defaults';
-import { durationSummary, eventAmount, eventStatus, eventCurrency, placeKey, placeLabel, placesFromExpenses } from '../../lib/events';
+import { durationSummary, EVENT_KIND_LABEL, eventAmount, eventKind, eventKindLabel, eventStatus, eventCurrency, placeKey, placeLabel, placesFromExpenses } from '../../lib/events';
 import { shareTextFile } from '../../lib/exportFile';
 import { formatMoney, parseAmount, plural, round2 } from '../../lib/money';
 import { shareFraction } from '../../lib/splits';
 import { deletePhoto, photoBase64, pickPhoto, savePhoto } from '../../lib/photos';
 import { flagFor } from '../../lib/places';
 import { fillMissingRates } from '../../lib/sync';
-import type { Place, TripEvent } from '../../lib/types';
+import { EVENT_KINDS, type EventKind, type Place, type TripEvent } from '../../lib/types';
 import { t } from '../../lib/i18n';
 import { fs, radius } from '../../lib/theme';
-import { CategoryBadge, iconForEmoji, InlineIcon } from '../../components/Icon';
+import { CategoryBadge, EVENT_KIND_ICONS, iconForEmoji, InlineIcon } from '../../components/Icon';
 
 /** Sugerencias de ícono, sin repetir las que se dibujan con el mismo icono de línea. */
 const SUGGESTIONS = EMOJI_SUGGESTIONS.filter(
@@ -57,6 +57,7 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
   const today = localDay(new Date());
   const [name, setName] = useState(ev?.name ?? '');
   const [icon, setIcon] = useState(ev?.icon ?? '');
+  const [kind, setKind] = useState<EventKind | null>(ev ? eventKind(ev) : null);
   const [start, setStart] = useState(ev?.start_date ?? today);
   const [end, setEnd] = useState(ev?.end_date ?? addDays(today, 7));
   const [currency, setCurrency] = useState<string | null>(ev?.base_currency ?? null);
@@ -119,6 +120,7 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
     const data = {
       name: name.trim(),
       icon: icon.trim() || null,
+      kind,
       start_date: start,
       end_date: end,
       base_currency: currency,
@@ -169,6 +171,18 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
             >
               <CategoryBadge emoji={e} color={icon === e ? colors.primary : colors.muted} size={40} />
             </Pressable>
+          ))}
+        </ChipRow>
+        <Label>{t('Tipo')}</Label>
+        <ChipRow>
+          {EVENT_KINDS.map((k) => (
+            <Chip
+              key={k}
+              label={t(EVENT_KIND_LABEL[k])}
+              icon={EVENT_KIND_ICONS[k]}
+              selected={kind === k}
+              onPress={() => setKind(kind === k ? null : k)}
+            />
           ))}
         </ChipRow>
         <Row style={{ alignItems: 'flex-start' }}>
@@ -279,9 +293,9 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
               <PreviewImage b64={photo.b64} />
             </View>
           </View>
-        ) : photo.id && ev?.owner_id ? (
+        ) : photo.id && ev ? (
           <View style={{ marginBottom: 8 }}>
-            <EventPhoto photoId={photo.id} ownerId={ev.owner_id} groupId={ev.group_id} height={160} />
+            <EventPhoto photoId={photo.id} ownerId={ev.owner_id ?? ''} groupId={ev.group_id} height={160} />
           </View>
         ) : null}
         <Row>
@@ -393,12 +407,18 @@ export default function EventScreen() {
   return (
     <Screen>
       <Stack.Screen options={{ title: ev.name }} />
-      {ev.photo_id && ev.owner_id ? (
+      {ev.photo_id ? (
         <View style={{ marginBottom: 12 }}>
-          <EventPhoto photoId={ev.photo_id} ownerId={ev.owner_id} groupId={ev.group_id} />
+          {/* sin cuenta (modo local) el evento no tiene dueño: la foto está solo en el dispositivo */}
+          <EventPhoto photoId={ev.photo_id} ownerId={ev.owner_id ?? ''} groupId={ev.group_id} />
         </View>
       ) : null}
       <Card>
+        {eventKind(ev) ? (
+          <Text style={{ color: colors.text, fontWeight: '600', marginBottom: 4 }}>
+            <InlineIcon name={EVENT_KIND_ICONS[eventKind(ev)!]} size={14} color={colors.text} /> {eventKindLabel(ev)}
+          </Text>
+        ) : null}
         <Muted>
           {formatRange(ev.start_date, ev.end_date)} · {durationSummary(ev.start_date, ev.end_date)} · {currencyLabel(cur)}
         </Muted>

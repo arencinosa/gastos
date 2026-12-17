@@ -937,4 +937,12 @@ export const EN: Record<string, string> = {
   "Prueba con otras palabras o quita el filtro.": "Try other words or clear the filter.",
   "Aún no hay eventos": "No events yet",
   "Aún no hay grupos": "No groups yet",
+  "Negocio": "Business",
+  "Turismo": "Tourism",
+  "Vacaciones": "Vacation",
+  "Fiesta": "Party",
+  "Taller": "Workshop",
+  "Congreso": "Conference",
+  "Familia": "Family",
+  "Deporte": "Sport",
 };
