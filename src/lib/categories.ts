@@ -1,6 +1,6 @@
 import { CATEGORIES_VERSION, CATEGORY_COLORS, CATEGORY_RENAMES, DEFAULT_CATEGORIES } from './defaults';
-import { categoryName } from './i18n';
-import type { Category, CategoryKind } from './types';
+import { categoryName, type Lang } from './i18n';
+import type { Category, CategoryKind, CategoryNames } from './types';
 import type { LocalStore } from './store';
 
 /** Crea las categorías por defecto si no hay ninguna. */
@@ -42,7 +42,7 @@ export function upgradeCategories(store: LocalStore, newId: () => string): boole
 export function addCategory(
   store: LocalStore,
   newId: () => string,
-  input: { name: string; icon?: string | null; kind?: CategoryKind },
+  input: { name: string; names?: CategoryNames | null; icon?: string | null; kind?: CategoryKind },
 ): Category | null {
   const name = input.name.trim();
   if (!name) return null;
@@ -55,6 +55,7 @@ export function addCategory(
   return store.insert('categories', {
     id: newId(),
     name,
+    names: input.names ?? null,
     icon: input.icon?.trim() || null,
     color: nextCategoryColor(all.length),
     sort_order: Math.max(-1, ...all.map((c) => c.sort_order)) + 1,
@@ -66,4 +67,11 @@ export function addCategory(
 /** Color que recibe la siguiente categoría nueva (va rotando por la paleta). */
 export function nextCategoryColor(count: number): string {
   return CATEGORY_COLORS[count % CATEGORY_COLORS.length];
+}
+
+/** Solo las traducciones escritas (sin el español, que va en `name`); null si no hay ninguna. */
+export function namesOf(typed: Partial<Record<Lang, string>>): CategoryNames | null {
+  const out: CategoryNames = {};
+  for (const l of ['en', 'fr'] as const) if (typed[l]?.trim()) out[l] = typed[l]!.trim();
+  return Object.keys(out).length ? out : null;
 }

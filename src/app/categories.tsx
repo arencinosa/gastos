@@ -11,10 +11,12 @@ import { amountInput, formatMoney, parseAmount } from '../lib/money';
 import { requestNotifyPermission } from '../lib/notify';
 import { CATEGORY_COLORS } from '../lib/defaults';
 import type { Category } from '../lib/types';
-import { categoryName, t } from '../lib/i18n';
+import { autoCategoryName, lang, t, type Lang } from '../lib/i18n';
 import { fs } from '../lib/theme';
 import { IconButton, IconChoices } from '../components/IconPicker';
 import { NewCategoryForm } from '../components/NewCategory';
+import { LangField, otherLangs, TranslateToggle } from '../components/CategoryTranslations';
+import { namesOf } from '../lib/categories';
 
 export default function CategoriesScreen() {
   useScreenStoreVersion();
@@ -81,11 +83,14 @@ function CategoryRow({
   last: boolean;
   onMove: (d: -1 | 1) => void;
 }) {
-  const [name, setName] = useState(categoryName(c));
+  const here = lang();
+  const [name, setName] = useState(nameIn(c, here));
   const [picking, setPicking] = useState(false);
+  const [translating, setTranslating] = useState(false);
   const base = store.settings.baseCurrency;
   const commit = () => {
-    if (name.trim() && name.trim() !== categoryName(c)) store.update('categories', c.id, { name: name.trim() });
+    if (!name.trim()) return setName(nameIn(c, here));
+    setNameIn(c, here, name);
   };
   return (
     <Card style={{ opacity: c.archived ? 0.55 : 1 }}>
@@ -93,6 +98,14 @@ function CategoryRow({
         <IconButton emoji={c.icon} color={c.color} open={picking} onPress={() => setPicking((o) => !o)} />
         <TextInput value={name} onChangeText={setName} onBlur={commit} onSubmitEditing={commit} style={[styles.input, { flex: 1 }]} />
       </Row>
+      <TranslateToggle open={translating} onPress={() => setTranslating((o) => !o)} />
+      {translating ? (
+        <View>
+          {otherLangs().map((l) => (
+            <CategoryLangField key={l} c={c} l={l} />
+          ))}
+        </View>
+      ) : null}
       {picking ? (
         <IconChoices
           value={c.icon}
@@ -212,5 +225,41 @@ function BudgetField({
         </View>
       ) : null}
     </View>
+  );
+}
+
+/** El nombre escrito para `l` (en español, el nombre; en otro idioma, su traducción o la automática). */
+function nameIn(c: Category, l: Lang): string {
+  return l === 'es' ? c.name : c.names?.[l]?.trim() || autoCategoryName(c.name, l);
+}
+
+/** Guarda el nombre en `l`. Una traducción igual a la automática no se guarda: así sigue al nombre. */
+function setNameIn(c: Category, l: Lang, value: string) {
+  const v = value.trim();
+  if (l === 'es') {
+    if (v && v !== c.name) store.update('categories', c.id, { name: v });
+    return;
+  }
+  const current = c.names?.[l]?.trim() ?? '';
+  const next = v === autoCategoryName(c.name, l) ? '' : v;
+  if (next === current) return;
+  store.update('categories', c.id, { names: namesOf({ ...c.names, [l]: next }) });
+}
+
+function CategoryLangField({ c, l }: { c: Category; l: Lang }) {
+  // en español siempre hay nombre; en los demás, vacío = traducción automática (o el nombre tal cual)
+  const written = l === 'es' ? c.name : (c.names?.[l]?.trim() ?? '');
+  const [value, setValue] = useState(written);
+  return (
+    <LangField
+      l={l}
+      value={value}
+      placeholder={l === 'es' ? '' : autoCategoryName(c.name, l)}
+      onChange={setValue}
+      onCommit={() => {
+        if (l === 'es' && !value.trim()) return setValue(c.name);
+        setNameIn(c, l, value);
+      }}
+    />
   );
 }

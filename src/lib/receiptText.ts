@@ -377,6 +377,38 @@ function findMerchant(lines: string[], hints: TextHints): string | null {
   return null;
 }
 
+/* ------------------------------- reembolso -------------------------------- */
+
+const REFUND_WORDS = words('refund(ed)?|return(ed)?|remboursement|rembours[ée]e?|retour|devoluci[óo]n|devuelto|reembolso|reintegro');
+/**
+ * Palabras de las condiciones de devolución que traen casi todos los recibos al
+ * pie ("No se admiten devoluciones", "Retour accepté sous 30 jours",
+ * "Return policy"): no dicen que la compra sea un reembolso.
+ */
+const REFUND_POLICY = words(
+  'policy|politique|pol[íi]tica|conditions?|condiciones|days?|jours?|d[íi]as?|within|dans|sous|durante|plazo|' +
+    'no|non|ne|aucun|ni|sin|sans|without|accept(ed|[ée]e?s?)?|admit(e|en)?|aceptan?|permitid[oa]s?|' +
+    'keep|conserv(er|ez|e)|guard[ea]|required|requis|obligatoire|necesari[oa]|original|exchange|[ée]change|cambio|' +
+    'only|seulement|solo|[úu]nicamente|please|veuillez|favor|www|http|valid|valable|v[áa]lid[oa]|may|peut|puede',
+);
+
+/**
+ * Si el recibo es de un reembolso: un título con la palabra sola ("DEVOLUCIÓN",
+ * "REFUND"), una línea con la palabra y un importe ("Remboursement 12,50 $") o
+ * un total negativo. Las condiciones de devolución del pie no cuentan. En un
+ * correo vale también el asunto ("Your refund from ...").
+ */
+function findRefund(lines: string[], subject?: string | null): boolean {
+  if (subject && REFUND_WORDS.test(subject) && !REFUND_POLICY.test(subject)) return true;
+  for (const l of lines) {
+    if (TOTAL_WORDS.test(l) && !NOT_TOTAL.test(l) && amountsIn(l).some((n) => n < 0)) return true;
+    if (!REFUND_WORDS.test(l) || REFUND_POLICY.test(l)) continue;
+    const wordCount = (l.match(/\p{L}+/gu) ?? []).length;
+    if (wordCount <= 3 || amountsIn(l).some((n) => n !== 0)) return true;
+  }
+  return false;
+}
+
 /* ------------------------------- categoría -------------------------------- */
 
 const CATEGORY_HINTS: [RegExp, string][] = [
@@ -432,7 +464,7 @@ export function parseReceiptText(raw: string, hints: TextHints): ReceiptReading 
     // sin cleanLine, que quitaría el número del final ("Calle Mayor 12")
     address: findStreet(text.split('\n').map((l) => l.trim()).filter(Boolean)),
     postal_code: findPostalCode(all, country),
-    is_refund: words('refund|remboursement|rembours[ée]|devoluci[óo]n|reembolso|retour').test(all),
+    is_refund: findRefund(fixedLines, hints.subject),
     doubts,
   };
 }

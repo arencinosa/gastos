@@ -65,6 +65,8 @@ describe('categorías por defecto', () => {
     expect(again.id).toBe(bonus.id);
     expect(again.archived).toBe(false);
     expect(s.all('categories').filter((c) => c.name === 'Bono')).toHaveLength(1);
+    const pet = addCategory(s, id, { name: 'Mascotas', names: { en: 'Pets' } })!;
+    expect(pet.names).toEqual({ en: 'Pets' });
   });
 });
 

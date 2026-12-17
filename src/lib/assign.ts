@@ -67,7 +67,7 @@ export function groupPatch(
     group_fx_rate: null,
     amount_group: null,
     // los demás miembros no tienen tus categorías ni tus comercios: se copia el nombre
-    category_snapshot: cat ? { name: cat.name, icon: cat.icon, color: cat.color } : (e.category_snapshot ?? null),
+    category_snapshot: cat ? { name: cat.name, names: cat.names ?? null, icon: cat.icon, color: cat.color } : (e.category_snapshot ?? null),
     merchant_name: lookup.merchant(e.merchant_id) ?? e.merchant_name ?? null,
   };
 }

@@ -22,7 +22,14 @@ export interface Category extends SyncRow {
   budget?: number | null;
   /** Presupuesto anual en la moneda principal; viaja cifrado dentro de la categoría. */
   budget_year?: number | null;
+  /**
+   * Nombre en otros idiomas, si el usuario lo escribió. En español se usa `name`;
+   * sin traducción, se usa el diccionario (categorías por defecto) o `name` tal cual.
+   */
+  names?: CategoryNames | null;
 }
+
+export type CategoryNames = Partial<Record<'en' | 'fr', string>>;
 
 export interface Merchant extends SyncRow {
   name: string;
@@ -133,7 +140,7 @@ export interface Expense extends SyncRow {
   group_fx_rate?: number | null;
   amount_group?: number | null;
   /** Copia de la categoría y del comercio: los demás miembros no ven tus categorías. */
-  category_snapshot?: { name: string; icon: string | null; color: string | null } | null;
+  category_snapshot?: { name: string; names?: CategoryNames | null; icon: string | null; color: string | null } | null;
   merchant_name?: string | null;
   /** Repartir el importe a partes iguales en N días seguidos desde spent_at (p. ej. alojamiento). */
   spread_days?: number | null;

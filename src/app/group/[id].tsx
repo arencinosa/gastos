@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Platform, Pressable, Share, View } from 'react-native';
 import { Text } from '../../components/Text';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
+import { Analysis } from '../../components/Analysis';
 import { ExpenseSections } from '../../components/ExpenseSections';
 import { Button, Card, Chip, ChipRow, colors, Field, Label, Muted, Row, Screen, SectionTitle } from '../../components/ui';
 import { goBack } from '../../lib/nav';
@@ -283,6 +284,26 @@ export default function GroupScreen() {
               <Chip key={ev.id} label={ev.name} emoji={ev.icon ?? '🧳'} onPress={() => router.push(`/event/${ev.id}`)} />
             ))}
           </ChipRow>
+        </Card>
+      ) : null}
+
+      {expenses.length ? (
+        <Card>
+          {/* el mismo análisis que en Gastos y Eventos, con todos los gastos del grupo en su moneda */}
+          <Analysis
+            expenses={expenses}
+            lookups={{ categories: store.map('categories'), merchants: store.map('merchants'), events: store.map('events') }}
+            currency={cur}
+            valueOf={(e) => groupAmount(e, cur)}
+            options={[
+              { dim: 'category', label: t('Categoría') },
+              { dim: 'event', label: t('Evento') },
+              { dim: 'month', label: t('Mes') },
+              { dim: 'merchant', label: t('Comercio') },
+              { dim: 'country', label: t('País') },
+            ]}
+            onOpen={(dim, key, label) => router.push({ pathname: '/breakdown', params: { dim, key, label, scope: group.id } })}
+          />
         </Card>
       ) : null}
 
