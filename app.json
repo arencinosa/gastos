@@ -40,7 +40,13 @@
     "plugins": [
       "expo-router",
       "expo-sharing",
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#1F6FEB"
+        }
+      ],
       [
         "expo-location",
         {

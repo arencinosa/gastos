@@ -55,6 +55,8 @@ gastos y para cada [categoría](categorias.md).
   año nuevo, se vuelve a avisar. Los avisos anuales se recuerdan todo el año (los demás, 60 días).
 - En el móvil, notificación del sistema (`expo-notifications`, funciona en Expo Go); en la web, notificación del
   navegador. Tocarla abre el evento, o los gastos del presupuesto en el mes o el año.
+- En Android, la notificación lleva en la barra de estado el logo como una moneda maciza (`assets/notification-icon.png`,
+  hecho a partir de `assets/notification-icon.svg`), y en el panel de notificaciones se tiñe del azul de la app.
 - Como los datos están cifrados de extremo a extremo, los avisos se calculan en cada dispositivo: llegan con la app
   abierta o al abrirla, también por cambios sincronizados de otros miembros del grupo.
 - Se desactivan en **Ajustes → Avisos de límites**.
