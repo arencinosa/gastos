@@ -61,7 +61,7 @@ describe('categorías por defecto', () => {
     const byName = new Map(s.all('categories').map((c) => [c.name, c]));
     expect(byName.has('Vuelos')).toBe(false);
     expect(s.all('categories').filter((c) => c.name.toLowerCase() === 'gasolina').map((c) => c.id)).toEqual(['mine']);
-    for (const n of ['Bares', 'Cabaret', 'Medicamentos', 'Souvenirs', 'Misceláneas', 'Parqueo', 'Peajes', 'Vestimenta', 'Auto', 'Mantenimiento', 'Hospital', 'Servicios', 'Taxis'])
+    for (const n of ['Bares', 'Vida nocturna', 'Medicamentos', 'Souvenirs', 'Misceláneas', 'Estacionamiento', 'Peajes', 'Ropa', 'Vehículo', 'Mantenimiento', 'Salud', 'Servicios', 'Taxis'])
       expect(byName.get(n)?.sort_order).toBeGreaterThan(7);
     expect(byName.get('Otros gastos')?.sort_order).toBe(3);
     expect(byName.get('Bares')!.sort_order).toBeLessThan(byName.get('Misceláneas')!.sort_order);
