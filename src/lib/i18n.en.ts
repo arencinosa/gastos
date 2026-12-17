@@ -289,6 +289,7 @@ export const EN: Record<string, string> = {
   "Olvidé mi contraseña": "I forgot my password",
   "Opcional": "Optional",
   "Otros ({n})": "Other ({n})",
+  "Agrupar los pequeños en «Otros»": "Group the small ones into “Other”",
   "Pago para saldar deudas": "Payment to settle up",
   "Pagos registrados": "Recorded payments",
   "Pagó": "Paid by",
