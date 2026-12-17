@@ -68,6 +68,20 @@ export function formatDay(day: string): string {
   return `${WEEKDAYS[dt.getDay()]} ${d} ${MONTHS[m - 1]} ${y}`;
 }
 
+/** El mes `n` meses antes o después («2026-12», -1 → «2026-11»). */
+export function addMonths(month: string, n: number): string {
+  const [y, m] = month.split('-').map(Number);
+  const d = new Date(y, m - 1 + n, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+/** Días de un mes: del 1 al último, o hasta hoy si es el mes en curso. */
+export function monthDays(month: string, today: string): { from: string; to: string } {
+  const [y, m] = month.split('-').map(Number);
+  const last = `${month}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`;
+  return { from: `${month}-01`, to: today.startsWith(month) ? today : last };
+}
+
 export function formatMonth(month: string): string {
   const [y, m] = month.split('-').map(Number);
   const long = lang() === 'en' ? MONTHS_LONG_EN : lang() === 'fr' ? MONTHS_LONG_FR : MONTHS_LONG;

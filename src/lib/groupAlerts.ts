@@ -1,6 +1,6 @@
 import { formatMoney } from './money';
 import { memberName, myShareIn } from './splits';
-import { t } from './i18n';
+import { categoryName, t } from './i18n';
 import type { Expense, GroupInfo } from './types';
 
 /**
@@ -62,7 +62,7 @@ export function groupExpenseAlerts(fresh: Expense[], ctx: GroupAlertContext): Gr
     }
     for (const e of list.sort((a, b) => a.created_at.localeCompare(b.created_at))) {
       const who = memberName(group, e.owner_id, ctx.me);
-      const what = e.name || e.merchant_name || (e.category_snapshot?.name ?? t('un gasto'));
+      const what = e.name || e.merchant_name || (e.category_snapshot ? categoryName(e.category_snapshot) : t('un gasto'));
       const amount = formatMoney(e.amount, e.currency);
       const mine = myShareIn(e, ctx.me, e.currency);
       const body = e.transfer_to

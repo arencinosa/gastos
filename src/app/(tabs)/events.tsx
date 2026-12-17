@@ -104,7 +104,7 @@ export default function EventsScreen() {
                         </Muted>
                         {(ev.places ?? []).length ? (
                           <Text style={{ color: colors.muted, fontSize: fs.sm }} numberOfLines={1}>
-                            {(ev.places ?? []).map((p) => `${flagFor(p.country_code, p.country)} ${p.name}`).join(', ')}
+                            {[...new Set((ev.places ?? []).map((p) => `${flagFor(p.country_code, p.country)} ${p.name}`))].join(', ')}
                           </Text>
                         ) : null}
                       </View>

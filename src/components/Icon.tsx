@@ -21,6 +21,7 @@ import CarIcon from 'lucide-react-native/icons/car';
 import ChartColumnIcon from 'lucide-react-native/icons/chart-column';
 import CheckIcon from 'lucide-react-native/icons/check';
 import ChevronDownIcon from 'lucide-react-native/icons/chevron-down';
+import ChevronLeftIcon from 'lucide-react-native/icons/chevron-left';
 import ChevronRightIcon from 'lucide-react-native/icons/chevron-right';
 import ChevronUpIcon from 'lucide-react-native/icons/chevron-up';
 import ChevronsLeftIcon from 'lucide-react-native/icons/chevrons-left';
@@ -96,6 +97,7 @@ const ICONS = {
   chart: ChartColumnIcon,
   settings: SettingsIcon,
   chevronDown: ChevronDownIcon,
+  chevronLeft: ChevronLeftIcon,
   chevronRight: ChevronRightIcon,
   chevronUp: ChevronUpIcon,
   chevronsLeft: ChevronsLeftIcon,

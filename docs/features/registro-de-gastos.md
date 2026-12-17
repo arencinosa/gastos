@@ -9,10 +9,10 @@ o se puede completar después.
 
 | Campo | Detalle |
 | --- | --- |
-| Nombre | Lo principal en las listas. Autocompleta con nombres usados antes. |
+| Nombre | Lo principal en las listas. Autocompleta con nombres usados antes. A su izquierda está el ícono de la categoría elegida. |
 | Importe | Los **reembolsos** se anotan como importes negativos. |
 | Moneda | Selector con banderas. Ver [Varias monedas](monedas.md). |
-| Categoría | Ver [Categorías](categorias.md). Se propone la última usada con el mismo comercio. |
+| Categoría | Se elige pulsando el ícono junto al nombre, que despliega la lista. Ver [Categorías](categorias.md). Se propone la última usada con el mismo comercio. |
 | Comercio | Con autocompletado. Las variantes del mismo comercio ("MERCADONA 1234", "Mercadona") se agrupan. |
 | Fecha y hora | Calendario y reloj del sistema. |
 | Evento | Viaje o evento al que pertenece. Ver [Eventos y viajes](eventos.md). |
@@ -43,6 +43,10 @@ Al crear un gasto, la app toma el país y la ciudad del GPS (con permiso de ubic
 se puede buscar un lugar en OpenStreetMap (Nominatim, con Photon de respaldo) o usar la ubicación actual. Los
 países escritos a mano se reconocen por su nombre en español, inglés o el idioma local, para mostrar la bandera
 correcta y no duplicarlos en los resúmenes.
+
+Si el gasto es de un evento, se propone el lugar del evento en esa fecha (ver
+[lugares con fechas](eventos.md#lugares-con-fechas)). El GPS manda en los gastos de hoy; en los de otro día, el
+lugar del evento. Debajo aparecen los demás lugares del evento en esa fecha para elegirlos con un toque.
 
 ## Evento sugerido
 

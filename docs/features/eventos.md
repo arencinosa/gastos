@@ -13,7 +13,8 @@ Un evento agrupa los gastos de un viaje, una celebración o cualquier periodo qu
   El formulario muestra cómo quedará la tarjeta.
 - El tipo y el encaje se eligen con una fila «etiqueta → valor»: al tocar el valor se abre la lista de opciones.
 - **Fecha de inicio y fin**, con resumen de la duración.
-- **Lugares**: países, regiones y ciudades, con sugerencias a partir de los lugares de sus gastos.
+- **Lugares**: países, regiones y ciudades, con sugerencias a partir de los lugares de sus gastos. Cada lugar
+  puede tener sus propias fechas (ver [Lugares con fechas](#lugares-con-fechas)).
 - **Moneda principal propia**: se propone al añadir gastos al evento y el total se calcula en ella.
 - **Solo yo o un grupo**: un evento de un [grupo](grupos.md) es compartido y sus gastos nuevos se reparten en él.
 - **Fuera de los gastos globales** (opcional): sus gastos no suman en Hoy, Este mes ni el análisis de la
@@ -29,6 +30,20 @@ Un evento agrupa los gastos de un viaje, una celebración o cualquier periodo qu
 - Cada evento es una tarjeta con su **foto a la izquierda** (o, si no tiene, su ícono o el de su tipo), el nombre,
   el tipo, las fechas, el número de gastos, los lugares y el total.
 - **Filtro por tipo**: si hay eventos de dos tipos o más, arriba aparecen los tipos usados para ver solo los de uno.
+
+## Lugares con fechas
+
+Cada lugar del evento es para **todo el evento** o para **solo unos días** (llegada y salida). Así, en un viaje
+Roma → Florencia → Venecia, cada gasto propone la ciudad donde estabas ese día.
+
+- Los lugares se editan en la propia pantalla del evento (sección **Dónde**), sin pasar por **Editar**: tocar un
+  lugar abre sus fechas y permite quitarlo.
+- Un mismo lugar puede repetirse con otras fechas (ida y vuelta).
+- Al registrar un gasto del evento se propone el lugar de su fecha: primero los lugares con fechas propias, luego el
+  tramo más corto (el día de viaje gana la ciudad de la que sales) y, a igualdad, la ciudad antes que la región y el
+  país. Si dos ciudades empatan, se propone su país si es el mismo.
+- Al pasar gastos a un evento (desde la lista o **Buscar en estas fechas**), los que no tienen lugar toman el del
+  evento en su fecha.
 
 ## Pantalla del evento
 

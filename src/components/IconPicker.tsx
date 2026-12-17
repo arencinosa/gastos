@@ -13,17 +13,20 @@ export function IconButton({
   color,
   open,
   onPress,
+  label,
 }: {
-  emoji: string | null;
+  emoji: string | null | undefined;
   color: string | null | undefined;
   open: boolean;
   onPress: () => void;
+  /** Lo que lee el lector de pantalla; por defecto «Ícono». */
+  label?: string;
 }) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={t('Ícono')}
+      accessibilityLabel={label ?? t('Ícono')}
       accessibilityState={{ expanded: open }}
       hitSlop={4}
       style={({ pressed }) => ({

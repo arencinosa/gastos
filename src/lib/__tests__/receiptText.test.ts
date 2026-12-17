@@ -241,4 +241,29 @@ describe('moneda, fecha y dirección del recibo', () => {
     const r = parseReceiptText('CAFE\n514 508 4111\nTransaction 1413018\nTotal 5,00', ca);
     expect(r.address).toBeNull();
   });
+  it('las condiciones de devolución del pie no hacen del recibo un reembolso', () => {
+    const footers = [
+      'Aucun retour ni échange sans reçu',
+      'Retours acceptés dans les 30 jours',
+      'Politique de remboursement au verso',
+      'No se admiten devoluciones',
+      'Plazo de devolución: 30 días',
+      'Conserve su ticket para cambios y devoluciones',
+      'Return policy: 30 days with receipt',
+      'No refunds on sale items',
+      'Refunds only with original receipt',
+    ];
+    for (const f of footers) {
+      const r = parseReceiptText(`IGA\nPOMMES 3,50\nSous-total 3,50\nTotal 3,50\n${f}\nMerci!`, hints);
+      expect(r.is_refund, f).toBe(false);
+    }
+  });
+
+  it('reembolso: título, palabra con importe, total negativo o asunto del correo', () => {
+    expect(parseReceiptText('BEST BUY\nREFUND\nTotal 49,99', hints).is_refund).toBe(true);
+    expect(parseReceiptText('SIMONS\nRemboursement 25,00 $\nTotal 25,00', hints).is_refund).toBe(true);
+    expect(parseReceiptText('WINNERS\nTOTAL -19.99\nVisa -19.99', hints).is_refund).toBe(true);
+    expect(parseReceiptText('Total 30,00', { ...hints, subject: 'Your refund from Amazon' }).is_refund).toBe(true);
+    expect(parseReceiptText('Total 30,00', { ...hints, subject: 'Your order' }).is_refund).toBe(false);
+  });
 });
