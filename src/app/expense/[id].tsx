@@ -32,6 +32,7 @@ import type { Category, Expense, ExpenseTemplate, Place, RecurringFrequency } fr
 import { categoryName, t } from '../../lib/i18n';
 import { fs } from '../../lib/theme';
 import { Icon, InlineIcon } from '../../components/Icon';
+import { IconButton } from '../../components/IconPicker';
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
@@ -70,6 +71,8 @@ export default function ExpenseForm() {
   const [isRefund, setIsRefund] = useState(existing ? existing.amount < 0 : false);
   const [chosenCurrency, setChosenCurrency] = useState<string | null>(existing?.currency ?? null);
   const [categoryId, setCategoryId] = useState<string | null>(existing?.category_id ?? null);
+  // la lista de categorías se abre al pulsar el ícono junto al nombre
+  const [pickingCat, setPickingCat] = useState(false);
   const [merchant, setMerchant] = useState(store.get('merchants', existing?.merchant_id)?.name ?? existing?.merchant_name ?? '');
   const [merchantFocused, setMerchantFocused] = useState(false);
   const [day, setDay] = useState(existing ? localDay(existing.spent_at) : localDay(now));
@@ -587,18 +590,23 @@ export default function ExpenseForm() {
       </Screen>
     );
 
+  const pickCat = (id: string | null) => {
+    setCategoryId(id);
+    setPickingCat(false);
+  };
   const catChip = (c: Category) => (
     <Chip
       key={c.id}
       label={categoryName(c)} emoji={c.icon}
       color={c.color}
       selected={categoryId === c.id}
-      onPress={() => setCategoryId(categoryId === c.id ? null : c.id)}
+      onPress={() => pickCat(categoryId === c.id ? null : c.id)}
     />
   );
   const placeText = [place.city, place.region && !place.city ? place.region : null, place.country]
     .filter(Boolean)
     .join(', ');
+  const badgeCat = (categoryId ? store.get('categories', categoryId) : null) ?? (categoryId === existing?.category_id ? existing?.category_snapshot : null);
 
   return (
     <Screen>
@@ -654,16 +662,49 @@ export default function ExpenseForm() {
         </Card>
       ) : null}
       <Card>
-        <Field
-          label={t('Nombre')}
-          value={name}
-          onChangeText={setName}
-          onFocus={() => setNameFocused(true)}
-          onBlur={() => setTimeout(() => setNameFocused(false), 200)}
-          placeholder={t('Ej. Cena en Trastevere, Metro, Hotel en Roma')}
-          autoFocus={isNew && !params.scan}
-          style={{ fontSize: fs.xl }}
-        />
+        <Label>{t('Nombre')}</Label>
+        <Row style={{ marginBottom: 12 }}>
+          {/* el ícono de la categoría elegida, como en la lista de gastos */}
+          <IconButton
+            emoji={badgeCat?.icon}
+            color={badgeCat?.color}
+            open={pickingCat}
+            onPress={() => setPickingCat((o) => !o)}
+            label={badgeCat ? `${t('Categoría')}: ${categoryName(badgeCat)}` : t('Categoría')}
+          />
+          <TextInput
+            value={name}
+            onChangeText={setName}
+            onFocus={() => setNameFocused(true)}
+            onBlur={() => setTimeout(() => setNameFocused(false), 200)}
+            placeholder={t('Ej. Cena en Trastevere, Metro, Hotel en Roma')}
+            placeholderTextColor={colors.muted}
+            accessibilityLabel={t('Nombre')}
+            autoFocus={isNew && !params.scan}
+            style={[styles.input, { flex: 1, minWidth: 0, fontSize: fs.xl }]}
+          />
+        </Row>
+        {pickingCat ? (
+          <View style={{ marginBottom: 12 }}>
+            <ChipRow>
+              {expenseCats.map(catChip)}
+              {categoryId && !store.get('categories', categoryId) && existing?.category_snapshot ? (
+                <Chip
+                  label={categoryName(existing.category_snapshot)} emoji={existing.category_snapshot.icon}
+                  color={existing.category_snapshot.color}
+                  selected
+                  onPress={() => pickCat(null)}
+                />
+              ) : null}
+            </ChipRow>
+            {incomeCats.length ? (
+              <>
+                <Label>{t('Ingresos')}</Label>
+                <ChipRow>{incomeCats.map(catChip)}</ChipRow>
+              </>
+            ) : null}
+          </View>
+        ) : null}
         {nameSuggestions.length ? (
           <View style={{ marginTop: -6, marginBottom: 12 }}>
             {nameSuggestions.map((e) => (
@@ -728,24 +769,6 @@ export default function ExpenseForm() {
       </Card>
 
       <Card>
-        <Label>{t('Categoría')}</Label>
-        <ChipRow>
-          {expenseCats.map(catChip)}
-          {categoryId && !store.get('categories', categoryId) && existing?.category_snapshot ? (
-            <Chip
-              label={categoryName(existing.category_snapshot)} emoji={existing.category_snapshot.icon}
-              color={existing.category_snapshot.color}
-              selected
-              onPress={() => setCategoryId(null)}
-            />
-          ) : null}
-        </ChipRow>
-        {incomeCats.length ? (
-          <>
-            <Label>{t('Ingresos')}</Label>
-            <ChipRow>{incomeCats.map(catChip)}</ChipRow>
-          </>
-        ) : null}
         <Field
           label={t('Comercio')}
           value={merchant}
