@@ -1,4 +1,6 @@
-import { CATEGORIES_VERSION, CATEGORY_RENAMES, DEFAULT_CATEGORIES } from './defaults';
+import { CATEGORIES_VERSION, CATEGORY_COLORS, CATEGORY_RENAMES, DEFAULT_CATEGORIES } from './defaults';
+import { categoryName, type Lang } from './i18n';
+import type { Category, CategoryKind, CategoryNames } from './types';
 import type { LocalStore } from './store';
 
 /** Crea las categorías por defecto si no hay ninguna. */
@@ -30,4 +32,46 @@ export function upgradeCategories(store: LocalStore, newId: () => string): boole
   }
   store.setSettings({ categoriesVersion: CATEGORIES_VERSION });
   return true;
+}
+
+/**
+ * Crea una categoría al final de la lista y la devuelve. Si ya hay una con el
+ * mismo nombre (sin distinguir mayúsculas), devuelve esa —restaurándola si
+ * estaba archivada— en vez de duplicarla.
+ */
+export function addCategory(
+  store: LocalStore,
+  newId: () => string,
+  input: { name: string; names?: CategoryNames | null; icon?: string | null; kind?: CategoryKind },
+): Category | null {
+  const name = input.name.trim();
+  if (!name) return null;
+  const all = store.all('categories');
+  const same = all.find((c) => c.name.trim().toLowerCase() === name.toLowerCase() || categoryName(c).trim().toLowerCase() === name.toLowerCase());
+  if (same) {
+    if (same.archived) store.update('categories', same.id, { archived: false });
+    return store.get('categories', same.id) ?? same;
+  }
+  return store.insert('categories', {
+    id: newId(),
+    name,
+    names: input.names ?? null,
+    icon: input.icon?.trim() || null,
+    color: nextCategoryColor(all.length),
+    sort_order: Math.max(-1, ...all.map((c) => c.sort_order)) + 1,
+    archived: false,
+    ...(input.kind === 'income' ? { kind: 'income' as const } : {}),
+  });
+}
+
+/** Color que recibe la siguiente categoría nueva (va rotando por la paleta). */
+export function nextCategoryColor(count: number): string {
+  return CATEGORY_COLORS[count % CATEGORY_COLORS.length];
+}
+
+/** Solo las traducciones escritas (sin el español, que va en `name`); null si no hay ninguna. */
+export function namesOf(typed: Partial<Record<Lang, string>>): CategoryNames | null {
+  const out: CategoryNames = {};
+  for (const l of ['en', 'fr'] as const) if (typed[l]?.trim()) out[l] = typed[l]!.trim();
+  return Object.keys(out).length ? out : null;
 }

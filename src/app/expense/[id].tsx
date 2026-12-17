@@ -33,6 +33,7 @@ import { categoryName, t } from '../../lib/i18n';
 import { fs } from '../../lib/theme';
 import { Icon, InlineIcon } from '../../components/Icon';
 import { IconButton } from '../../components/IconPicker';
+import { NewCategoryForm } from '../../components/NewCategory';
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
@@ -76,6 +77,7 @@ export default function ExpenseForm() {
   const [categoryId, setCategoryId] = useState<string | null>(existing?.category_id ?? null);
   // la lista de categorías se abre al pulsar el ícono junto al nombre
   const [pickingCat, setPickingCat] = useState(false);
+  const [addingCategory, setAddingCategory] = useState(false);
   const [merchant, setMerchant] = useState(store.get('merchants', existing?.merchant_id)?.name ?? existing?.merchant_name ?? '');
   const [merchantFocused, setMerchantFocused] = useState(false);
   const [day, setDay] = useState(existing ? localDay(existing.spent_at) : localDay(now));
@@ -722,7 +724,20 @@ export default function ExpenseForm() {
                   onPress={() => pickCat(null)}
                 />
               ) : null}
+              {addingCategory ? null : <Chip icon="plus" label={t('Nueva categoría')} onPress={() => setAddingCategory(true)} />}
             </ChipRow>
+            {addingCategory ? (
+              <View style={{ marginBottom: 12 }}>
+                <NewCategoryForm
+                  autoFocus
+                  onCreated={(c) => {
+                    setAddingCategory(false);
+                    pickCat(c.id);
+                  }}
+                  onCancel={() => setAddingCategory(false)}
+                />
+              </View>
+            ) : null}
             {incomeCats.length ? (
               <>
                 <Label>{t('Ingresos')}</Label>

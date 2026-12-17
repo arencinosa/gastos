@@ -6,24 +6,21 @@ import { Button, Card, colors, Muted, Row, Screen, styles } from '../components/
 import { budgetId, type CategoryBudgetStatus } from '../lib/budget';
 import { monthCategoryBudgets, yearCategoryBudgets } from '../lib/budgetWatch';
 import { setSyncedPrefs } from '../lib/prefs';
-import { newId, store, useScreenStoreVersion } from '../lib/db';
+import { store, useScreenStoreVersion } from '../lib/db';
 import { amountInput, formatMoney, parseAmount } from '../lib/money';
 import { requestNotifyPermission } from '../lib/notify';
 import { CATEGORY_COLORS } from '../lib/defaults';
-import type { Category, CategoryNames } from '../lib/types';
-import { autoCategoryName, lang, LANGUAGES, t, type Lang } from '../lib/i18n';
+import type { Category } from '../lib/types';
+import { autoCategoryName, lang, t, type Lang } from '../lib/i18n';
 import { fs } from '../lib/theme';
 import { IconButton, IconChoices } from '../components/IconPicker';
+import { NewCategoryForm } from '../components/NewCategory';
+import { LangField, otherLangs, TranslateToggle } from '../components/CategoryTranslations';
+import { namesOf } from '../lib/categories';
 
 export default function CategoriesScreen() {
   useScreenStoreVersion();
   const cats = store.all('categories').sort((a, b) => a.sort_order - b.sort_order);
-  const [newName, setNewName] = useState('');
-  const [newIcon, setNewIcon] = useState('');
-  const [newPicking, setNewPicking] = useState(false);
-  // traducciones de la nueva categoría a los otros idiomas
-  const [newOther, setNewOther] = useState<Partial<Record<Lang, string>>>({});
-  const [newTranslating, setNewTranslating] = useState(false);
   const monthly = new Map(monthCategoryBudgets().map((b) => [budgetId(b), b]));
   const yearly = new Map(yearCategoryBudgets().map((b) => [budgetId(b), b]));
   const total = store.settings.totalBudget ?? {};
@@ -36,27 +33,6 @@ export default function CategoriesScreen() {
     if (!other) return;
     store.update('categories', c.id, { sort_order: other.sort_order });
     store.update('categories', other.id, { sort_order: c.sort_order === other.sort_order ? c.sort_order + dir : c.sort_order });
-  };
-
-  const add = () => {
-    if (!newName.trim()) return;
-    // en español el nombre es `name`; en otro idioma, lo escrito es la traducción a ese idioma
-    const here = lang();
-    const typed: Partial<Record<Lang, string>> = { ...newOther, [here]: newName.trim() };
-    store.insert('categories', {
-      id: newId(),
-      name: typed.es?.trim() || newName.trim(),
-      names: namesOf(typed),
-      icon: newIcon.trim() || null,
-      color: CATEGORY_COLORS[cats.length % CATEGORY_COLORS.length],
-      sort_order: (cats[cats.length - 1]?.sort_order ?? -1) + 1,
-      archived: false,
-    });
-    setNewName('');
-    setNewIcon('');
-    setNewPicking(false);
-    setNewOther({});
-    setNewTranslating(false);
   };
 
   return (
@@ -86,48 +62,7 @@ export default function CategoriesScreen() {
         <CategoryRow key={c.id} c={c} monthly={monthly.get(c.id)} yearly={yearly.get(c.id)} first={i === 0} last={i === cats.length - 1} onMove={(d) => move(c, d)} />
       ))}
       <Card>
-        <Row>
-          <IconButton
-            emoji={newIcon || null}
-            color={CATEGORY_COLORS[cats.length % CATEGORY_COLORS.length]}
-            open={newPicking}
-            onPress={() => setNewPicking((o) => !o)}
-          />
-          <TextInput
-            value={newName}
-            onChangeText={setNewName}
-            placeholder={t('Nueva categoría')}
-            placeholderTextColor={colors.muted}
-            onSubmitEditing={add}
-            style={[styles.input, { flex: 1 }]}
-          />
-        </Row>
-        {newPicking ? (
-          <IconChoices
-            value={newIcon || null}
-            color={CATEGORY_COLORS[cats.length % CATEGORY_COLORS.length]}
-            onPick={(e) => {
-              setNewIcon(e ?? '');
-              setNewPicking(false);
-            }}
-          />
-        ) : null}
-        <TranslateToggle open={newTranslating} onPress={() => setNewTranslating((o) => !o)} />
-        {newTranslating ? (
-          <View>
-            {otherLangs().map((l) => (
-              <LangField
-                key={l}
-                l={l}
-                value={newOther[l] ?? ''}
-                placeholder={newName.trim() ? autoCategoryName(newName.trim(), l) : ''}
-                onChange={(v) => setNewOther((o) => ({ ...o, [l]: v }))}
-              />
-            ))}
-          </View>
-        ) : null}
-        <View style={{ height: 8 }} />
-        <Button title={t('Añadir')} onPress={add} disabled={!newName.trim()} />
+        <NewCategoryForm />
       </Card>
     </Screen>
   );
@@ -293,20 +228,6 @@ function BudgetField({
   );
 }
 
-const LANG_LABEL = Object.fromEntries(LANGUAGES.map((x) => [x.key, x.label])) as Record<Lang, string>;
-
-/** Los idiomas de la app que no son el actual. */
-function otherLangs(): Lang[] {
-  return (['es', 'en', 'fr'] as Lang[]).filter((l) => l !== lang());
-}
-
-/** Solo las traducciones escritas (sin el español, que va en `name`); null si no hay ninguna. */
-function namesOf(typed: Partial<Record<Lang, string>>): CategoryNames | null {
-  const out: CategoryNames = {};
-  for (const l of ['en', 'fr'] as const) if (typed[l]?.trim()) out[l] = typed[l]!.trim();
-  return Object.keys(out).length ? out : null;
-}
-
 /** El nombre escrito para `l` (en español, el nombre; en otro idioma, su traducción o la automática). */
 function nameIn(c: Category, l: Lang): string {
   return l === 'es' ? c.name : c.names?.[l]?.trim() || autoCategoryName(c.name, l);
@@ -323,35 +244,6 @@ function setNameIn(c: Category, l: Lang, value: string) {
   const next = v === autoCategoryName(c.name, l) ? '' : v;
   if (next === current) return;
   store.update('categories', c.id, { names: namesOf({ ...c.names, [l]: next }) });
-}
-
-function TranslateToggle({ open, onPress }: { open: boolean; onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} hitSlop={6} accessibilityRole="button" style={{ alignSelf: 'flex-start', marginTop: 8 }}>
-      <Text style={{ color: colors.primary, fontSize: fs.sm }}>
-        {open ? t('Ocultar traducciones') : t('Traducciones')}
-      </Text>
-    </Pressable>
-  );
-}
-
-/** Campo del nombre en un idioma; vacío, muestra en gris el nombre que se usará. */
-function LangField({ l, value, placeholder, onChange, onCommit }: { l: Lang; value: string; placeholder: string; onChange: (v: string) => void; onCommit?: () => void }) {
-  return (
-    <Row style={{ marginTop: 6 }}>
-      <Text style={{ color: colors.muted, fontSize: fs.sm, width: 72 }}>{LANG_LABEL[l]}</Text>
-      <TextInput
-        value={value}
-        onChangeText={onChange}
-        onBlur={onCommit}
-        onSubmitEditing={onCommit}
-        placeholder={placeholder}
-        placeholderTextColor={colors.muted}
-        accessibilityLabel={t('Nombre en {lang}', { lang: LANG_LABEL[l] })}
-        style={[styles.input, { flex: 1 }]}
-      />
-    </Row>
-  );
 }
 
 function CategoryLangField({ c, l }: { c: Category; l: Lang }) {
