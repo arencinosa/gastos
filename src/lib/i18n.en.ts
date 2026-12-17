@@ -937,4 +937,13 @@ export const EN: Record<string, string> = {
   "Prueba con otras palabras o quita el filtro.": "Try other words or clear the filter.",
   "Aún no hay eventos": "No events yet",
   "Aún no hay grupos": "No groups yet",
+  "Todo el evento": "The whole event",
+  "Solo unos días": "Only some days",
+  "Llegada": "Arrival",
+  "Salida": "Departure",
+  "Quitar lugar": "Remove place",
+  "Los gastos del evento en estas fechas toman este lugar si no tienen otro. Si dos lugares coinciden, manda el de fechas más cortas.": "Event expenses on these dates take this place unless they have another one. If two places overlap, the one with the shorter dates wins.",
+  "Toca un lugar para indicar en qué fechas estás allí: así se propone como lugar de los gastos de esos días.": "Tap a place to set the dates you're there: it's then suggested as the place for that day's expenses.",
+  "Según los lugares del evento en esta fecha.": "Based on the event's places on this date.",
+  "Lugares del evento en esta fecha:": "Event places on this date:",
 };

@@ -73,7 +73,7 @@ export default function EventsScreen() {
                       <Muted>
                         {formatRange(ev.start_date, ev.end_date)} · {plural(t?.count ?? 0, 'gasto', 'gastos')}
                         {(ev.places ?? []).length
-                          ? ` · ${(ev.places ?? []).map((p) => `${flagFor(p.country_code, p.country)} ${p.name}`).join(', ')}`
+                          ? ` · ${[...new Set((ev.places ?? []).map((p) => `${flagFor(p.country_code, p.country)} ${p.name}`))].join(', ')}`
                           : ''}
                       </Muted>
                     </Card>

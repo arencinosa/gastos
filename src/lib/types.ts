@@ -40,6 +40,9 @@ export interface Place {
   country_code: string | null;
   latitude: number | null;
   longitude: number | null;
+  /** Solo en los lugares de un evento: días (YYYY-MM-DD) en que se está allí. Sin fechas, todo el evento. */
+  from?: string | null;
+  to?: string | null;
 }
 
 export interface TripEvent extends SyncRow {

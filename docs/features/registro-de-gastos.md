@@ -44,6 +44,10 @@ se puede buscar un lugar en OpenStreetMap (Nominatim, con Photon de respaldo) o 
 países escritos a mano se reconocen por su nombre en español, inglés o el idioma local, para mostrar la bandera
 correcta y no duplicarlos en los resúmenes.
 
+Si el gasto es de un evento, se propone el lugar del evento en esa fecha (ver
+[lugares con fechas](eventos.md#lugares-con-fechas)). El GPS manda en los gastos de hoy; en los de otro día, el
+lugar del evento. Debajo aparecen los demás lugares del evento en esa fecha para elegirlos con un toque.
+
 ## Evento sugerido
 
 Si la fecha del gasto cae dentro de un evento, la app lo sugiere. La asignación es siempre explícita, para que
