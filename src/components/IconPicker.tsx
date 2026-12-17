@@ -1,14 +1,12 @@
-import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { TextInput } from './Text';
 import { CategoryBadge, ICON_EMOJIS, iconForEmoji } from './Icon';
-import { colors, Muted, styles } from './ui';
+import { colors } from './ui';
 import { t } from '../lib/i18n';
 import { radius, space } from '../lib/theme';
 
 /**
  * El icono de una categoría como botón: muestra el dibujo y, al pulsarlo,
- * abre debajo la lista de iconos (y un campo para escribir otro emoji).
+ * abre debajo la lista de iconos.
  */
 export function IconButton({
   emoji,
@@ -40,7 +38,10 @@ export function IconButton({
   );
 }
 
-/** La lista de iconos que se abre con IconButton. */
+/**
+ * La lista de iconos que se abre con IconButton. Si la categoría tiene un emoji
+ * sin dibujo equivalente (de antes), sale primero para poder conservarlo.
+ */
 export function IconChoices({
   value,
   color,
@@ -51,40 +52,25 @@ export function IconChoices({
   onPick: (emoji: string | null) => void;
 }) {
   const current = value ? iconForEmoji(value) : null;
-  const custom = value && !current ? value : '';
-  const [other, setOther] = useState(custom);
+  const options = value && !current ? [value, ...ICON_EMOJIS] : ICON_EMOJIS;
   return (
-    <View style={{ marginTop: space.md }}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-        {ICON_EMOJIS.map((e) => {
-          const selected = current != null && iconForEmoji(e) === current;
-          return (
-            <Pressable
-              key={e}
-              onPress={() => onPick(e)}
-              hitSlop={2}
-              accessibilityRole="button"
-              accessibilityState={{ selected }}
-              accessibilityLabel={e}
-              style={{ borderRadius: radius.md, borderWidth: 2, borderColor: selected ? colors.primary : 'transparent' }}
-            >
-              <CategoryBadge emoji={e} color={selected ? color : colors.muted} size={40} />
-            </Pressable>
-          );
-        })}
-      </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.md }}>
-        <Muted style={{ flex: 1 }}>{t('Otro emoji')}</Muted>
-        <TextInput
-          value={other}
-          onChangeText={(v) => setOther([...v].slice(-2).join(''))}
-          onBlur={() => other.trim() && onPick(other.trim())}
-          onSubmitEditing={() => other.trim() && onPick(other.trim())}
-          placeholder="🙂"
-          accessibilityLabel={t('Otro emoji')}
-          style={[styles.input, { width: 64, textAlign: 'center' }]}
-        />
-      </View>
+    <View style={{ marginTop: space.md, flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+      {options.map((e) => {
+        const selected = e === value || (current != null && iconForEmoji(e) === current);
+        return (
+          <Pressable
+            key={e}
+            onPress={() => onPick(e)}
+            hitSlop={2}
+            accessibilityRole="button"
+            accessibilityState={{ selected }}
+            accessibilityLabel={e}
+            style={{ borderRadius: radius.md, borderWidth: 2, borderColor: selected ? colors.primary : 'transparent' }}
+          >
+            <CategoryBadge emoji={e} color={selected ? color : colors.muted} size={40} />
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
