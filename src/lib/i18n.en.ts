@@ -937,4 +937,5 @@ export const EN: Record<string, string> = {
   "Prueba con otras palabras o quita el filtro.": "Try other words or clear the filter.",
   "Aún no hay eventos": "No events yet",
   "Aún no hay grupos": "No groups yet",
+  "Otro emoji": "Other emoji",
 };

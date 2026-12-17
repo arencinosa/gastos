@@ -215,6 +215,14 @@ const EMOJI_ICONS: Record<string, ComponentType<LucideProps>> = {
   '📉': TrendingDownIcon,
 };
 
+/**
+ * Un emoji por cada icono de línea distinto (el primero del mapa), para ofrecerlos
+ * en los selectores sin repetir dibujos.
+ */
+export const ICON_EMOJIS: string[] = Object.entries(EMOJI_ICONS)
+  .filter(([, icon], i, all) => all.findIndex(([, o]) => o === icon) === i)
+  .map(([e]) => e);
+
 /** Quita el selector de variante (U+FE0F), que algunos emojis llevan y otros no. */
 const bare = (e: string) => e.replace(/\uFE0F/g, '');
 

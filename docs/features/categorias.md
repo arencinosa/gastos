@@ -8,7 +8,8 @@
   actividades, entretenimiento, lavandería, cargos e impuestos, tasa de cambio y otros.
 - **Ingresos**: salario, regalo y otros. Los ingresos no cuentan como gasto en los totales.
 
-Cada categoría tiene ícono y todas se pueden editar o añadir en **Ajustes → Editar categorías**.
+Cada categoría tiene ícono y todas se pueden editar o añadir en **Ajustes → Editar categorías**. El ícono se cambia
+pulsándolo: se abre la lista de íconos, y debajo un campo para escribir cualquier otro emoji.
 
 ## Presupuesto mensual y anual
 

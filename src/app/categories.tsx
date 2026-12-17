@@ -13,13 +13,14 @@ import { CATEGORY_COLORS } from '../lib/defaults';
 import type { Category } from '../lib/types';
 import { categoryName, t } from '../lib/i18n';
 import { fs } from '../lib/theme';
-import { CategoryBadge } from '../components/Icon';
+import { IconButton, IconChoices } from '../components/IconPicker';
 
 export default function CategoriesScreen() {
   useScreenStoreVersion();
   const cats = store.all('categories').sort((a, b) => a.sort_order - b.sort_order);
   const [newName, setNewName] = useState('');
   const [newIcon, setNewIcon] = useState('');
+  const [newPicking, setNewPicking] = useState(false);
   const monthly = new Map(monthCategoryBudgets().map((b) => [budgetId(b), b]));
   const yearly = new Map(yearCategoryBudgets().map((b) => [budgetId(b), b]));
   const total = store.settings.totalBudget ?? {};
@@ -46,6 +47,7 @@ export default function CategoriesScreen() {
     });
     setNewName('');
     setNewIcon('');
+    setNewPicking(false);
   };
 
   return (
@@ -76,11 +78,11 @@ export default function CategoriesScreen() {
       ))}
       <Card>
         <Row>
-          <TextInput
-            value={newIcon}
-            onChangeText={setNewIcon}
-            placeholder="🙂"
-            style={[styles.input, { width: 56, textAlign: 'center' }]}
+          <IconButton
+            emoji={newIcon || null}
+            color={CATEGORY_COLORS[cats.length % CATEGORY_COLORS.length]}
+            open={newPicking}
+            onPress={() => setNewPicking((o) => !o)}
           />
           <TextInput
             value={newName}
@@ -91,6 +93,16 @@ export default function CategoriesScreen() {
             style={[styles.input, { flex: 1 }]}
           />
         </Row>
+        {newPicking ? (
+          <IconChoices
+            value={newIcon || null}
+            color={CATEGORY_COLORS[cats.length % CATEGORY_COLORS.length]}
+            onPick={(e) => {
+              setNewIcon(e ?? '');
+              setNewPicking(false);
+            }}
+          />
+        ) : null}
         <View style={{ height: 8 }} />
         <Button title={t('Añadir')} onPress={add} disabled={!newName.trim()} />
       </Card>
@@ -114,19 +126,27 @@ function CategoryRow({
   onMove: (d: -1 | 1) => void;
 }) {
   const [name, setName] = useState(categoryName(c));
-  const [icon, setIcon] = useState(c.icon ?? '');
+  const [picking, setPicking] = useState(false);
   const base = store.settings.baseCurrency;
   const commit = () => {
-    if (name.trim() && (name.trim() !== categoryName(c) || (icon.trim() || null) !== c.icon))
-      store.update('categories', c.id, { name: name.trim(), icon: icon.trim() || null });
+    if (name.trim() && name.trim() !== categoryName(c)) store.update('categories', c.id, { name: name.trim() });
   };
   return (
     <Card style={{ opacity: c.archived ? 0.55 : 1 }}>
       <Row>
-        <CategoryBadge emoji={icon.trim() || null} color={c.color} />
-        <TextInput value={icon} onChangeText={setIcon} onBlur={commit} accessibilityLabel={t('Ícono')} style={[styles.input, { width: 56, textAlign: 'center' }]} />
+        <IconButton emoji={c.icon} color={c.color} open={picking} onPress={() => setPicking((o) => !o)} />
         <TextInput value={name} onChangeText={setName} onBlur={commit} onSubmitEditing={commit} style={[styles.input, { flex: 1 }]} />
       </Row>
+      {picking ? (
+        <IconChoices
+          value={c.icon}
+          color={c.color}
+          onPick={(e) => {
+            if (e !== c.icon) store.update('categories', c.id, { icon: e });
+            setPicking(false);
+          }}
+        />
+      ) : null}
       {c.kind !== 'income' && !c.archived ? (
         <View>
           <BudgetField
