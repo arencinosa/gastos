@@ -26,7 +26,7 @@ import { expandSpread } from '../../lib/spread';
 import { restoreExpense, trashExpenses } from '../../lib/trash';
 import { hasTag, splitTagQuery, tagKey, tagsInUse } from '../../lib/tags';
 import type { Expense } from '../../lib/types';
-import { t } from '../../lib/i18n';
+import { categoryName, t } from '../../lib/i18n';
 import { fs, radius, tabularNums } from '../../lib/theme';
 
 /** «12,00 $ en camino»: lo que el banco aún no ha confirmado, aparte del total. */
@@ -135,6 +135,11 @@ export default function ExpensesScreen() {
         e.name,
         store.get('merchants', e.merchant_id)?.name,
         store.get('categories', e.category_id)?.name,
+        // también por el nombre que se ve en el idioma actual
+        (() => {
+          const c = store.get('categories', e.category_id);
+          return c ? categoryName(c) : null;
+        })(),
         store.get('events', e.event_id)?.name,
         store.group(e.group_id)?.name,
         e.note,

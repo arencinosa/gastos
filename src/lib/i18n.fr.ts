@@ -1,4 +1,4 @@
-/** Nombres en francés de las categorías por defecto. */
+/** Nombres en francés de las categorías por defecto y de otras comunes. */
 export const CATEGORY_FR: Record<string, string> = {
   "Actividades": "Activités",
   "Alojamiento": "Hébergement",
@@ -18,6 +18,31 @@ export const CATEGORY_FR: Record<string, string> = {
   "Transporte": "Transport",
   "Turismo": "Tourisme",
   "Vuelos": "Vols",
+  // nombres comunes de categorías creadas por el usuario
+  "Salud": "Santé",
+  "Farmacia": "Pharmacie",
+  "Educación": "Éducation",
+  "Hogar": "Maison",
+  "Alquiler": "Loyer",
+  "Servicios": "Services",
+  "Seguros": "Assurances",
+  "Suscripciones": "Abonnements",
+  "Teléfono": "Téléphone",
+  "Ropa": "Vêtements",
+  "Belleza": "Beauté",
+  "Gimnasio": "Gym",
+  "Deporte": "Sport",
+  "Mascotas": "Animaux",
+  "Niños": "Enfants",
+  "Regalos": "Cadeaux",
+  "Gasolina": "Essence",
+  "Estacionamiento": "Stationnement",
+  "Impuestos": "Impôts",
+  "Donaciones": "Dons",
+  "Viajes": "Voyages",
+  "Libros": "Livres",
+  "Inversiones": "Placements",
+  "Ahorro": "Épargne",
 };
 
 /** Textos de la interfaz: clave en español, valor en francés (tuteo, como en español). */
@@ -275,6 +300,9 @@ export const FR: Record<string, string> = {
   "Nombre del grupo": "Nom du groupe",
   "Nota": "Note",
   "Nueva categoría": "Nouvelle catégorie",
+  "Traducciones": "Traductions",
+  "Ocultar traducciones": "Masquer les traductions",
+  "Nombre en {lang}": "Nom en {lang}",
   "Nuevo evento": "Nouvel événement",
   "Nuevo gasto": "Nouvelle dépense",
   "Número de días": "Nombre de jours",

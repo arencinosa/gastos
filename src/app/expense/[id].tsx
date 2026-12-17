@@ -471,7 +471,7 @@ export default function ExpenseForm() {
           : { group_currency: null, group_fx_rate: null, amount_group: null }),
         // los demás miembros no tienen tus categorías ni tus comercios: se copia el nombre
         category_snapshot: cat
-          ? { name: cat.name, icon: cat.icon, color: cat.color }
+          ? { name: cat.name, names: cat.names ?? null, icon: cat.icon, color: cat.color }
           : categoryId && categoryId === existing?.category_id
             ? (existing.category_snapshot ?? null)
             : null,
