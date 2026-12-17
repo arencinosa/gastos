@@ -47,6 +47,26 @@ describe('categorías por defecto', () => {
     expect(names).toContain('Lavandería');
     expect(upgradeCategories(s, id)).toBe(false);
   });
+
+  it('versión 2 → 3: añade las nuevas al final, sin resucitar las borradas ni duplicar las propias', async () => {
+    const s = await newStore();
+    const v2 = ['Restaurantes', 'Cafés', 'Vuelos', 'Otros gastos', 'Salario'];
+    for (const d of DEFAULT_CATEGORIES.filter((x) => v2.includes(x.name)))
+      s.insert('categories', { id: id(), archived: false, ...d, sort_order: v2.indexOf(d.name) });
+    s.insert('categories', { ...cat('mine', 'gasolina'), owner_id: undefined, sort_order: 7 } as never);
+    s.remove('categories', s.all('categories').find((c) => c.name === 'Vuelos')!.id);
+    s.setSettings({ categoriesVersion: 2 });
+
+    expect(upgradeCategories(s, id)).toBe(true);
+    const byName = new Map(s.all('categories').map((c) => [c.name, c]));
+    expect(byName.has('Vuelos')).toBe(false);
+    expect(s.all('categories').filter((c) => c.name.toLowerCase() === 'gasolina').map((c) => c.id)).toEqual(['mine']);
+    for (const n of ['Bares', 'Cabaret', 'Medicamentos', 'Souvenirs', 'Misceláneas', 'Parqueo', 'Peajes', 'Vestimenta', 'Auto', 'Mantenimiento', 'Hospital', 'Servicios', 'Taxis'])
+      expect(byName.get(n)?.sort_order).toBeGreaterThan(7);
+    expect(byName.get('Otros gastos')?.sort_order).toBe(3);
+    expect(byName.get('Bares')!.sort_order).toBeLessThan(byName.get('Misceláneas')!.sort_order);
+    expect(upgradeCategories(s, id)).toBe(false);
+  });
 });
 
 describe('eventos', () => {

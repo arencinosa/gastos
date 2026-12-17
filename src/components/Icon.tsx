@@ -78,6 +78,19 @@ import UtensilsIcon from 'lucide-react-native/icons/utensils';
 import WashingMachineIcon from 'lucide-react-native/icons/washing-machine';
 import WineIcon from 'lucide-react-native/icons/wine';
 import XIcon from 'lucide-react-native/icons/x';
+import BeerIcon from 'lucide-react-native/icons/beer';
+import CarTaxiFrontIcon from 'lucide-react-native/icons/car-taxi-front';
+import FuelIcon from 'lucide-react-native/icons/fuel';
+import HospitalIcon from 'lucide-react-native/icons/hospital';
+import LightbulbIcon from 'lucide-react-native/icons/lightbulb';
+import MagnetIcon from 'lucide-react-native/icons/magnet';
+import MusicIcon from 'lucide-react-native/icons/music';
+import PillIcon from 'lucide-react-native/icons/pill';
+import PuzzleIcon from 'lucide-react-native/icons/puzzle';
+import RouteIcon from 'lucide-react-native/icons/route';
+import ShirtIcon from 'lucide-react-native/icons/shirt';
+import SquareParkingIcon from 'lucide-react-native/icons/square-parking';
+import WrenchIcon from 'lucide-react-native/icons/wrench';
 import { Text } from './Text';
 import type { ListField } from '../lib/listFields';
 import { colors, currentScheme, readable } from '../lib/theme';
@@ -172,6 +185,21 @@ const EMOJI_ICONS: Record<string, ComponentType<LucideProps>> = {
   '🎁': GiftIcon,
   '💰': PiggyBankIcon,
   '💸': BanknoteIcon,
+  '🍺': BeerIcon,
+  '💃': MusicIcon,
+  '👕': ShirtIcon,
+  '🧲': MagnetIcon,
+  '🚕': CarTaxiFrontIcon,
+  '⛽': FuelIcon,
+  '🅿️': SquareParkingIcon,
+  '🅿': SquareParkingIcon,
+  '🛣️': RouteIcon,
+  '🛣': RouteIcon,
+  '💊': PillIcon,
+  '🏥': HospitalIcon,
+  '💡': LightbulbIcon,
+  '🔧': WrenchIcon,
+  '🧩': PuzzleIcon,
   '🧳': LuggageIcon,
   '🎯': TargetIcon,
   '🏠': HouseIcon,
