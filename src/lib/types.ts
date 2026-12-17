@@ -54,6 +54,8 @@ export interface TripEvent extends SyncRow {
   kind?: EventKind | null;
   /** Foto cifrada en Supabase Storage. */
   photo_id?: string | null;
+  /** Cómo encaja la foto en la tarjeta de la lista (por defecto, rellenar). */
+  photo_fit?: PhotoFit | null;
   places?: Place[];
   /** Fase 3: límite de gasto del evento, en su moneda. */
   budget?: EventBudget | null;
@@ -66,6 +68,10 @@ export interface TripEvent extends SyncRow {
 /** Tipos de evento. El orden es el de los selectores. */
 export const EVENT_KINDS = ['business', 'tourism', 'vacation', 'party', 'workshop', 'conference', 'family', 'sport'] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
+
+/** Encaje de la foto: rellenar recortando, ajustar entera o estirar. */
+export const PHOTO_FITS = ['cover', 'contain', 'stretch'] as const;
+export type PhotoFit = (typeof PHOTO_FITS)[number];
 
 /** Límite de un evento. Se reparte por igual entre sus días salvo los ajustados a mano. */
 export interface EventBudget {

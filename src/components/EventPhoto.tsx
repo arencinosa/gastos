@@ -12,6 +12,7 @@ export function EventPhoto({
   height = 180,
   style,
   fallback = null,
+  resizeMode = 'cover',
 }: {
   photoId: string;
   ownerId: string;
@@ -21,6 +22,8 @@ export function EventPhoto({
   style?: StyleProp<ImageStyle & ViewStyle>;
   /** Lo que se muestra si la foto no se puede cargar. */
   fallback?: ReactNode;
+  /** Cómo encaja la foto en su espacio. */
+  resizeMode?: 'cover' | 'contain' | 'stretch';
 }) {
   const [uri, setUri] = useState<{ id: string; uri: string | null } | null>(null);
   useEffect(() => {
@@ -39,5 +42,5 @@ export function EventPhoto({
       </View>
     );
   if (!current.uri) return <>{fallback}</>;
-  return <Image source={{ uri: current.uri }} style={box as StyleProp<ImageStyle>} resizeMode="cover" />;
+  return <Image source={{ uri: current.uri }} style={box as StyleProp<ImageStyle>} resizeMode={resizeMode} />;
 }

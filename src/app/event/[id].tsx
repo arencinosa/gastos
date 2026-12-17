@@ -6,6 +6,8 @@ import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { DateField } from '../../components/DateField';
 import { DiscoverSheet } from '../../components/DiscoverSheet';
 import { EventPhoto } from '../../components/EventPhoto';
+import { EventThumb, THUMB } from '../../components/EventThumb';
+import { SelectField } from '../../components/SelectField';
 import { ExpenseSections } from '../../components/ExpenseSections';
 import { PlacePicker } from '../../components/PlacePicker';
 import { BarRow, Button, Card, Chip, ChipRow, colors, Field, Label, Muted, Row, Screen, SectionTitle, styles } from '../../components/ui';
@@ -21,17 +23,23 @@ import { expensesToCsv } from '../../lib/csv';
 import { addDays, formatDay, formatRange, isValidDay, localDay } from '../../lib/dates';
 import { newId, store, useScreenStoreVersion } from '../../lib/db';
 import { EMOJI_SUGGESTIONS } from '../../lib/defaults';
-import { durationSummary, EVENT_KIND_LABEL, eventAmount, eventKind, eventKindLabel, eventStatus, eventCurrency, placeKey, placeLabel, placesFromExpenses } from '../../lib/events';
+import { durationSummary, EVENT_KIND_LABEL, PHOTO_FIT_LABEL, photoFit, eventAmount, eventKind, eventKindLabel, eventStatus, eventCurrency, placeKey, placeLabel, placesFromExpenses } from '../../lib/events';
 import { shareTextFile } from '../../lib/exportFile';
 import { formatMoney, parseAmount, plural, round2 } from '../../lib/money';
 import { shareFraction } from '../../lib/splits';
 import { deletePhoto, photoBase64, pickPhoto, savePhoto } from '../../lib/photos';
 import { flagFor } from '../../lib/places';
 import { fillMissingRates } from '../../lib/sync';
-import { EVENT_KINDS, type EventKind, type Place, type TripEvent } from '../../lib/types';
+import { EVENT_KINDS, PHOTO_FITS, type EventKind, type PhotoFit, type Place, type TripEvent } from '../../lib/types';
 import { t } from '../../lib/i18n';
 import { fs, radius } from '../../lib/theme';
 import { CategoryBadge, EVENT_KIND_ICONS, iconForEmoji, InlineIcon } from '../../components/Icon';
+
+const PHOTO_FIT_HINT: Record<PhotoFit, string> = {
+  cover: 'Llena el recuadro y recorta lo que sobra.',
+  contain: 'Se ve la foto entera; puede quedar un margen.',
+  stretch: 'Llena el recuadro deformando la foto.',
+};
 
 /** Sugerencias de ícono, sin repetir las que se dibujan con el mismo icono de línea. */
 const SUGGESTIONS = EMOJI_SUGGESTIONS.filter(
@@ -69,6 +77,7 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
   const [hideFromList, setHideFromList] = useState(!!ev?.hide_from_list);
   const [limit, setLimit] = useState(ev?.budget?.total != null ? String(ev.budget.total).replace('.', ',') : '');
   const [photo, setPhoto] = useState<{ id: string | null; b64: string | null }>({ id: ev?.photo_id ?? null, b64: null });
+  const [fit, setFit] = useState<PhotoFit>(ev ? photoFit(ev) : 'cover');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const groups = store.settings.groups ?? [];
@@ -126,6 +135,7 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
       base_currency: currency,
       places,
       photo_id: photoId,
+      photo_fit: photoId && fit !== 'cover' ? fit : null,
       note: note.trim() || null,
       budget: limitValue ? { ...(ev?.budget ?? {}), total: limitValue } : null,
       exclude_from_global: outsideGlobal || null,
@@ -173,18 +183,13 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
             </Pressable>
           ))}
         </ChipRow>
-        <Label>{t('Tipo')}</Label>
-        <ChipRow>
-          {EVENT_KINDS.map((k) => (
-            <Chip
-              key={k}
-              label={t(EVENT_KIND_LABEL[k])}
-              icon={EVENT_KIND_ICONS[k]}
-              selected={kind === k}
-              onPress={() => setKind(kind === k ? null : k)}
-            />
-          ))}
-        </ChipRow>
+        <SelectField
+          label={t('Tipo')}
+          value={kind}
+          onChange={setKind}
+          noneLabel={t('Sin tipo')}
+          options={EVENT_KINDS.map((k) => ({ value: k, label: t(EVENT_KIND_LABEL[k]), icon: EVENT_KIND_ICONS[k] }))}
+        />
         <Row style={{ alignItems: 'flex-start' }}>
           <DateField
             label={t('Empieza')}
@@ -296,6 +301,24 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
         ) : photo.id && ev ? (
           <View style={{ marginBottom: 8 }}>
             <EventPhoto photoId={photo.id} ownerId={ev.owner_id ?? ''} groupId={ev.group_id} height={160} />
+          </View>
+        ) : null}
+        {photo.id || photo.b64 ? (
+          <View style={{ marginBottom: 12 }}>
+            <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+              <View style={{ width: THUMB, height: THUMB, borderRadius: radius.md, overflow: 'hidden', borderWidth: 1, borderColor: colors.border }}>
+                <EventThumb ev={{ icon, kind, photo_id: photo.id, owner_id: ev?.owner_id ?? null, group_id: ev?.group_id ?? null }} fit={fit} previewB64={photo.b64} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <SelectField
+                  label={t('En la lista')}
+                  value={fit}
+                  onChange={(f) => setFit(f ?? 'cover')}
+                  options={PHOTO_FITS.map((f) => ({ value: f, label: t(PHOTO_FIT_LABEL[f]), hint: t(PHOTO_FIT_HINT[f]) }))}
+                />
+                <Muted>{t(PHOTO_FIT_HINT[fit])}</Muted>
+              </View>
+            </View>
           </View>
         ) : null}
         <Row>

@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { EVENT_KIND_LABEL, eventKind, eventKindLabel, usedEventKinds } from '../events';
+import { EVENT_KIND_LABEL, eventKind, eventKindLabel, PHOTO_FIT_LABEL, photoFit, usedEventKinds } from '../events';
 import { applyLanguage } from '../i18n';
 import { EN } from '../i18n.en';
 import { FR } from '../i18n.fr';
-import { EVENT_KINDS, type TripEvent } from '../types';
+import { EVENT_KINDS, PHOTO_FITS, type TripEvent } from '../types';
 import { ev } from './helpers';
 
 afterEach(() => {
@@ -41,5 +41,14 @@ describe('tipos de evento', () => {
       ev('e', 'E', '2026-01-01', '2026-01-02'),
     ];
     expect(usedEventKinds(list)).toEqual(['business', 'party']);
+  });
+});
+
+describe('encaje de la foto', () => {
+  it('rellenar por defecto o si es desconocido', () => {
+    expect(photoFit({})).toBe('cover');
+    expect(photoFit({ photo_fit: 'contain' })).toBe('contain');
+    expect(photoFit({ photo_fit: 'zoom' as TripEvent['photo_fit'] })).toBe('cover');
+    for (const f of PHOTO_FITS) expect(EN[PHOTO_FIT_LABEL[f]]).toBeTruthy();
   });
 });

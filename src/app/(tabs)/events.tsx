@@ -4,52 +4,18 @@ import { Pressable, View } from 'react-native';
 import { Text } from '../../components/Text';
 import { Fab } from '../../components/Fab';
 import { Card, Chip, ChipRow, colors, EmptyState, Muted, Screen, SectionTitle } from '../../components/ui';
-import { EventPhoto } from '../../components/EventPhoto';
+import { EventThumb, THUMB } from '../../components/EventThumb';
 import { formatRange, localDay } from '../../lib/dates';
 import { store, useScreenStoreVersion } from '../../lib/db';
 import { EVENT_KIND_LABEL, eventAmount, eventCurrency, eventKind, eventKindLabel, eventStatus, usedEventKinds, type EventStatus } from '../../lib/events';
-import type { EventKind, TripEvent } from '../../lib/types';
+import type { EventKind } from '../../lib/types';
 import { flagFor } from '../../lib/places';
 import { formatMoney, plural, round2 } from '../../lib/money';
 import { t } from '../../lib/i18n';
-import { fs, readable } from '../../lib/theme';
-import { EVENT_KIND_ICONS, Glyph, Icon, InlineIcon } from '../../components/Icon';
+import { fs } from '../../lib/theme';
+import { EVENT_KIND_ICONS, InlineIcon } from '../../components/Icon';
 
 const STATUS_LABEL: Record<EventStatus, string> = { active: 'En curso', upcoming: 'Próximos', past: 'Pasados' };
-
-/** Ancho de la foto en la tarjeta de un evento. */
-const THUMB = 104;
-
-/** Lo que va a la izquierda de la tarjeta si no hay foto: el ícono del evento o el de su tipo. */
-function ThumbPlaceholder({ ev }: { ev: TripEvent }) {
-  const kind = eventKind(ev);
-  const tint = readable(colors.primary);
-  return (
-    <View style={{ width: THUMB, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', backgroundColor: tint + '1F' }}>
-      {ev.icon ? (
-        <Glyph emoji={ev.icon} size={36} color={tint} strokeWidth={1.6} />
-      ) : (
-        <Icon name={kind ? EVENT_KIND_ICONS[kind] : 'luggage'} size={36} color={tint} strokeWidth={1.6} />
-      )}
-    </View>
-  );
-}
-
-function EventThumb({ ev }: { ev: TripEvent }) {
-  if (!ev.photo_id) return <ThumbPlaceholder ev={ev} />;
-  // la foto llena el alto de la tarjeta sin estirarla: lo marca el texto de la derecha
-  return (
-    <View style={{ width: THUMB, alignSelf: 'stretch' }}>
-      <EventPhoto
-        photoId={ev.photo_id}
-        ownerId={ev.owner_id ?? ''}
-        groupId={ev.group_id}
-        style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: undefined, height: undefined, borderRadius: 0 }}
-        fallback={<ThumbPlaceholder ev={ev} />}
-      />
-    </View>
-  );
-}
 
 export default function EventsScreen() {
   useScreenStoreVersion();

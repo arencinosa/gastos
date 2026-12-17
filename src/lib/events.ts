@@ -1,5 +1,5 @@
 import { resolveCountryCode } from './countries';
-import { EVENT_KINDS, type EventKind, type Expense, type Place, type TripEvent } from './types';
+import { EVENT_KINDS, PHOTO_FITS, type EventKind, type PhotoFit, type Expense, type Place, type TripEvent } from './types';
 import { t } from './i18n';
 import { plural } from './money';
 
@@ -85,6 +85,14 @@ export function usedEventKinds(events: Iterable<TripEvent>): EventKind[] {
     if (k) used.add(k);
   }
   return EVENT_KINDS.filter((k) => used.has(k));
+}
+
+/** Nombre de cada encaje de foto, en español (se traduce con t). */
+export const PHOTO_FIT_LABEL: Record<PhotoFit, string> = { cover: 'Rellenar', contain: 'Ajustar', stretch: 'Estirar' };
+
+/** Encaje de la foto del evento; rellenar si no tiene o es uno desconocido. */
+export function photoFit(ev: Pick<TripEvent, 'photo_fit'>): PhotoFit {
+  return ev.photo_fit && (PHOTO_FITS as readonly string[]).includes(ev.photo_fit) ? ev.photo_fit : 'cover';
 }
 
 export function eventCurrency(ev: TripEvent, fallback: string): string {

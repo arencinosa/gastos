@@ -945,4 +945,13 @@ export const FR: Record<string, string> = {
   "Congreso": "Congrès",
   "Familia": "Famille",
   "Deporte": "Sport",
+  "Rellenar": "Remplir",
+  "Ajustar": "Ajuster",
+  "Estirar": "Étirer",
+  "Llena el recuadro y recorta lo que sobra.": "Remplit le cadre et rogne le reste.",
+  "Se ve la foto entera; puede quedar un margen.": "La photo entière est visible ; une marge peut rester.",
+  "Llena el recuadro deformando la foto.": "Remplit le cadre en déformant la photo.",
+  "Elegir": "Choisir",
+  "Sin tipo": "Sans type",
+  "En la lista": "Dans la liste",
 };
