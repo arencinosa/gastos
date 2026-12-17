@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { SelectField } from '../../components/SelectField';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { useEffect, useState } from 'react';
 import { Platform, Switch, View } from 'react-native';
@@ -70,32 +71,22 @@ export default function SettingsScreen() {
       </Card>
 
       <Card>
-        <Label>{t('Idioma')}</Label>
-        <ChipRow>
-          {LANGUAGES.map((l) => (
-            <Chip
-              key={l.key}
-              label={l.key === 'auto' ? t(l.label) : l.label}
-              selected={(store.settings.language ?? 'auto') === l.key}
-              onPress={() => setSyncedPrefs(store, { language: l.key })}
-            />
-          ))}
-        </ChipRow>
+        <SelectField
+          label={t('Idioma')}
+          value={store.settings.language ?? 'auto'}
+          options={LANGUAGES.map((l) => ({ value: l.key, label: l.key === 'auto' ? t(l.label) : l.label }))}
+          onChange={(v) => v && setSyncedPrefs(store, { language: v })}
+        />
         <Muted>{t('«Automático» usa el idioma del dispositivo. Se aplica en todos tus dispositivos.')}</Muted>
       </Card>
 
       <Card>
-        <Label>{t('Apariencia')}</Label>
-        <ChipRow>
-          {THEMES.map((th) => (
-            <Chip
-              key={th.key}
-              label={t(th.label)}
-              selected={(store.settings.theme ?? 'system') === th.key}
-              onPress={() => store.setSettings({ theme: th.key })}
-            />
-          ))}
-        </ChipRow>
+        <SelectField
+          label={t('Apariencia')}
+          value={store.settings.theme ?? 'system'}
+          options={THEMES.map((th) => ({ value: th.key, label: t(th.label) }))}
+          onChange={(v) => v && store.setSettings({ theme: v })}
+        />
         <Muted>{t('«Automático» sigue el modo claro u oscuro del dispositivo o del navegador. Se aplica solo en este dispositivo.')}</Muted>
       </Card>
 
@@ -407,12 +398,12 @@ function AppLockCard() {
       </Row>
       {on ? (
         <View style={{ marginTop: 12 }}>
-          <Label>{t('Volver a pedirlo al regresar a la app')}</Label>
-          <ChipRow>
-            {LOCK_DELAYS.map((d) => (
-              <Chip key={d.seconds} label={t(d.label)} selected={delay === d.seconds} onPress={() => store.setSettings({ appLockDelay: d.seconds })} />
-            ))}
-          </ChipRow>
+          <SelectField
+            label={t('Volver a pedirlo al regresar a la app')}
+            value={String(delay)}
+            options={LOCK_DELAYS.map((d) => ({ value: String(d.seconds), label: t(d.label) }))}
+            onChange={(v) => v != null && store.setSettings({ appLockDelay: Number(v) })}
+          />
         </View>
       ) : null}
       {msg ? <Muted style={{ marginTop: 8 }}>{msg}</Muted> : null}

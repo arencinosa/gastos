@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
+import { SelectField } from '../../components/SelectField';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Text } from '../../components/Text';
-import { Button, Card, Chip, ChipRow, colors, Field, Label, Muted, Row, Screen, SectionTitle } from '../../components/ui';
+import { Button, Card, colors, Field, Muted, Row, Screen, SectionTitle } from '../../components/ui';
 import { pickStatementFile, setPendingImport } from '../../lib/bankFiles';
 import { parseStatement } from '../../lib/bankFormats';
 import { institution, INSTITUTIONS } from '../../lib/banks';
@@ -143,23 +144,27 @@ function NewAccount({ onDone }: { onDone: () => void }) {
 
   return (
     <Card>
-      <Label>{t('Banco o emisor')}</Label>
-      <ChipRow>
-        {INSTITUTIONS.map((i) => (
-          <Chip key={i.id} label={institutionName(i.id)} selected={inst === i.id} onPress={() => pick(i.id)} />
-        ))}
-      </ChipRow>
-      <Label>{t('Tipo')}</Label>
-      <ChipRow>
-        <Chip label={t('Cuenta bancaria')} selected={kind === 'bank'} onPress={() => setKind('bank')} />
-        <Chip label={t('Tarjeta de crédito')} selected={kind === 'credit'} onPress={() => setKind('credit')} />
-      </ChipRow>
-      <Label>{t('Moneda')}</Label>
-      <ChipRow>
-        {['CAD', 'USD'].map((c) => (
-          <Chip key={c} label={c} selected={currency === c} onPress={() => setCurrency(c)} />
-        ))}
-      </ChipRow>
+      <SelectField
+        label={t('Banco o emisor')}
+        value={inst}
+        options={INSTITUTIONS.map((i) => ({ value: i.id, label: institutionName(i.id), icon: 'bank' as const }))}
+        onChange={(v) => v && pick(v)}
+      />
+      <SelectField
+        label={t('Tipo')}
+        value={kind}
+        options={[
+          { value: 'bank' as const, label: t('Cuenta bancaria'), icon: 'bank' as const },
+          { value: 'credit' as const, label: t('Tarjeta de crédito'), icon: 'card' as const },
+        ]}
+        onChange={(v) => v && setKind(v)}
+      />
+      <SelectField
+        label={t('Moneda')}
+        value={currency}
+        options={['CAD', 'USD'].map((c) => ({ value: c, label: c }))}
+        onChange={(v) => v && setCurrency(v)}
+      />
       <Field label={t('Nombre')} value={name} onChangeText={setName} placeholder={t('Ej.: Visa Avion, Cuenta conjunta')} />
       <Field label={t('Últimos 4 dígitos (opcional)')} value={last4} onChangeText={setLast4} keyboardType="number-pad" maxLength={4} />
       <Row>

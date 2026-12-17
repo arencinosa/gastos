@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { SelectField } from './SelectField';
+import { Pressable, View } from 'react-native';
 import { Text } from './Text';
 import { formatDay } from '../lib/dates';
 import { store } from '../lib/db';
@@ -9,7 +10,7 @@ import { buildSections, LIST_SORTS, type ListSection, type ListSort, type SortLo
 import { formatMoney, plural } from '../lib/money';
 import type { Expense } from '../lib/types';
 import { ExpenseRow } from './ExpenseRow';
-import { Chip, colors } from './ui';
+import { colors } from './ui';
 import { Glyph, Icon, InlineIcon } from './Icon';
 import { fs, tabularNums } from '../lib/theme';
 
@@ -181,12 +182,12 @@ export function ExpenseSections({
   return (
     <View>
       {options.length > 1 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, alignItems: 'center' }}>
-          <Text style={{ color: colors.muted }}>{t('Ordenar por')}</Text>
-          {options.map((o) => (
-            <Chip key={o.key} label={t(o.label)} selected={sort === o.key} onPress={() => setSort(o.key)} />
-          ))}
-        </ScrollView>
+        <SelectField
+          label={t('Ordenar por')}
+          value={sort}
+          options={options.map((o) => ({ value: o.key, label: t(o.label) }))}
+          onChange={(v) => v && setSort(v)}
+        />
       ) : null}
       {sections.length > 1 ? (
         <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginTop: 6 }}>

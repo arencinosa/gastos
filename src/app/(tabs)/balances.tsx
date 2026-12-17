@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { SelectField } from '../../components/SelectField';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Text } from '../../components/Text';
@@ -6,7 +7,7 @@ import { DateField } from '../../components/DateField';
 import { Trends } from '../../components/Trends';
 import { Donut, sliceColors, slicesOf } from '../../components/Analysis';
 import { GoalsSummary } from '../../components/Goals';
-import { BarRow, Card, Chip, ChipRow, colors, Label, Muted, Row, Screen, styles } from '../../components/ui';
+import { BarRow, Card, colors, Muted, Row, Screen, styles } from '../../components/ui';
 import {
   computeBalance,
   dailyAverage,
@@ -143,34 +144,31 @@ export default function BalancesScreen() {
       <Card>
         {groups.length ? (
           <>
-            <Label>{t('Gastos')}</Label>
-            <ChipRow>
-              <Chip label={t('Míos')} selected={!scopeGroup} onPress={() => setScopeKey('me')} />
-              {groups.map((g) => (
-                <Chip key={g.id} label={g.name} icon="users" selected={scopeGroup?.id === g.id} onPress={() => setScopeKey(g.id)} />
-              ))}
-            </ChipRow>
-            <Muted style={{ marginTop: -6, marginBottom: 10 }}>
+            <SelectField
+              label={t('Gastos')}
+              value={scopeGroup?.id ?? null}
+              noneLabel={t('Míos')}
+              options={groups.map((g) => ({ value: g.id, label: g.name, icon: 'users' as const }))}
+              onChange={(v) => setScopeKey(v ?? 'me')}
+            />
+            <Muted style={{ marginTop: -4, marginBottom: 10 }}>
               {scopeGroup
                 ? t('Todos los gastos del grupo, en {cur}.', { cur: scopeGroup.base_currency })
                 : t('Tus gastos personales y tu parte de los compartidos.')}
             </Muted>
           </>
         ) : null}
-        <Label>{t('Periodo')}</Label>
-        <ChipRow>
-          {PERIODS.map((p) => (
-            <Chip
-              key={p.key}
-              label={t(p.label)}
-              selected={!eventId && period === p.key}
-              onPress={() => {
-                setEventId(null);
-                setPeriod(p.key);
-              }}
-            />
-          ))}
-        </ChipRow>
+        <SelectField
+          label={t('Periodo')}
+          value={eventId ? null : period}
+          placeholder={t('Las fechas del evento')}
+          options={PERIODS.map((p) => ({ value: p.key, label: t(p.label) }))}
+          onChange={(v) => {
+            if (!v) return;
+            setEventId(null);
+            setPeriod(v);
+          }}
+        />
         {period === 'custom' && !eventId ? (
           <Row style={{ marginBottom: 12, alignItems: 'flex-start' }}>
             <DateField label={t('Desde')} value={from} onChange={setFrom} max={to} />
@@ -179,28 +177,22 @@ export default function BalancesScreen() {
         ) : null}
         {events.length ? (
           <>
-            <Label>{t('Evento')}</Label>
-            <ChipRow>
-              <Chip label={t('Todos')} selected={!eventId} onPress={() => setEventId(null)} />
-              {events.slice(0, 10).map((e) => (
-                <Chip key={e.id} label={e.name} selected={eventId === e.id} onPress={() => setEventId(e.id)} />
-              ))}
-            </ChipRow>
+            <SelectField
+              label={t('Evento')}
+              value={eventId}
+              noneLabel={t('Todos')}
+              options={events.map((e) => ({ value: e.id, label: e.name, emoji: e.icon ?? '🧳' }))}
+              onChange={setEventId}
+            />
           </>
         ) : null}
-        <Label>{t('Categoría')}</Label>
-        <ChipRow>
-          <Chip label={t('Todas')} selected={!categoryId} onPress={() => setCategoryId(null)} />
-          {categories.map((c) => (
-            <Chip
-              key={c.id}
-              label={categoryName(c)} emoji={c.icon}
-              color={c.color}
-              selected={categoryId === c.id}
-              onPress={() => setCategoryId(categoryId === c.id ? null : c.id)}
-            />
-          ))}
-        </ChipRow>
+        <SelectField
+          label={t('Categoría')}
+          value={categoryId}
+          noneLabel={t('Todas')}
+          options={categories.map((c) => ({ value: c.id, label: categoryName(c), emoji: c.icon, color: c.color }))}
+          onChange={setCategoryId}
+        />
       </Card>
 
       <Card>
@@ -225,12 +217,12 @@ export default function BalancesScreen() {
         ) : null}
       </Card>
 
-      <Label>{t('Agrupar por')}</Label>
-      <ChipRow>
-        {(eventId ? [...DIMENSIONS, 'event_phase' as Dimension] : DIMENSIONS).map((d) => (
-          <Chip key={d} label={t(DIMENSION_LABELS[d])} selected={dim === d} onPress={() => setDim(d)} />
-        ))}
-      </ChipRow>
+      <SelectField
+        label={t('Agrupar por')}
+        value={dim}
+        options={(eventId ? [...DIMENSIONS, 'event_phase' as Dimension] : DIMENSIONS).map((d) => ({ value: d, label: t(DIMENSION_LABELS[d]) }))}
+        onChange={(v) => v && setDim(v)}
+      />
 
       <Card>
         {slices.length && result.total > 0 ? (

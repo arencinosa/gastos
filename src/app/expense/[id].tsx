@@ -1,4 +1,5 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { SelectField } from '../../components/SelectField';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, Switch, View } from 'react-native';
 import { Text, TextInput } from '../../components/Text';
@@ -917,9 +918,9 @@ export default function ExpenseForm() {
       </Card>
 
       <Card>
-        <Label>{t('Repetir')}</Label>
         {activeSeries ? (
           <>
+            <Label>{t('Repetir')}</Label>
             <Pressable onPress={() => router.push('/recurring')} accessibilityRole="link">
               <Text style={{ color: colors.primary }}>
                 <InlineIcon name="repeat" size={14} color={colors.primary} />
@@ -935,17 +936,13 @@ export default function ExpenseForm() {
           </>
         ) : (
           <>
-            <ChipRow>
-              <Chip label={t('No se repite')} selected={!repeat} onPress={() => setRepeat(null)} />
-              {RECURRENCE_OPTIONS.map((o) => (
-                <Chip
-                  key={`${o.frequency}${o.interval}`}
-                  label={frequencyLabel(o.frequency, o.interval)}
-                  selected={repeat?.frequency === o.frequency && repeat.interval === o.interval}
-                  onPress={() => setRepeat(o)}
-                />
-              ))}
-            </ChipRow>
+            <SelectField
+              label={t('Repetir')}
+              value={repeat ? `${repeat.frequency}${repeat.interval}` : null}
+              noneLabel={t('No se repite')}
+              options={RECURRENCE_OPTIONS.map((o) => ({ value: `${o.frequency}${o.interval}`, label: frequencyLabel(o.frequency, o.interval) }))}
+              onChange={(v) => setRepeat(RECURRENCE_OPTIONS.find((o) => `${o.frequency}${o.interval}` === v) ?? null)}
+            />
             <Muted>
               {repeat
                 ? t('Se anotará solo cada periodo a partir del {day}, con estos mismos datos. Si la fecha es pasada, se anotan también las repeticiones que faltan hasta hoy. Puedes pausarlo o terminarlo en Ajustes › Gastos recurrentes.', {
@@ -958,7 +955,16 @@ export default function ExpenseForm() {
       </Card>
 
       <Card>
-        <Label>{t('Evento')}</Label>
+        <SelectField
+          label={t('Evento')}
+          value={eventId}
+          noneLabel={t('Ninguno')}
+          options={events.map((ev) => ({ value: ev.id, label: ev.name, emoji: ev.icon ?? '🧳' }))}
+          onChange={(v) => {
+            setEventTouched(true);
+            setEventId(v);
+          }}
+        />
         {suggested && eventId !== suggested.id ? (
           <Pressable
             onPress={() => {
@@ -969,27 +975,6 @@ export default function ExpenseForm() {
             <Text style={{ color: colors.primary, marginBottom: 8 }}>{t('¿Es del viaje «{name}»? Toca para asignarlo.', { name: suggested.name })}</Text>
           </Pressable>
         ) : null}
-        <ChipRow>
-          <Chip
-            label={t('Ninguno')}
-            selected={!eventId}
-            onPress={() => {
-              setEventTouched(true);
-              setEventId(null);
-            }}
-          />
-          {events.slice(0, 12).map((ev) => (
-            <Chip
-              key={ev.id}
-              label={ev.name} emoji={ev.icon}
-              selected={eventId === ev.id}
-              onPress={() => {
-                setEventTouched(true);
-                setEventId(ev.id);
-              }}
-            />
-          ))}
-        </ChipRow>
         {event ? (
           <Muted>
             {(() => {
@@ -1007,22 +992,19 @@ export default function ExpenseForm() {
 
       {groups.length || group ? (
         <Card>
-          <Label>{t('Compartido')}</Label>
-          <ChipRow>
-            <Chip label={t('Solo mío')} selected={!groupId} onPress={() => setGroupId(null)} />
-            {groups.map((g) => (
-              <Chip
-                key={g.id}
-                label={g.name} icon="users"
-                selected={groupId === g.id}
-                onPress={() => {
-                  setGroupId(g.id);
-                  setSplitDraft(null);
-                  if (!paidBy) setPaidBy(me);
-                }}
-              />
-            ))}
-          </ChipRow>
+          <SelectField
+            label={t('Compartido')}
+            value={groupId}
+            noneLabel={t('Solo mío')}
+            options={groups.map((g) => ({ value: g.id, label: g.name, icon: 'users' as const }))}
+            onChange={(v) => {
+              setGroupId(v);
+              if (v) {
+                setSplitDraft(null);
+                if (!paidBy) setPaidBy(me);
+              }
+            }}
+          />
           {group && draft ? (
             <SplitEditor
               group={group}

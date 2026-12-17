@@ -995,4 +995,7 @@ export const EN: Record<string, string> = {
   "Toca un lugar para indicar en qué fechas estás allí: así se propone como lugar de los gastos de esos días.": "Tap a place to set the dates you're there: it's then suggested as the place for that day's expenses.",
   "Según los lugares del evento en esta fecha.": "Based on the event's places on this date.",
   "Lugares del evento en esta fecha:": "Event places on this date:",
+  "Buscar": "Search",
+  "Acción": "Action",
+  "Las fechas del evento": "The event's dates",
 };

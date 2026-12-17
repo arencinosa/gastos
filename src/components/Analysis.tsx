@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { SelectField } from './SelectField';
 import { Pressable, View } from 'react-native';
 import { Text } from './Text';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -7,7 +8,7 @@ import { deltaOf, type Delta } from '../lib/compare';
 import { formatMoney } from '../lib/money';
 import { flagOf } from '../lib/places';
 import type { Expense } from '../lib/types';
-import { Chip, ChipRow, colors, SectionTitle } from './ui';
+import { colors, SectionTitle } from './ui';
 import { t } from '../lib/i18n';
 import { fs, radius, readable } from '../lib/theme';
 import { Glyph } from './Icon';
@@ -196,19 +197,16 @@ export function Analysis({
       <SectionTitle right={right}>{t('Análisis')}</SectionTitle>
       {collapsed ? null : (
         <>
-          <ChipRow>
-            {options.map((o) => (
-              <Chip
-                key={o.dim}
-                label={o.label}
-                selected={dim === o.dim}
-                onPress={() => {
-                  setDim(o.dim);
-                  setExpanded(false);
-                }}
-              />
-            ))}
-          </ChipRow>
+          <SelectField
+            label={t('Agrupar por')}
+            value={dim}
+            options={options.map((o) => ({ value: o.dim, label: o.label }))}
+            onChange={(v) => {
+              if (!v) return;
+              setDim(v);
+              setExpanded(false);
+            }}
+          />
           {!slices.length ? (
             <Text style={{ color: colors.muted }}>{t('Aún no hay gastos que comparar.')}</Text>
           ) : (
