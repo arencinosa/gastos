@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { changeOf, deltaOf, previousMonthRange } from '../compare';
-import { formatShortRange } from '../dates';
+import { addMonths, formatShortRange, monthDays } from '../dates';
 import { applyLanguage } from '../i18n';
 
 afterEach(() => {
@@ -41,5 +41,19 @@ describe('comparar con el mes anterior', () => {
     expect(deltaOf(10, 0)?.text).toBe('new');
     applyLanguage('fr');
     expect(formatShortRange('2026-11-01', '2026-11-14')).toBe('1–14 nov.');
+  });
+});
+
+describe('meses para el selector de Gastos', () => {
+  it('avanza y retrocede cruzando años', () => {
+    expect(addMonths('2026-12', -1)).toBe('2026-11');
+    expect(addMonths('2026-01', -1)).toBe('2025-12');
+    expect(addMonths('2026-12', 1)).toBe('2027-01');
+  });
+
+  it('el mes en curso llega hasta hoy; los pasados, hasta su último día', () => {
+    expect(monthDays('2026-12', '2026-12-17')).toEqual({ from: '2026-12-01', to: '2026-12-17' });
+    expect(monthDays('2026-02', '2026-12-17')).toEqual({ from: '2026-02-01', to: '2026-02-28' });
+    expect(monthDays('2024-02', '2026-12-17')).toEqual({ from: '2024-02-01', to: '2024-02-29' });
   });
 });
