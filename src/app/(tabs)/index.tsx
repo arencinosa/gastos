@@ -14,7 +14,7 @@ import { Button, Chip, colors, EmptyState, GroupedRow, SearchField, styles } fro
 import { Icon, InlineIcon } from '../../components/Icon';
 import { scopeValue, type Scope } from '../../lib/balances';
 import { previousMonthRange, deltaOf } from '../../lib/compare';
-import { formatShortRange, localDay, localMonth } from '../../lib/dates';
+import { addMonths, formatMonth, formatShortRange, localDay, localMonth, monthDays } from '../../lib/dates';
 import { excludedEventIds, hiddenEventIds } from '../../lib/events';
 import { buildSections, LIST_SORTS, type ListSort } from '../../lib/listSort';
 import { setSyncedPrefs } from '../../lib/prefs';
@@ -45,6 +45,36 @@ function PendingLine({ value, currency, onPress }: { value: number; currency: st
   );
 }
 
+/** «‹ Noviembre 2026 ›»: cambia el mes del resumen, el análisis y la lista. */
+function MonthSwitcher({ label, onPrev, onNext, onToday }: { label: string; onPrev?: () => void; onNext?: () => void; onToday?: () => void }) {
+  const arrow = (icon: 'chevronLeft' | 'chevronRight', a11y: string, onPress?: () => void) => (
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      hitSlop={10}
+      accessibilityRole="button"
+      accessibilityLabel={a11y}
+      style={({ pressed }) => ({ opacity: !onPress ? 0.3 : pressed ? 0.6 : 1, padding: 2 })}
+    >
+      <Icon name={icon} size={18} color={colors.primary} />
+    </Pressable>
+  );
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
+      {arrow('chevronLeft', t('Mes anterior'), onPrev)}
+      <Text style={{ fontSize: fs.sm, fontWeight: '600', color: colors.text }} numberOfLines={1}>
+        {label}
+      </Text>
+      {arrow('chevronRight', t('Mes siguiente'), onNext)}
+      {onToday ? (
+        <Pressable onPress={onToday} hitSlop={8} accessibilityRole="button">
+          <Text style={{ fontSize: fs.xs, color: colors.primary, marginLeft: 4 }}>{t('Volver a este mes')}</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
 export default function ExpensesScreen() {
   const v = useScreenStoreVersion();
   const [q, setQ] = useState('');
@@ -55,6 +85,8 @@ export default function ExpensesScreen() {
     setOnlyPending(true);
     showHint(t('Gastos que el banco aún tiene pendientes: no suman en el total hasta que los confirme.'));
   };
+  // mes que se mira: el resumen, el análisis y la lista son de ese mes
+  const [month, setMonth] = useState(() => localMonth(new Date()));
   const [refreshing, setRefreshing] = useState(false);
   const { syncNow } = useSession();
   // selección de varios gastos para pasarlos a un evento o a un grupo
@@ -106,15 +138,20 @@ export default function ExpensesScreen() {
   const base = store.settings.baseCurrency;
   const sort: ListSort = store.settings.listSort ?? 'date';
   const analysisHidden = !!store.settings.analysisHidden;
-  // análisis del mes en curso: tus gastos personales y tu parte de los compartidos
+  // análisis del mes elegido: tus gastos personales y tu parte de los compartidos
   const now = localDay(new Date());
-  const monthRange = { from: now.slice(0, 8) + '01', to: now };
-  // el mismo tramo del mes anterior (del 1 al mismo día), para comparar
-  const prevRange = previousMonthRange(now);
+  const thisMonth = now.slice(0, 7);
+  const isCurrent = month >= thisMonth;
+  const monthRange = monthDays(month, now);
+  // el mismo tramo del mes anterior (del 1 al mismo día; el mes entero si es un mes pasado), para comparar
+  const prevRange = previousMonthRange(monthRange.to);
+  const monthLabel = isCurrent ? t('Este mes') : formatMonth(month);
+  // buscar mira en todos los meses; si no, la lista es la del mes elegido
+  const allMonths = !!(q.trim() || tag || onlyPending);
   const prevLabel = formatShortRange(prevRange.from, prevRange.to);
   const scope: Scope = { kind: 'me', userId: store.settings.userId };
 
-  const { sections, monthTotal, monthPending, prevTotal, todayTotal, todayPending, tags, tagSummary, pendingCount, pendingSummary } = useMemo(() => {
+  const { sections, monthTotal, monthPending, prevTotal, todayTotal, todayPending, tags, tagSummary, pendingCount, pendingSummary, firstMonth, hasAny } = useMemo(() => {
     // «#deducible taxi»: los gastos con esa etiqueta (o una que empiece así) que dicen «taxi»
     const query = splitTagQuery(q);
     const term = query.text.toLowerCase();
@@ -153,14 +190,13 @@ export default function ExpensesScreen() {
       return hay.includes(term);
     };
     const today = localDay(new Date());
-    const month = localMonth(new Date());
     // lo pendiente en el banco («en camino») se cuenta aparte
     let monthTotal = 0;
     let monthPending = 0;
     let todayTotal = 0;
     let todayPending = 0;
     let prevTotal = 0;
-    const prev = previousMonthRange(today);
+    const prev = previousMonthRange(monthDays(month, today).to);
     const isIncome = (e: Expense) => store.get('categories', e.category_id)?.kind === 'income';
     // tus gastos personales y tu parte de los compartidos; los repartidos cuentan una parte en cada día
     const me = store.settings.userId;
@@ -178,7 +214,9 @@ export default function ExpensesScreen() {
       }
       if (day >= prev.from && day <= prev.to) prevTotal += mine(e);
     }
-    const shown = all.filter((e) => !(e.event_id && hidden.has(e.event_id)) && matches(e));
+    const shown = all.filter(
+      (e) => !(e.event_id && hidden.has(e.event_id)) && (allMonths || localMonth(e.spent_at) === month) && matches(e),
+    );
     const pendingSummary = onlyPending
       ? { n: shown.length, total: round2(shown.reduce((sum, e) => sum + mine(e), 0)) }
       : null;
@@ -196,9 +234,12 @@ export default function ExpensesScreen() {
       pendingSummary,
       pendingCount: all.filter((e) => e.pending && !(e.event_id && hidden.has(e.event_id))).length,
       sections: buildSections(shown, sort, storeSortLookups(mine)),
+      // hasta dónde se puede retroceder: el mes del gasto más antiguo
+      firstMonth: all.length ? localMonth(all[all.length - 1].spent_at) : month,
+      hasAny: all.length > 0,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [v, q, sort, tag, onlyPending]);
+  }, [v, q, sort, tag, onlyPending, month]);
   const visibleIds = sections.flatMap((s) => s.data.map((e) => e.id));
   // secciones plegadas, por criterio de orden: tocar la cabecera las pliega o despliega
   const fold = useFolded(sort, sections);
@@ -216,8 +257,13 @@ export default function ExpensesScreen() {
         ListHeaderComponent={
           <View>
             <View style={styles.card}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
-                <Text style={{ fontSize: fs.sm, fontWeight: '500', color: colors.muted }}>{t('Este mes')}</Text>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <MonthSwitcher
+                  label={monthLabel}
+                  onPrev={month > firstMonth ? () => setMonth(addMonths(month, -1)) : undefined}
+                  onNext={isCurrent ? undefined : () => setMonth(addMonths(month, 1))}
+                  onToday={isCurrent ? undefined : () => setMonth(thisMonth)}
+                />
                 <SyncBadge />
               </View>
               <Text style={[{ fontSize: fs.display, fontWeight: '700', letterSpacing: -0.5, color: colors.text, marginTop: 2 }, tabularNums]}>
@@ -230,14 +276,21 @@ export default function ExpensesScreen() {
                   <Text style={{ fontSize: fs.xs, color: colors.muted }}>{t('vs. {range}', { range: prevLabel })}</Text>
                 </View>
               ) : null}
-              <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }}>
-                <Text style={{ fontSize: fs.xs, color: colors.muted }}>{t('Hoy')}</Text>
-                <Text style={[{ fontSize: fs.md, fontWeight: '600', color: colors.text }, tabularNums]}>{formatMoney(todayTotal, base)}</Text>
-                <PendingLine value={todayPending} currency={base} onPress={showPending} />
-              </View>
+              {isCurrent ? (
+                <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }}>
+                  <Text style={{ fontSize: fs.xs, color: colors.muted }}>{t('Hoy')}</Text>
+                  <Text style={[{ fontSize: fs.md, fontWeight: '600', color: colors.text }, tabularNums]}>{formatMoney(todayTotal, base)}</Text>
+                  <PendingLine value={todayPending} currency={base} onPress={showPending} />
+                </View>
+              ) : null}
             </View>
-            <BudgetBanner />
-            <CategoryBudgetBanner />
+            {/* los presupuestos son del mes en curso */}
+            {isCurrent ? (
+              <>
+                <BudgetBanner />
+                <CategoryBudgetBanner />
+              </>
+            ) : null}
             <View style={styles.card}>
               <Analysis
                 expenses={store.all('expenses')}
@@ -262,7 +315,7 @@ export default function ExpensesScreen() {
                     accessibilityLabel={analysisHidden ? t('Mostrar el análisis') : t('Ocultar el análisis')}
                   >
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-                      <Text style={{ color: colors.primary }}>{t('Este mes')}</Text>
+                      <Text style={{ color: colors.primary }}>{monthLabel}</Text>
                       <Icon name={analysisHidden ? 'chevronRight' : 'chevronDown'} size={16} color={colors.primary} />
                     </View>
                   </Pressable>
@@ -395,7 +448,11 @@ export default function ExpensesScreen() {
           q || tag || onlyPending ? (
             <EmptyState icon="search" title={t('Nada coincide con la búsqueda')} text={t('Prueba con otras palabras o quita el filtro.')} />
           ) : (
-            <EmptyState icon="receipt" title={t('Aún no hay gastos')} text={t('Pulsa + para registrar el primero.')} />
+            !hasAny ? (
+              <EmptyState icon="receipt" title={t('Aún no hay gastos')} text={t('Pulsa + para registrar el primero.')} />
+            ) : (
+              <EmptyState icon="receipt" title={t('Sin gastos en {month}', { month: formatMonth(month) })} text={t('Usa las flechas de arriba para ver otro mes.')} />
+            )
           )
         }
         stickySectionHeadersEnabled={false}
