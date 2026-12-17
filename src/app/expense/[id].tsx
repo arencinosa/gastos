@@ -654,8 +654,13 @@ export default function ExpenseForm() {
         </Card>
       ) : null}
       <Card>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <Label>{t('Nombre')}</Label>
+          <View style={{ marginBottom: 6 }}>
+            <DateField compact value={day} onChange={changeDay} accessibilityLabel={t('Fecha')} />
+          </View>
+        </View>
         <Field
-          label={t('Nombre')}
           value={name}
           onChangeText={setName}
           onFocus={() => setNameFocused(true)}
