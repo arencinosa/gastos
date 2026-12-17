@@ -12,7 +12,7 @@ import { showUndo } from '../../components/Hint';
 import { Button, Card, Chip, ChipRow, colors, Field, Label, Muted, Row, Screen, styles } from '../../components/ui';
 import { addDays, combineLocal, formatDay, formatRange, isValidDay, isValidTime, localDay, localTime } from '../../lib/dates';
 import { newId, store, useScreenStoreVersion } from '../../lib/db';
-import { suggestEvent } from '../../lib/events';
+import { placeFields, placeKey, placeLabel, placeOf, placesOnDay, suggestEvent, suggestPlace } from '../../lib/events';
 import { fetchRate, fxKey } from '../../lib/fx';
 import { currentPlace } from '../../lib/location';
 import { normalizeMerchant } from '../../lib/merchants';
@@ -46,16 +46,19 @@ function close(params: { event?: string; group?: string }) {
 
 type ExpensePlace = Pick<Expense, 'city' | 'region' | 'country' | 'country_code' | 'latitude' | 'longitude' | 'address' | 'postal_code'>;
 
-const placeToExpense = (p: Place): ExpensePlace => ({
-  city: p.kind === 'city' ? p.name : null,
-  region: p.region,
-  country: p.country ?? (p.kind === 'country' ? p.name : null),
-  country_code: p.country_code,
-  latitude: p.latitude,
-  longitude: p.longitude,
+const placeToExpense = (p: Place): ExpensePlace => ({ ...placeFields(p), address: null, postal_code: null });
+
+const NO_PLACE: ExpensePlace = {
+  city: null,
+  region: null,
+  country: null,
+  country_code: null,
+  latitude: null,
+  longitude: null,
   address: null,
   postal_code: null,
-});
+};
+
 
 export default function ExpenseForm() {
   const version = useScreenStoreVersion();
@@ -84,7 +87,8 @@ export default function ExpenseForm() {
   const [spread, setSpread] = useState((existing?.spread_days ?? 1) > 1);
   const [spreadText, setSpreadText] = useState(String(Math.max(existing?.spread_days ?? 2, 2)));
   const [noAverage, setNoAverage] = useState(!!existing?.exclude_from_average);
-  const [place, setPlace] = useState<ExpensePlace>({
+  // Lugar elegido a mano, leído de un recibo o el del gasto guardado.
+  const [chosenPlace, setChosenPlace] = useState<ExpensePlace>({
     city: existing?.city ?? null,
     region: existing?.region ?? null,
     country: existing?.country ?? null,
@@ -97,6 +101,13 @@ export default function ExpenseForm() {
   // dirección del recibo que se está situando en el mapa (para no pisar un lugar elegido después)
   const geocoding = useRef<string | null>(null);
   const [placeOpen, setPlaceOpen] = useState(false);
+  // En un gasto nuevo, mientras no se elija otro, el lugar sale del GPS o del evento.
+  const [placeChosen, setPlaceChosen] = useState(!isNew);
+  const [gpsPlace, setGpsPlace] = useState<ExpensePlace | null>(null);
+  const pickPlace = (p: ExpensePlace) => {
+    setPlaceChosen(true);
+    setChosenPlace(p);
+  };
   const autoLocate = isNew && store.settings.autoLocation;
   const [locStatus, setLocStatus] = useState<'idle' | 'loading' | 'done' | 'failed'>(autoLocate ? 'loading' : 'idle');
   // Tipo de cambio escrito a mano (o el guardado en un gasto existente).
@@ -148,8 +159,7 @@ export default function ExpenseForm() {
     if (!autoLocate) return;
     currentPlace().then((p) => {
       if (p) {
-        // si ya se escaneó un recibo con dirección, esa manda
-        setPlace((prev) => (prev.address || prev.postal_code ? prev : placeToExpense(placeFromGeo(p))));
+        setGpsPlace(placeToExpense(placeFromGeo(p)));
         setLocStatus('done');
       } else setLocStatus('failed');
     });
@@ -159,6 +169,17 @@ export default function ExpenseForm() {
   const eventId = eventTouched ? chosenEventId : (suggested?.id ?? null);
   const event = store.get('events', eventId);
   const eventCur = event?.base_currency ?? null;
+  // Lugar sugerido por el evento según la fecha (sus lugares pueden tener fechas propias).
+  const eventPlace = isNew && event && isValidDay(day) ? suggestPlace(event, day) : null;
+  // el GPS manda en los gastos de hoy (es donde estás); en los de otro día, el lugar del evento
+  const placeFromEvent = !placeChosen && !!eventPlace && !(gpsPlace && day === localDay(now));
+  const place: ExpensePlace = placeChosen
+    ? chosenPlace
+    : placeFromEvent && eventPlace
+      ? placeToExpense(eventPlace)
+      : (gpsPlace ?? NO_PLACE);
+  // Otros lugares del evento ese día, para elegirlos con un toque.
+  const dayPlaces = event && isValidDay(day) ? placesOnDay(event, day) : [];
   const groupId = chosenGroupId !== undefined ? chosenGroupId : (event?.group_id ?? null);
   const group = store.group(groupId);
   const draft = group
@@ -335,7 +356,7 @@ export default function ExpenseForm() {
         address: fields.address,
         postal_code: fields.postalCode,
       };
-      setPlace(next);
+      pickPlace(next);
       setLocStatus('done');
       // con calle o código postal, se buscan las coordenadas para el mapa
       if (fields.address || fields.postalCode) {
@@ -343,7 +364,7 @@ export default function ExpenseForm() {
         geocoding.current = key;
         void geocodeAddress([fields.address, fields.postalCode, fields.city, country]).then((found) => {
           if (!found || geocoding.current !== key) return;
-          setPlace((p) =>
+          setChosenPlace((p) =>
             p.address === next.address && p.postal_code === next.postal_code
               ? {
                   ...p,
@@ -1033,18 +1054,7 @@ export default function ExpenseForm() {
           {placeText ? (
             <Pressable
               hitSlop={10}
-              onPress={() =>
-                setPlace({
-                  city: null,
-                  region: null,
-                  country: null,
-                  country_code: null,
-                  latitude: null,
-                  longitude: null,
-                  address: null,
-                  postal_code: null,
-                })
-              }
+              onPress={() => pickPlace(NO_PLACE)}
             >
               <Icon name="x" size={18} color={colors.muted} />
             </Pressable>
@@ -1057,11 +1067,29 @@ export default function ExpenseForm() {
             {place.latitude != null ? ` · ${t('en el mapa')}` : ''}
           </Muted>
         ) : null}
+        {placeFromEvent && placeText ? (
+          <Muted style={{ marginTop: 6 }}>{t('Según los lugares del evento en esta fecha.')}</Muted>
+        ) : null}
+        {(() => {
+          const current = placeOf(place);
+          const seen = new Set(current ? [placeKey(current)] : []);
+          const others = dayPlaces.filter((p) => !seen.has(placeKey(p)) && seen.add(placeKey(p)));
+          return others.length ? (
+            <View style={{ marginTop: 8 }}>
+              <Muted style={{ marginBottom: 6 }}>{t('Lugares del evento en esta fecha:')}</Muted>
+              <ChipRow>
+                {others.map((p) => (
+                  <Chip key={placeKey(p)} label={`${flagFor(p.country_code, p.country)} ${placeLabel(p)}`} onPress={() => pickPlace(placeToExpense(p))} />
+                ))}
+              </ChipRow>
+            </View>
+          ) : null;
+        })()}
         {locStatus === 'failed' && !placeText ? (
           <Muted style={{ marginTop: 6 }}>{t('No se pudo obtener la ubicación. Elige el lugar a mano.')}</Muted>
         ) : null}
       </Card>
-      <PlacePicker visible={placeOpen} onClose={() => setPlaceOpen(false)} onPick={(p) => setPlace(placeToExpense(p))} />
+      <PlacePicker visible={placeOpen} onClose={() => setPlaceOpen(false)} onPick={(p) => pickPlace(placeToExpense(p))} />
 
       {duplicates.length ? (
         <Card style={{ borderColor: colors.warn, borderWidth: 1 }}>

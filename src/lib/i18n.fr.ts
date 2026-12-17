@@ -969,4 +969,13 @@ export const FR: Record<string, string> = {
   "Prueba con otras palabras o quita el filtro.": "Essayez d’autres mots ou retirez le filtre.",
   "Aún no hay eventos": "Aucun événement pour l’instant",
   "Aún no hay grupos": "Aucun groupe pour l’instant",
+  "Todo el evento": "Tout l'événement",
+  "Solo unos días": "Quelques jours seulement",
+  "Llegada": "Arrivée",
+  "Salida": "Départ",
+  "Quitar lugar": "Retirer le lieu",
+  "Los gastos del evento en estas fechas toman este lugar si no tienen otro. Si dos lugares coinciden, manda el de fechas más cortas.": "Les dépenses de l'événement à ces dates prennent ce lieu si elles n'en ont pas d'autre. Si deux lieux se chevauchent, celui aux dates les plus courtes l'emporte.",
+  "Toca un lugar para indicar en qué fechas estás allí: así se propone como lugar de los gastos de esos días.": "Touche un lieu pour indiquer à quelles dates tu y es : il sera proposé comme lieu des dépenses de ces jours-là.",
+  "Según los lugares del evento en esta fecha.": "D'après les lieux de l'événement à cette date.",
+  "Lugares del evento en esta fecha:": "Lieux de l'événement à cette date :",
 };

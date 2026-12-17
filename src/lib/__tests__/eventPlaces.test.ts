@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest';
+import { eventPatch } from '../assign';
+import { placeOf, placesOnDay, suggestPlace } from '../events';
+import type { Place } from '../types';
+import { ev, exp } from './helpers';
+
+const city = (name: string, country: string, country_code: string, from?: string, to?: string): Place => ({
+  kind: 'city', name, city: name, region: null, country, country_code, latitude: null, longitude: null, from: from ?? null, to: to ?? null,
+});
+const country = (name: string, country_code: string): Place => ({
+  kind: 'country', name, city: null, region: null, country: name, country_code, latitude: null, longitude: null,
+});
+
+const italia = {
+  ...ev('e1', 'Italia', '2026-05-01', '2026-05-10'),
+  places: [
+    country('Italia', 'IT'),
+    city('Roma', 'Italia', 'IT', '2026-05-01', '2026-05-04'),
+    city('Florencia', 'Italia', 'IT', '2026-05-04', '2026-05-08'),
+    city('Roma', 'Italia', 'IT', '2026-05-08', '2026-05-10'),
+  ],
+};
+
+describe('lugares del evento por fechas', () => {
+  it('sugiere el lugar con fechas que cubre el día', () => {
+    expect(suggestPlace(italia, '2026-05-02')?.name).toBe('Roma');
+    expect(suggestPlace(italia, '2026-05-06')?.name).toBe('Florencia');
+    expect(suggestPlace(italia, '2026-05-09')?.name).toBe('Roma');
+  });
+
+  it('el día de viaje gana el tramo más corto', () => {
+    // 4 may: Roma (1–4, 3 días) y Florencia (4–8, 4 días)
+    expect(placesOnDay(italia, '2026-05-04').map((p) => p.name)).toEqual(['Roma', 'Florencia', 'Italia']);
+    expect(suggestPlace(italia, '2026-05-04')?.name).toBe('Roma');
+  });
+
+  it('fuera de las fechas del evento no sugiere nada', () => {
+    expect(suggestPlace(italia, '2026-04-20')).toBeNull();
+  });
+
+  it('sin fechas: la ciudad antes que el país; dos ciudades empatadas, su país', () => {
+    const viaje = { ...ev('e2', 'Viaje', '2026-06-01', '2026-06-05'), places: [country('Francia', 'FR'), city('París', 'Francia', 'FR')] };
+    expect(suggestPlace(viaje, '2026-06-03')?.name).toBe('París');
+    const dos = { ...viaje, places: [city('París', 'Francia', 'FR'), city('Lyon', 'Francia', 'FR')] };
+    expect(suggestPlace(dos, '2026-06-03')).toMatchObject({ kind: 'country', name: 'Francia', country_code: 'FR' });
+    const mezcla = { ...viaje, places: [city('París', 'Francia', 'FR'), city('Madrid', 'España', 'ES')] };
+    expect(suggestPlace(mezcla, '2026-06-03')).toBeNull();
+  });
+
+  it('al pasar a un evento, un gasto sin lugar toma el de su fecha', () => {
+    const sinLugar = exp('x1', { spent_at: '2026-05-06T12:00:00', country: null, country_code: null, city: null });
+    expect(eventPatch(sinLugar, italia)).toMatchObject({ event_id: 'e1', city: 'Florencia', country: 'Italia', country_code: 'IT' });
+    const conLugar = exp('x2', { spent_at: '2026-05-06T12:00:00' });
+    expect(eventPatch(conLugar, italia)).not.toHaveProperty('city');
+  });
+
+  it('lugar de un gasto', () => {
+    expect(placeOf({ city: null, region: null, country: null, country_code: null })).toBeNull();
+    expect(placeOf({ city: 'Roma', region: null, country: 'Italia', country_code: 'IT' })?.kind).toBe('city');
+  });
+});
