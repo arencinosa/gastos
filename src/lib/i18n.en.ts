@@ -932,4 +932,5 @@ export const EN: Record<string, string> = {
   "Grupo «{name}»": "Group “{name}”",
   "Subir": "Move up",
   "Bajar": "Move down",
+  "Otro emoji": "Other emoji",
 };
