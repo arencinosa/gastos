@@ -9,7 +9,7 @@ import { flagOf } from '../lib/places';
 import type { Expense } from '../lib/types';
 import { Chip, ChipRow, colors, SectionTitle } from './ui';
 import { t } from '../lib/i18n';
-import { fs, radius } from '../lib/theme';
+import { fs, radius, readable } from '../lib/theme';
 import { Glyph } from './Icon';
 
 /** Orden fijo de colores para las porciones que no traen el suyo. */
@@ -44,7 +44,7 @@ function slicesOf(rows: BalanceRow[], total: number, dim: Dimension): Slice[] {
   const rest = positive.slice(head.length);
   const out: Slice[] = head.map((row, i) => ({
     row,
-    color: PALETTE[i % PALETTE.length],
+    color: readable(PALETTE[i % PALETTE.length]),
     fraction: total ? row.total / total : 0,
   }));
   if (rest.length) {
