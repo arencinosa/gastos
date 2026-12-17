@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { useEffect, useState } from 'react';
-import { Platform, Switch, Text, View } from 'react-native';
+import { Platform, Switch, View } from 'react-native';
+import { Text } from '../../components/Text';
 import { NotifyPermissionPrompt } from '../../components/Budget';
 import { showInAppAlert } from '../../lib/budgetWatch';
 import { notify, notifyPermission, requestNotifyPermission } from '../../lib/notify';

@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, Text, TextInput } from 'react-native';
+import { ActivityIndicator, Pressable } from 'react-native';
+import { Text, TextInput } from './Text';
 import { currentPlace } from '../lib/location';
 import { flagOf, PLACE_KIND_LABEL, searchPlaces } from '../lib/places';
 import type { Place } from '../lib/types';
 import { Sheet } from './Sheet';
 import { colors, Muted, styles } from './ui';
 import { t } from '../lib/i18n';
+import { fs } from '../lib/theme';
 
 export function placeFromGeo(g: NonNullable<Awaited<ReturnType<typeof currentPlace>>>): Place {
   return {
@@ -97,8 +99,8 @@ export function PlacePicker({
         }}
         style={{ paddingVertical: 12, flexDirection: 'row', gap: 10, alignItems: 'center' }}
       >
-        <Text style={{ fontSize: 20 }}>📍</Text>
-        <Text style={{ color: colors.primary, fontSize: 16 }}>{t('Usar mi ubicación actual')}</Text>
+        <Text style={{ fontSize: fs.xl }}>📍</Text>
+        <Text style={{ color: colors.primary, fontSize: fs.lg }}>{t('Usar mi ubicación actual')}</Text>
         {locating ? <ActivityIndicator /> : null}
       </Pressable>
       {status === 'loading' ? <ActivityIndicator style={{ marginVertical: 12 }} /> : null}
@@ -119,10 +121,10 @@ export function PlacePicker({
                 opacity: pressed ? 0.6 : 1,
               })}
             >
-              <Text style={{ fontSize: 22 }}>{flagOf(p.country_code)}</Text>
-              <Text style={{ flex: 1, color: colors.text, fontSize: 16 }}>
+              <Text style={{ fontSize: fs.xxl }}>{flagOf(p.country_code)}</Text>
+              <Text style={{ flex: 1, color: colors.text, fontSize: fs.lg }}>
                 {p.name}
-                <Text style={{ color: colors.muted, fontSize: 13 }}>
+                <Text style={{ color: colors.muted, fontSize: fs.sm }}>
                   {'  '}
                   {[t(PLACE_KIND_LABEL[p.kind]), p.kind !== 'region' ? p.region : null, p.kind !== 'country' ? p.country : null]
                     .filter(Boolean)
@@ -133,7 +135,7 @@ export function PlacePicker({
           ))
         : null}
       {q.trim().length >= 2 && status === 'idle' && !results.length ? <Muted>{t('Sin resultados.')}</Muted> : null}
-      <Muted style={{ marginTop: 16, fontSize: 12 }}>{t('Búsqueda con OpenStreetMap. Solo se envía el texto que escribes.')}</Muted>
+      <Muted style={{ marginTop: 16, fontSize: fs.xs }}>{t('Búsqueda con OpenStreetMap. Solo se envía el texto que escribes.')}</Muted>
     </Sheet>
   );
 }

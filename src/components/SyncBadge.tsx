@@ -1,8 +1,10 @@
-import { ActivityIndicator, Pressable, Text } from 'react-native';
+import { ActivityIndicator, Pressable } from 'react-native';
+import { Text } from './Text';
 import { store, useStoreVersion } from '../lib/db';
 import { useSession } from '../lib/session';
 import { colors } from './ui';
 import { t } from '../lib/i18n';
+import { fs } from '../lib/theme';
 
 /**
  * Estado de sincronización compacto. Va dentro de la tarjeta de resumen,
@@ -34,7 +36,7 @@ export function SyncBadge() {
   if (!text) return null;
   return (
     <Pressable onPress={() => void syncNow()} accessibilityLabel={label} hitSlop={8}>
-      <Text style={{ color, fontSize: 11, textAlign: 'center' }} numberOfLines={2}>
+      <Text style={{ color, fontSize: fs.xs, textAlign: 'center' }} numberOfLines={2}>
         {text}
       </Text>
     </Pressable>

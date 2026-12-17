@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '../components/Text';
 import { Button, Card, colors, Muted, Row, Screen } from '../components/ui';
 import { store, useScreenStoreVersion } from '../lib/db';
 import { categoryName, t } from '../lib/i18n';

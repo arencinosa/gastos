@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Switch, Text, View } from 'react-native';
+import { Switch, View } from 'react-native';
+import { Text } from './Text';
 import { discoverForEvent, eventWindow } from '../lib/assign';
 import { formatRange } from '../lib/dates';
 import { store } from '../lib/db';

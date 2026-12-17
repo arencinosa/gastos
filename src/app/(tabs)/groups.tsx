@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from '../../components/Text';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { Button, Card, colors, Field, Label, Muted, Screen, SectionTitle } from '../../components/ui';
 import { store, useScreenStoreVersion } from '../../lib/db';
@@ -11,6 +12,7 @@ import { useSession } from '../../lib/session';
 import { groupBalance } from '../../lib/splits';
 import { supabase } from '../../lib/supabase';
 import { t } from '../../lib/i18n';
+import { fs } from '../../lib/theme';
 
 export default function GroupsScreen() {
   useScreenStoreVersion();
@@ -87,7 +89,7 @@ export default function GroupsScreen() {
           <Pressable key={g.id} onPress={() => router.push(`/group/${g.id}`)}>
             <Card>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-                <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text, flex: 1 }}>👥 {g.name}</Text>
+                <Text style={{ fontSize: fs.lg, fontWeight: '700', color: colors.text, flex: 1 }}>👥 {g.name}</Text>
                 <Text style={{ fontWeight: '700', color: mine > 0 ? colors.ok : mine < 0 ? colors.danger : colors.muted }}>
                   {mine > 0
                     ? t('Te deben {x}', { x: formatMoney(mine, g.base_currency) })

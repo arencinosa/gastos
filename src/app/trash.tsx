@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '../components/Text';
 import { showUndo } from '../components/Hint';
 import { Button, Card, colors, Muted, Row, Screen } from '../components/ui';
 import { formatShortDay, localDay } from '../lib/dates';
@@ -9,6 +10,7 @@ import { formatMoney, plural } from '../lib/money';
 import { deletePhoto } from '../lib/photos';
 import { daysLeft, emptyTrash, expireTrash, purgeExpense, restoreExpense, TRASH_DAYS, trashItems } from '../lib/trash';
 import type { Expense } from '../lib/types';
+import { fs } from '../lib/theme';
 
 /** Papelera: gastos borrados en los últimos días, para recuperarlos o borrarlos para siempre. */
 export default function TrashScreen() {
@@ -92,14 +94,14 @@ function TrashRow({
   return (
     <View style={{ paddingVertical: 10, borderBottomWidth: last ? 0 : 1, borderBottomColor: colors.border, gap: 8 }}>
       <Row>
-        <Text style={{ fontSize: 18 }}>{e.transfer_to ? '🤝' : (cat?.icon ?? '💸')}</Text>
+        <Text style={{ fontSize: fs.xl }}>{e.transfer_to ? '🤝' : (cat?.icon ?? '💸')}</Text>
         <View style={{ flex: 1 }}>
-          <Text style={{ fontSize: 15, color: colors.text, fontWeight: '600' }} numberOfLines={1}>
+          <Text style={{ fontSize: fs.md, color: colors.text, fontWeight: '600' }} numberOfLines={1}>
             {title}
           </Text>
-          <Text style={{ fontSize: 12, color: colors.muted }}>{details.join(' · ')}</Text>
+          <Text style={{ fontSize: fs.xs, color: colors.muted }}>{details.join(' · ')}</Text>
         </View>
-        <Text style={{ fontSize: 15, fontWeight: '700', color: colors.text }}>{formatMoney(e.amount, e.currency)}</Text>
+        <Text style={{ fontSize: fs.md, fontWeight: '700', color: colors.text }}>{formatMoney(e.amount, e.currency)}</Text>
       </Row>
       <Row style={{ justifyContent: 'flex-end' }}>
         <Button small kind="secondary" title={t('Recuperar')} onPress={onRestore} />

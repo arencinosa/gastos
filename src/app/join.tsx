@@ -1,6 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Text } from 'react-native';
+import { ActivityIndicator, Platform } from 'react-native';
+import { Text } from '../components/Text';
 import { Button, Card, colors, Muted, Screen } from '../components/ui';
 import { acceptInvite } from '../lib/groups';
 import { activeKey } from '../lib/keyring';

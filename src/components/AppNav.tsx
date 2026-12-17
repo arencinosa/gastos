@@ -1,12 +1,13 @@
 import { router, usePathname } from 'expo-router';
 import { HeaderBackButton } from 'expo-router/react-navigation';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Keyboard, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Keyboard, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Text } from './Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { store, useStoreVersion } from '../lib/db';
 import { t } from '../lib/i18n';
 import { goBack, parentHref, tabFor, TABS, type TabHref } from '../lib/nav';
-import { themed } from '../lib/theme';
+import { fs, radius, themed } from '../lib/theme';
 
 /** A partir de este ancho el menú va en una barra lateral; por debajo, abajo. */
 export const WIDE_NAV = 768;
@@ -172,12 +173,12 @@ const navStyles = themed((colors) =>
     gap: 12,
     paddingVertical: 10,
     paddingHorizontal: 12,
-    borderRadius: 10,
+    borderRadius: radius.md,
   },
   sideItemCompact: { justifyContent: 'center', paddingHorizontal: 0 },
-  sideLabel: { fontSize: 15, flexShrink: 1 },
+  sideLabel: { fontSize: fs.md, flexShrink: 1 },
   toggle: { marginBottom: 6 },
-  toggleGlyph: { fontSize: 18, color: colors.muted, width: 22, textAlign: 'center' },
+  toggleGlyph: { fontSize: fs.xl, color: colors.muted, width: 22, textAlign: 'center' },
   bottom: {
     flexDirection: 'row',
     backgroundColor: colors.card,
@@ -185,11 +186,11 @@ const navStyles = themed((colors) =>
     borderTopColor: colors.border,
   },
   bottomItem: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, minHeight: 44 },
-  bottomLabel: { fontSize: 11, marginTop: 2 },
+  bottomLabel: { fontSize: fs.xs, marginTop: 2 },
   bottomToggle: { width: 28, alignItems: 'center', justifyContent: 'center' },
   itemSelected: { backgroundColor: colors.primarySoft },
   pressed: { opacity: 0.6 },
-  icon: { fontSize: 20 },
+  icon: { fontSize: fs.xl },
   iconIdle: { opacity: 0.55 },
   labelSelected: { color: colors.primary, fontWeight: '600' },
   labelIdle: { color: colors.muted },

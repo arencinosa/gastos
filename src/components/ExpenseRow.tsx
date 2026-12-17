@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { Fragment } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from './Text';
 import { HintText } from './Hint';
 import { formatShortDay, localDay, localTime } from '../lib/dates';
 import { effectiveListFields, type ListField } from '../lib/listFields';
@@ -13,6 +14,7 @@ import { formatTags } from '../lib/tags';
 import type { Expense } from '../lib/types';
 import { colors } from './ui';
 import { categoryName, t } from '../lib/i18n';
+import { fs } from '../lib/theme';
 
 interface Seg {
   text: string;
@@ -112,7 +114,7 @@ export function ExpenseRow({
             justifyContent: 'center',
           }}
         >
-          <Text style={{ fontSize: 18, color: '#fff', fontWeight: '700' }}>{selected ? '✓' : ''}</Text>
+          <Text style={{ fontSize: fs.xl, color: '#fff', fontWeight: '700' }}>{selected ? '✓' : ''}</Text>
         </View>
       ) : (
         <View
@@ -128,14 +130,14 @@ export function ExpenseRow({
             faded,
           ]}
         >
-          <Text style={{ fontSize: 18 }}>{cat?.icon ?? '💸'}</Text>
+          <Text style={{ fontSize: fs.xl }}>{cat?.icon ?? '💸'}</Text>
         </View>
       )}
       <View style={[{ flex: 1 }, faded]}>
-        <Text style={{ fontSize: 15, color: colors.text, fontWeight: '600', fontStyle: e.pending ? 'italic' : 'normal' }} numberOfLines={1}>
+        <Text style={{ fontSize: fs.md, color: colors.text, fontWeight: '600', fontStyle: e.pending ? 'italic' : 'normal' }} numberOfLines={1}>
           {title}
         </Text>
-        <Text style={{ fontSize: 12, color: colors.muted }} numberOfLines={2}>
+        <Text style={{ fontSize: fs.xs, color: colors.muted }} numberOfLines={2}>
           {segs.map((s, i) => (
             <Fragment key={i}>
               {i ? ' · ' : ''}
@@ -145,12 +147,12 @@ export function ExpenseRow({
         </Text>
       </View>
       <View style={[{ alignItems: 'flex-end' }, faded]}>
-        <Text style={{ fontSize: 15, fontWeight: '700', fontStyle: e.pending ? 'italic' : 'normal', color: e.amount < 0 || income ? colors.ok : colors.text }}>
+        <Text style={{ fontSize: fs.md, fontWeight: '700', fontStyle: e.pending ? 'italic' : 'normal', color: e.amount < 0 || income ? colors.ok : colors.text }}>
           {income ? '+' : ''}
           {formatMoney(e.amount, e.currency)}
         </Text>
         {showConverted ? (
-          <Text style={{ fontSize: 12, color: e.amount_base == null ? colors.warn : colors.muted }}>
+          <Text style={{ fontSize: fs.xs, color: e.amount_base == null ? colors.warn : colors.muted }}>
             {e.amount_base == null ? t('sin convertir') : `≈ ${formatMoney(e.amount_base, e.base_currency)}`}
           </Text>
         ) : null}

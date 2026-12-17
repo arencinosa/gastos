@@ -1,9 +1,11 @@
-import { Switch, Text, TextInput, View } from 'react-native';
+import { Switch, View } from 'react-native';
+import { Text, TextInput } from './Text';
 import { amountInput, formatMoney, parseAmount } from '../lib/money';
 import { shareAmounts } from '../lib/splits';
 import type { GroupInfo, Split, SplitMode } from '../lib/types';
 import { Chip, ChipRow, colors, Label, Muted, Row, styles } from './ui';
 import { t } from '../lib/i18n';
+import { fs } from '../lib/theme';
 
 export interface SplitDraft {
   mode: SplitMode;
@@ -118,7 +120,7 @@ export function SplitEditor({
               placeholderTextColor={colors.muted}
               keyboardType="decimal-pad"
               inputMode="decimal"
-              style={[styles.input, { width: 90, paddingVertical: 6, fontSize: 15, textAlign: 'right' }]}
+              style={[styles.input, { width: 90, paddingVertical: 6, fontSize: fs.md, textAlign: 'right' }]}
             />
           )}
           {draft.mode === 'percent' ? <Text style={{ color: colors.muted }}>%</Text> : null}

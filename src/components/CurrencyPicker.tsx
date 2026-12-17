@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text, TextInput } from './Text';
 import { CURRENCIES, currencyInfo } from '../lib/currencies';
 import { Sheet } from './Sheet';
 import { colors, Muted, styles } from './ui';
 import { t } from '../lib/i18n';
+import { fs, radius } from '../lib/theme';
 
 /** Botón con la moneda elegida que abre la lista con banderas. */
 export function CurrencyPicker({
@@ -49,11 +51,11 @@ export function CurrencyPicker({
           gap: 12,
           paddingVertical: 10,
           paddingHorizontal: 8,
-          borderRadius: 8,
+          borderRadius: radius.sm,
           backgroundColor: selected ? colors.primarySoft : pressed ? colors.border : 'transparent',
         })}
       >
-        <Text style={{ fontSize: 24 }}>{c.flag}</Text>
+        <Text style={{ fontSize: fs.xxl }}>{c.flag}</Text>
         <Text style={{ fontWeight: '700', width: 44, color: colors.text }}>{c.code}</Text>
         <Text style={{ flex: 1, color: colors.text }}>{t(c.name)}</Text>
         {!c.auto ? <Muted>{t('cambio manual')}</Muted> : null}
@@ -69,8 +71,8 @@ export function CurrencyPicker({
         accessibilityLabel={t('Elegir moneda')}
         style={[styles.input, { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start' }]}
       >
-        <Text style={{ fontSize: 20 }}>{info?.flag ?? '🌐'}</Text>
-        <Text style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>{info?.code ?? noneLabel}</Text>
+        <Text style={{ fontSize: fs.xl }}>{info?.flag ?? '🌐'}</Text>
+        <Text style={{ fontSize: fs.lg, fontWeight: '600', color: colors.text }}>{info?.code ?? noneLabel}</Text>
         <Text style={{ color: colors.muted }}>▾</Text>
       </Pressable>
       <Sheet

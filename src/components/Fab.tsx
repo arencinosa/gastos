@@ -1,5 +1,7 @@
-import { Pressable, Text } from 'react-native';
+import { Pressable } from 'react-native';
+import { Text } from './Text';
 import { colors } from './ui';
+import { fs } from '../lib/theme';
 
 export function Fab({
   onPress,
@@ -36,7 +38,7 @@ export function Fab({
         elevation: 5,
       })}
     >
-      <Text style={secondary ? { fontSize: 22 } : { color: '#fff', fontSize: 32, lineHeight: 34 }}>{label}</Text>
+      <Text style={secondary ? { fontSize: fs.xxl } : { color: '#fff', fontSize: fs.display, lineHeight: 34 }}>{label}</Text>
     </Pressable>
   );
 }

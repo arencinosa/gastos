@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
+import { Text } from './Text';
 import { fromB64, toB64 } from '../lib/crypto';
 import { localDay } from '../lib/dates';
 import { store } from '../lib/db';
@@ -11,6 +12,7 @@ import { amountSpots, linesToRows, type AmountSpot } from '../lib/receiptLayout'
 import { decodeText, toReceiptFields, type ReadingDoubt, type ReceiptFields, type ReceiptReading } from '../lib/receipts';
 import { parseReceiptText } from '../lib/receiptText';
 import { Button, Card, colors, Label, MODAL_ORIENTATIONS, Muted, Row } from './ui';
+import { radius } from '../lib/theme';
 
 /** Archivo de recibo aún sin guardar (se cifra y sube al guardar el gasto). */
 export interface PendingReceipt {
@@ -233,7 +235,7 @@ function AmountPicker({ photo, onPick, onClose }: { photo: PhotoSpots; onPick: (
                     width: s.box.w * width + 6,
                     height: s.box.h * height + 6,
                     borderWidth: 2,
-                    borderRadius: 4,
+                    borderRadius: radius.xs,
                     borderColor: colors.primary,
                     backgroundColor: 'rgba(31,111,235,0.15)',
                   }}

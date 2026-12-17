@@ -1,6 +1,7 @@
 import { goBack } from '../../lib/nav';
 import { useMemo, useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { View } from 'react-native';
+import { Text, TextInput } from '../../components/Text';
 import { duplicateReasonText } from '../../components/DuplicateReason';
 import { Button, Card, Chip, ChipRow, colors, Muted, Row, Screen, SectionTitle, styles } from '../../components/ui';
 import { getPendingImport, setPendingImport } from '../../lib/bankFiles';
@@ -10,6 +11,7 @@ import { formatDay, localDay } from '../../lib/dates';
 import { newId, store, useScreenStoreVersion } from '../../lib/db';
 import { categoryName, t } from '../../lib/i18n';
 import { formatMoney, plural } from '../../lib/money';
+import { fs, radius } from '../../lib/theme';
 
 const SECTIONS: { action: ProposalAction; title: string; help: string }[] = [
   { action: 'match', title: 'Ya registrados', help: 'Se enlazan con el gasto que ya anotaste; no se crea nada nuevo.' },
@@ -32,7 +34,7 @@ export default function BankReviewScreen() {
     return (
       <Screen>
         <Card>
-          <Text style={{ fontSize: 17, fontWeight: '700', color: colors.text, marginBottom: 6 }}>{t('Importación terminada')}</Text>
+          <Text style={{ fontSize: fs.lg, fontWeight: '700', color: colors.text, marginBottom: 6 }}>{t('Importación terminada')}</Text>
           <Muted>{t('Gastos nuevos: {n}', { n: result.created })}</Muted>
           <Muted>{t('Conciliados con gastos ya registrados: {n}', { n: result.matched })}</Muted>
           <Muted>{t('Ignorados: {n}', { n: result.ignored })}</Muted>
@@ -73,7 +75,7 @@ export default function BankReviewScreen() {
   return (
     <Screen>
       <Card>
-        <Text style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>{account.name}</Text>
+        <Text style={{ fontSize: fs.lg, fontWeight: '600', color: colors.text }}>{account.name}</Text>
         <Muted>{pending.fileName}</Muted>
         <Muted style={{ marginTop: 6 }}>
           {plural(proposals.length, 'movimiento', 'movimientos')}
@@ -211,7 +213,7 @@ function TxnCard({
             onChangeText={(name) => onChange({ name })}
             placeholder={t('Nombre del gasto')}
             placeholderTextColor={colors.muted}
-            style={[styles.input, { paddingVertical: 6, fontSize: 15 }]}
+            style={[styles.input, { paddingVertical: 6, fontSize: fs.md }]}
           />
           <Row style={{ marginTop: 6, marginBottom: 8, flexWrap: 'wrap' }}>
             <Chip
@@ -278,7 +280,7 @@ function SimilarWarning({
   onChange: (patch: Partial<Proposal>) => void;
 }) {
   return (
-    <View style={{ marginTop: 8, padding: 8, borderRadius: 8, borderWidth: 1, borderColor: colors.warn }}>
+    <View style={{ marginTop: 8, padding: 8, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.warn }}>
       <Text style={{ color: colors.warn, fontWeight: '600' }}>{t('⚠️ ¿Duplicado?')}</Text>
       {p.similar.map((s) => {
         const e = s.expenseId ? store.get('expenses', s.expenseId) : undefined;

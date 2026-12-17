@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { AppState, Platform, StyleSheet, Text, View, type AppStateStatus } from 'react-native';
+import { AppState, Platform, StyleSheet, View, type AppStateStatus } from 'react-native';
+import { Text } from './Text';
 import { Button, Muted, colors } from './ui';
 import { store, useStoreVersion } from '../lib/db';
 import { t } from '../lib/i18n';
 import { lockDelay, lockOnResume } from '../lib/appLock';
 import { authenticate, biometricName, biometricSupport, type BiometricKind } from '../lib/biometric';
+import { fs } from '../lib/theme';
 
 // La app arranca bloqueada; se desbloquea al pasar la huella o el rostro.
 let locked = true;
@@ -121,10 +123,10 @@ function LockScreen({ prompt }: { prompt: boolean }) {
 
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: colors.bg }}>
-      <Text style={{ fontSize: 48, marginBottom: 8 }} accessibilityElementsHidden importantForAccessibility="no">
+      <Text style={{ fontSize: fs.hero, marginBottom: 8 }} accessibilityElementsHidden importantForAccessibility="no">
         🔒
       </Text>
-      <Text style={{ fontSize: 30, fontWeight: '800', color: colors.text, marginBottom: 4 }}>Gastos</Text>
+      <Text style={{ fontSize: fs.title, fontWeight: '800', color: colors.text, marginBottom: 4 }}>Gastos</Text>
       {prompt ? (
         <>
           <Muted style={{ marginBottom: 20, textAlign: 'center' }}>{t('La app está bloqueada.')}</Muted>
