@@ -1,5 +1,5 @@
 import { resolveCountryCode } from './countries';
-import type { Expense, Place, TripEvent } from './types';
+import { EVENT_KINDS, PHOTO_FITS, type EventKind, type PhotoFit, type Expense, type Place, type TripEvent } from './types';
 import { t } from './i18n';
 import { plural } from './money';
 
@@ -52,6 +52,47 @@ export function hiddenEventIds(events: Iterable<TripEvent>): Set<string> {
   const out = new Set<string>();
   for (const ev of events) if (!ev.deleted_at && ev.exclude_from_global && ev.hide_from_list) out.add(ev.id);
   return out;
+}
+
+/** Nombre de cada tipo de evento, en español (se traduce con t). */
+export const EVENT_KIND_LABEL: Record<EventKind, string> = {
+  business: 'Negocio',
+  tourism: 'Turismo',
+  vacation: 'Vacaciones',
+  party: 'Fiesta',
+  workshop: 'Taller',
+  conference: 'Congreso',
+  family: 'Familia',
+  sport: 'Deporte',
+};
+
+/** Tipo del evento, o null si no tiene o es uno que esta versión no conoce. */
+export function eventKind(ev: TripEvent): EventKind | null {
+  return ev.kind && (EVENT_KINDS as readonly string[]).includes(ev.kind) ? ev.kind : null;
+}
+
+/** Nombre traducido del tipo del evento ('' si no tiene). */
+export function eventKindLabel(ev: TripEvent): string {
+  const k = eventKind(ev);
+  return k ? t(EVENT_KIND_LABEL[k]) : '';
+}
+
+/** Tipos usados por los eventos (sin borrar), en el orden de EVENT_KINDS. */
+export function usedEventKinds(events: Iterable<TripEvent>): EventKind[] {
+  const used = new Set<EventKind>();
+  for (const ev of events) {
+    const k = !ev.deleted_at ? eventKind(ev) : null;
+    if (k) used.add(k);
+  }
+  return EVENT_KINDS.filter((k) => used.has(k));
+}
+
+/** Nombre de cada encaje de foto, en español (se traduce con t). */
+export const PHOTO_FIT_LABEL: Record<PhotoFit, string> = { cover: 'Rellenar', contain: 'Ajustar', stretch: 'Estirar' };
+
+/** Encaje de la foto del evento; rellenar si no tiene o es uno desconocido. */
+export function photoFit(ev: Pick<TripEvent, 'photo_fit'>): PhotoFit {
+  return ev.photo_fit && (PHOTO_FITS as readonly string[]).includes(ev.photo_fit) ? ev.photo_fit : 'cover';
 }
 
 export function eventCurrency(ev: TripEvent, fallback: string): string {

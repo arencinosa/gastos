@@ -7,6 +7,11 @@ Un evento agrupa los gastos de un viaje, una celebración o cualquier periodo qu
 ## Datos del evento
 
 - Nombre, ícono, nota y **foto** (cifrada antes de subirse).
+- **Tipo** (opcional): negocio, turismo, vacaciones, fiesta, taller, congreso, familia o deporte. Va cifrado con el
+  resto de datos del evento.
+- **Encaje de la foto en la lista**: rellenar (recorta lo que sobra, por defecto), ajustar (se ve entera) o estirar.
+  El formulario muestra cómo quedará la tarjeta.
+- El tipo y el encaje se eligen con una fila «etiqueta → valor»: al tocar el valor se abre la lista de opciones.
 - **Fecha de inicio y fin**, con resumen de la duración.
 - **Lugares**: países, regiones y ciudades, con sugerencias a partir de los lugares de sus gastos. Cada lugar
   puede tener sus propias fechas (ver [Lugares con fechas](#lugares-con-fechas)).
@@ -18,6 +23,13 @@ Un evento agrupa los gastos de un viaje, una celebración o cualquier periodo qu
   - **Ocultar de la lista de Gastos** (opcional, solo si no cuenta en los globales): sus gastos dejan de aparecer
     en la lista principal y se ven solo dentro del evento.
   - Las dos opciones van cifradas con el resto de datos del evento.
+
+## Lista de eventos
+
+- Agrupada en **en curso, próximos y pasados**.
+- Cada evento es una tarjeta con su **foto a la izquierda** (o, si no tiene, su ícono o el de su tipo), el nombre,
+  el tipo, las fechas, el número de gastos, los lugares y el total.
+- **Filtro por tipo**: si hay eventos de dos tipos o más, arriba aparecen los tipos usados para ver solo los de uno.
 
 ## Lugares con fechas
 
