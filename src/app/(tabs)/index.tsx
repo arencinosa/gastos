@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, SectionList, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, SectionList, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '../../components/Text';
 import { Analysis, DeltaText } from '../../components/Analysis';
 import { AssignSheet } from '../../components/AssignSheet';
@@ -10,7 +10,7 @@ import { ExpenseRow } from '../../components/ExpenseRow';
 import { FoldAllButton, hiddenBySort, SectionHeader, sectionAmounts, sectionTitle, storeSortLookups, useFolded } from '../../components/ExpenseSections';
 import { Fab } from '../../components/Fab';
 import { SyncBadge } from '../../components/SyncBadge';
-import { Button, Chip, colors, styles } from '../../components/ui';
+import { Button, Chip, colors, GroupedRow, styles } from '../../components/ui';
 import { Icon, InlineIcon } from '../../components/Icon';
 import { scopeValue, type Scope } from '../../lib/balances';
 import { previousMonthRange, deltaOf } from '../../lib/compare';
@@ -27,7 +27,7 @@ import { restoreExpense, trashExpenses } from '../../lib/trash';
 import { hasTag, splitTagQuery, tagKey, tagsInUse } from '../../lib/tags';
 import type { Expense } from '../../lib/types';
 import { t } from '../../lib/i18n';
-import { fs, radius } from '../../lib/theme';
+import { fs, radius, tabularNums } from '../../lib/theme';
 
 /** «12,00 $ en camino»: lo que el banco aún no ha confirmado, aparte del total. */
 function PendingLine({ value, currency, onPress }: { value: number; currency: string; onPress: () => void }) {
@@ -209,25 +209,25 @@ export default function ExpensesScreen() {
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
           <View>
-            <View style={[styles.card, { flexDirection: 'row', justifyContent: 'space-between' }]}>
-              <View>
-                <Text style={styles.muted}>{t('Hoy')}</Text>
-                <Text style={{ fontSize: fs.xl, fontWeight: '700', color: colors.text }}>{formatMoney(todayTotal, base)}</Text>
-                <PendingLine value={todayPending} currency={base} onPress={showPending} />
-              </View>
-              <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 }}>
+            <View style={styles.card}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                <Text style={{ fontSize: fs.sm, fontWeight: '500', color: colors.muted }}>{t('Este mes')}</Text>
                 <SyncBadge />
               </View>
-              <View style={{ alignItems: 'flex-end' }}>
-                <Text style={styles.muted}>{t('Este mes')}</Text>
-                <Text style={{ fontSize: fs.xl, fontWeight: '700', color: colors.text }}>{formatMoney(monthTotal, base)}</Text>
-                <PendingLine value={monthPending} currency={base} onPress={showPending} />
-                {prevTotal > 0 ? (
-                  <View style={{ flexDirection: 'row', gap: 4, alignItems: 'baseline' }}>
-                    <DeltaText delta={deltaOf(round2(monthTotal + monthPending), prevTotal)} />
-                    <Text style={{ fontSize: fs.xs, color: colors.muted }}>{t('vs. {range}', { range: prevLabel })}</Text>
-                  </View>
-                ) : null}
+              <Text style={[{ fontSize: fs.display, fontWeight: '700', letterSpacing: -0.5, color: colors.text, marginTop: 2 }, tabularNums]}>
+                {formatMoney(monthTotal, base)}
+              </Text>
+              <PendingLine value={monthPending} currency={base} onPress={showPending} />
+              {prevTotal > 0 ? (
+                <View style={{ flexDirection: 'row', gap: 4, alignItems: 'baseline', marginTop: 2 }}>
+                  <DeltaText delta={deltaOf(round2(monthTotal + monthPending), prevTotal)} />
+                  <Text style={{ fontSize: fs.xs, color: colors.muted }}>{t('vs. {range}', { range: prevLabel })}</Text>
+                </View>
+              ) : null}
+              <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }}>
+                <Text style={{ fontSize: fs.xs, color: colors.muted }}>{t('Hoy')}</Text>
+                <Text style={[{ fontSize: fs.md, fontWeight: '600', color: colors.text }, tabularNums]}>{formatMoney(todayTotal, base)}</Text>
+                <PendingLine value={todayPending} currency={base} onPress={showPending} />
               </View>
             </View>
             <BudgetBanner />
@@ -374,15 +374,17 @@ export default function ExpensesScreen() {
             />
           );
         }}
-        renderItem={({ item }) => (
-          <ExpenseRow
-            e={item}
-            showDate={sort !== 'date'}
-            hide={hiddenBySort(sort)}
-            selected={selecting ? selected.has(item.id) : undefined}
-            onPress={selecting ? () => toggle([item.id]) : undefined}
-            onLongPress={selecting ? undefined : () => startSelecting(item.id)}
-          />
+        renderItem={({ item, index, section }) => (
+          <GroupedRow first={index === 0} last={index === section.data.length - 1}>
+            <ExpenseRow
+              e={item}
+              showDate={sort !== 'date'}
+              hide={hiddenBySort(sort)}
+              selected={selecting ? selected.has(item.id) : undefined}
+              onPress={selecting ? () => toggle([item.id]) : undefined}
+              onLongPress={selecting ? undefined : () => startSelecting(item.id)}
+            />
+          </GroupedRow>
         )}
         ListEmptyComponent={
           <Text style={[styles.muted, { textAlign: 'center', marginTop: 40 }]}>

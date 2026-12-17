@@ -221,6 +221,17 @@ describe('campos de la lista', () => {
     expect(effectiveListFields(['note', 'place'], 2)).toEqual(['note', 'tags', 'place']);
     expect(effectiveListFields(['place'], 2)).toEqual(['place', 'tags']);
   });
+
+  it('la descripción del banco en mayúsculas no sale en la lista; una nota escrita a mano, sí', async () => {
+    const { isBankDescriptor } = await import('../listFields');
+    expect(isBankDescriptor({ source: 'bank', note: 'IDP PURCHASE - 5521 TIM HORTONS #1234' })).toBe(true);
+    expect(isBankDescriptor({ source: 'bank', note: 'Contactless Interac purchase - 2213 SAQ 23045' })).toBe(true);
+    expect(isBankDescriptor({ source: 'bank', note: 'café con Ana' })).toBe(false);
+    expect(isBankDescriptor({ source: 'bank', note: 'Regalo de cumpleaños, 2 entradas' })).toBe(false);
+    expect(isBankDescriptor({ source: 'manual', note: 'TAXI AEROPUERTO' })).toBe(false);
+    expect(isBankDescriptor({ source: 'bank', note: '#12' })).toBe(false);
+    expect(isBankDescriptor({ source: 'bank', note: null })).toBe(false);
+  });
 });
 
 describe('orden de la lista', () => {

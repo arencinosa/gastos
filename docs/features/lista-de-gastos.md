@@ -4,11 +4,13 @@
 
 La pestaña **Gastos** es la pantalla de inicio.
 
-- **Tarjeta de resumen** con los totales del periodo y un indicador compacto del estado de la
-  [sincronización](sincronizacion.md).
+- **Tarjeta de resumen**: lo gastado **este mes** en grande, la comparación con el mes anterior y, debajo, lo de
+  **hoy**. Arriba a la derecha, un indicador compacto del estado de la [sincronización](sincronizacion.md).
+- Los gastos de cada día (o de cada grupo, evento o categoría, según el orden) van juntos en una **tarjeta**, con la
+  cabecera de la sección encima: el día en mayúsculas pequeñas, una flecha para plegarla y el total.
 - **Análisis** del mes en curso, debajo del resumen: gráfico circular por categoría, comercio, evento, semana o
   país, con importe y porcentaje (tus gastos y tu parte de los compartidos). Tocar una fila abre su desglose.
-  «Este mes ▾» la pliega; el estado se guarda en cada dispositivo.
+  «Este mes» con la flecha la pliega; el estado se guarda en cada dispositivo.
 - **Comparación con el mes anterior**: ver [Mes anterior](#mes-anterior).
 - Los gastos de los eventos marcados [fuera de los gastos globales](eventos.md#datos-del-evento) no suman en Hoy,
   Este mes ni el análisis; si el evento además los oculta, tampoco salen en la lista.
@@ -94,6 +96,10 @@ lista se aplica a todos los gastos, personales y compartidos. La preferencia se 
 | Fuera del promedio diario (círculo tachado) | Solo si no cuenta en el promedio |
 | Nota, etiquetas, lugar (con bandera), categoría, comercio, evento, hora, importe en otra moneda | Si el gasto lo tiene |
 
+La descripción que trae el banco en los gastos importados («IDP PURCHASE - 5521 TIM HORTONS #1234») se guarda como
+nota, pero en la lista no se muestra: solo se ve en el detalle del gasto. Se reconoce porque va casi toda en
+mayúsculas o lleva 4 cifras seguidas o más (números de tienda o de tarjeta); una nota escrita a mano sí sale.
+
 Por defecto se muestra todo menos la hora, con los datos del grupo y los íconos primero. Quien ya había elegido su
 lista antes de que los datos del grupo fueran configurables los ve delante de su lista, como antes, hasta que la
 cambie. Del mismo modo, quien la eligió antes de que hubiera etiquetas las ve tras la nota.
@@ -109,12 +115,12 @@ Por defecto, Inicio muestra tus gastos personales más **tu parte** de los gasto
 [Grupos](grupos.md).
 
 Los gastos importados que el banco aún tiene **pendientes** (ver [Bancos y tarjetas](bancos-y-tarjetas.md#movimientos-pendientes-en-camino))
-se ven más claros y en cursiva, con **⏳ En camino**, y se cuentan aparte: Hoy y Este mes muestran solo lo confirmado
-y debajo «⏳ 12,00 $ en camino»; la cabecera de cada sección, «45,00 $ + ⏳ 12,00 $». La comparación con el mes
+se ven más claros y en cursiva, con **En camino** (y un reloj de arena), y se cuentan aparte: Hoy y Este mes muestran solo lo confirmado
+y debajo «12,00 $ en camino»; la cabecera de cada sección, «45,00 $ + 12,00 $» con el reloj de arena. La comparación con el mes
 anterior, el análisis y los límites sí los incluyen, porque es dinero que ya salió.
 
-Para ver solo los pendientes, toca **⏳ En camino** en la fila **Estado** (sale bajo el orden cuando hay alguno) o
-toca «⏳ … en camino» en Hoy o Este mes. Debajo se muestra cuántos son y cuánto suman; **Todos** quita el filtro.
+Para ver solo los pendientes, toca **En camino** en la fila **Estado** (sale bajo el orden cuando hay alguno) o
+toca «… en camino» en Hoy o Este mes. Debajo se muestra cuántos son y cuánto suman; **Todos** quita el filtro.
 
 ## Código
 

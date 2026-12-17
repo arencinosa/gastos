@@ -5,7 +5,7 @@ import { Text } from './Text';
 import { HintText } from './Hint';
 import { CategoryBadge, Icon, InlineIcon, type IconName } from './Icon';
 import { formatShortDay, localDay, localTime } from '../lib/dates';
-import { effectiveListFields, type ListField } from '../lib/listFields';
+import { effectiveListFields, isBankDescriptor, type ListField } from '../lib/listFields';
 import { flagFor } from '../lib/places';
 import { store } from '../lib/db';
 import { formatMoney, plural } from '../lib/money';
@@ -15,7 +15,7 @@ import { formatTags } from '../lib/tags';
 import type { Expense } from '../lib/types';
 import { colors } from './ui';
 import { categoryName, t } from '../lib/i18n';
-import { fs } from '../lib/theme';
+import { fs, tabularNums } from '../lib/theme';
 
 interface Seg {
   text: string;
@@ -83,7 +83,8 @@ export function ExpenseRow({
         : null,
     spread: n > 1 ? { icon: 'spread', text: String(n), hint: t('Repartido en {n}', { n: plural(n, 'día', 'días') }) } : null,
     noAverage: e.exclude_from_average ? { icon: 'noAverage', text: '', hint: t('No cuenta en el promedio diario') } : null,
-    note: e.note ? { text: e.note } : null,
+    // la descripción del banco tal cual solo se ve en el detalle
+    note: e.note && !isBankDescriptor(e) ? { text: e.note } : null,
     tags: e.tags?.length ? { text: formatTags(e.tags) } : null,
     place: place ? { text: `${flagFor(e.country_code, e.country)} ${place}` } : null,
     category: cat && categoryName(cat) !== title ? { emoji: cat.icon, text: categoryName(cat) } : null,
@@ -111,7 +112,7 @@ export function ExpenseRow({
       style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',
-        paddingVertical: 10,
+        paddingVertical: 12,
         gap: 12,
         opacity: pressed ? 0.6 : 1,
       })}
@@ -138,7 +139,7 @@ export function ExpenseRow({
         <Text style={{ fontSize: fs.md, color: colors.text, fontWeight: '600', fontStyle: e.pending ? 'italic' : 'normal' }} numberOfLines={1}>
           {title}
         </Text>
-        <Text style={{ fontSize: fs.xs, color: colors.muted }} numberOfLines={2}>
+        <Text style={{ fontSize: fs.sm, color: colors.muted, marginTop: 1 }} numberOfLines={2}>
           {segs.map((s, i) => (
             <Fragment key={i}>
               {i ? ' · ' : ''}
@@ -148,12 +149,12 @@ export function ExpenseRow({
         </Text>
       </View>
       <View style={[{ alignItems: 'flex-end' }, faded]}>
-        <Text style={{ fontSize: fs.md, fontWeight: '700', fontStyle: e.pending ? 'italic' : 'normal', color: e.amount < 0 || income ? colors.ok : colors.text }}>
+        <Text style={[{ fontSize: fs.md, fontWeight: '600', fontStyle: e.pending ? 'italic' : 'normal', color: e.amount < 0 || income ? colors.ok : colors.text }, tabularNums]}>
           {income ? '+' : ''}
           {formatMoney(e.amount, e.currency)}
         </Text>
         {showConverted ? (
-          <Text style={{ fontSize: fs.xs, color: e.amount_base == null ? colors.warn : colors.muted }}>
+          <Text style={[{ fontSize: fs.xs, color: e.amount_base == null ? colors.warn : colors.muted }, tabularNums]}>
             {e.amount_base == null ? t('sin convertir') : `≈ ${formatMoney(e.amount_base, e.base_currency)}`}
           </Text>
         ) : null}

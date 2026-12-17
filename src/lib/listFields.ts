@@ -96,3 +96,19 @@ export function moveField(visible: ListField[], field: ListField, dir: -1 | 1): 
 export function toggleField(visible: ListField[], field: ListField): ListField[] {
   return visible.includes(field) ? visible.filter((f) => f !== field) : [...visible, field];
 }
+
+/**
+ * La nota de un movimiento importado del banco suele ser su descripción tal
+ * cual («IDP PURCHASE - 5521 TIM HORTONS #1234»). En la lista no aporta y
+ * ocupa dos líneas, así que solo se ve en el detalle del gasto. Se reconoce
+ * porque va casi toda en mayúsculas o lleva números de tienda o de tarjeta
+ * (4 cifras seguidas o más). Una nota escrita a mano sí se muestra.
+ */
+export function isBankDescriptor(e: { source?: string | null; note?: string | null }): boolean {
+  if (e.source !== 'bank' || !e.note) return false;
+  const letters = e.note.replace(/[^\p{L}]/gu, '');
+  if (/\d{4,}/.test(e.note)) return true;
+  if (letters.length < 3) return false;
+  const upper = letters.replace(/[^\p{Lu}]/gu, '').length;
+  return upper / letters.length >= 0.7;
+}

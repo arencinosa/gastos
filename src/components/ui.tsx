@@ -167,6 +167,16 @@ export function ChipRow({ children }: { children: ReactNode }) {
   return <View style={styles.chipRow}>{children}</View>;
 }
 
+/**
+ * Fila de una lista agrupada en tarjeta: las filas de una misma sección van
+ * juntas en una tarjeta, separadas por una línea fina.
+ */
+export function GroupedRow({ first, last, children }: { first: boolean; last: boolean; children: ReactNode }) {
+  return (
+    <View style={[styles.groupedRow, first ? styles.groupedFirst : styles.groupedSep, last && styles.groupedLast]}>{children}</View>
+  );
+}
+
 export function Row({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   return <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 8 }, style]}>{children}</View>;
 }
@@ -262,6 +272,24 @@ const makeStyles = (colors: Palette) =>
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.card,
+  },
+  groupedRow: {
+    backgroundColor: colors.card,
+    paddingHorizontal: space.md + 2,
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderRightWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
+  groupedFirst: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
+  },
+  groupedSep: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  groupedLast: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomLeftRadius: radius.lg,
+    borderBottomRightRadius: radius.lg,
   },
   chipInner: { flexDirection: 'row', alignItems: 'center', gap: space.xs + 2 },
   chipText: { fontSize: fs.sm, fontWeight: '500', color: colors.text },
