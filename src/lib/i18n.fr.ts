@@ -1004,4 +1004,7 @@ export const FR: Record<string, string> = {
   "Toca un lugar para indicar en qué fechas estás allí: así se propone como lugar de los gastos de esos días.": "Touche un lieu pour indiquer à quelles dates tu y es : il sera proposé comme lieu des dépenses de ces jours-là.",
   "Según los lugares del evento en esta fecha.": "D'après les lieux de l'événement à cette date.",
   "Lugares del evento en esta fecha:": "Lieux de l'événement à cette date :",
+  "Buscar": "Rechercher",
+  "Acción": "Action",
+  "Las fechas del evento": "Les dates de l’événement",
 };

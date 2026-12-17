@@ -1,7 +1,8 @@
 import { useState } from 'react';
+import { SelectField } from '../../components/SelectField';
 import { View } from 'react-native';
 import { Text } from '../../components/Text';
-import { Button, Card, Chip, ChipRow, colors, Field, Label, Muted, Row, Screen } from '../../components/ui';
+import { Button, Card, colors, Field, Muted, Row, Screen } from '../../components/ui';
 import { newId, store, useScreenStoreVersion } from '../../lib/db';
 import { categoryName, t } from '../../lib/i18n';
 import { normalizeMerchant } from '../../lib/merchants';
@@ -76,24 +77,23 @@ function RuleForm({ rule, onDone }: { rule?: BankRule; onDone: () => void }) {
   return (
     <Card>
       <Field label={t('Si la descripción contiene')} value={pattern} onChangeText={setPattern} placeholder={t('Ej.: tim hortons')} autoCapitalize="none" />
-      <ChipRow>
-        <Chip label={t('Poner categoría')} selected={action === 'categorize'} onPress={() => setAction('categorize')} />
-        <Chip label={t('Ignorar')} selected={action === 'ignore'} onPress={() => setAction('ignore')} />
-      </ChipRow>
+      <SelectField
+        label={t('Acción')}
+        value={action}
+        options={[
+          { value: 'categorize' as const, label: t('Poner categoría') },
+          { value: 'ignore' as const, label: t('Ignorar') },
+        ]}
+        onChange={(v) => v && setAction(v)}
+      />
       {action === 'categorize' ? (
         <>
-          <Label>{t('Categoría')}</Label>
-          <ChipRow>
-            {categories.map((c) => (
-              <Chip
-                key={c.id}
-                label={categoryName(c)} emoji={c.icon}
-                selected={c.id === categoryId}
-                color={c.color}
-                onPress={() => setCategoryId(c.id)}
-              />
-            ))}
-          </ChipRow>
+          <SelectField
+            label={t('Categoría')}
+            value={categoryId}
+            options={categories.map((c) => ({ value: c.id, label: categoryName(c), emoji: c.icon, color: c.color }))}
+            onChange={(v) => v && setCategoryId(v)}
+          />
           <Field label={t('Nombre del gasto (opcional)')} value={name} onChangeText={setName} placeholder={t('Se deriva de la descripción')} />
         </>
       ) : null}

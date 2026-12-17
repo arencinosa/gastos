@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
+import { SelectField } from '../components/SelectField';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Text } from '../components/Text';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 import { StatTile } from '../components/Analysis';
-import { BarRow, Card, Chip, ChipRow, colors, Label, Muted, Screen } from '../components/ui';
+import { BarRow, Card, colors, Muted, Screen } from '../components/ui';
 import { formatDay, formatMonth, formatShortMonth, localDay } from '../lib/dates';
 import { useScreenStoreVersion } from '../lib/db';
 import { t } from '../lib/i18n';
@@ -97,12 +98,15 @@ export default function ProjectionScreen() {
   return (
     <Screen>
       <Card>
-        <Label>{t('Proyectar hasta')}</Label>
-        <ChipRow>
-          {HORIZONS.map((h) => (
-            <Chip key={h.key} label={t(h.label)} selected={horizon === h.key} onPress={() => setHorizon(h.key)} />
-          ))}
-        </ChipRow>
+        <SelectField
+          label={t('Proyectar hasta')}
+          value={String(horizon)}
+          options={HORIZONS.map((h) => ({ value: String(h.key), label: t(h.label) }))}
+          onChange={(v) => {
+            const h = HORIZONS.find((x) => String(x.key) === v);
+            if (h) setHorizon(h.key);
+          }}
+        />
         <Text style={{ fontSize: fs.sm, color: colors.muted }}>{t('Según')}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
           {REFERENCES.map((r) => {

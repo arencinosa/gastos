@@ -1,9 +1,10 @@
 import { Switch, View } from 'react-native';
+import { SelectField } from './SelectField';
 import { Text, TextInput } from './Text';
 import { amountInput, formatMoney, parseAmount } from '../lib/money';
 import { shareAmounts } from '../lib/splits';
 import type { GroupInfo, Split, SplitMode } from '../lib/types';
-import { Chip, ChipRow, colors, Label, Muted, Row, styles } from './ui';
+import { colors, Muted, Row, styles } from './ui';
 import { t } from '../lib/i18n';
 import { fs } from '../lib/theme';
 
@@ -75,39 +76,34 @@ export function SplitEditor({
 
   return (
     <View>
-      <Label>{t('Pagó')}</Label>
-      <ChipRow>
-        {ids.map((id) => (
-          <Chip key={id} label={name(id)} selected={paidBy === id} onPress={() => onPaidBy(id)} />
-        ))}
-      </ChipRow>
-      <Label>{t('Reparto')}</Label>
-      <ChipRow>
-        {MODES.map((m) => (
-          <Chip
-            key={m.key}
-            label={m.label}
-            selected={draft.mode === m.key}
-            onPress={() => {
-              if (m.key === draft.mode) return;
-              // al cambiar de modo se propone el reparto actual en el nuevo formato
-              const values: Record<string, string> = {};
-              const active = ids.filter((id) => (draft.mode === 'equal' ? draft.on[id] : (parseAmount(draft.values[id] ?? '') ?? 0) > 0));
-              const base = active.length ? active : ids;
-              if (m.key === 'percent') {
-                const pct = shareAmounts(100, { mode: 'equal', shares: base.map((user_id) => ({ user_id, value: 1 })) });
-                for (const [id, v] of pct) values[id] = amountInput(v);
-              } else if (m.key === 'exact' && amount) {
-                const ex = shareAmounts(Math.abs(amount), { mode: 'equal', shares: base.map((user_id) => ({ user_id, value: 1 })) });
-                for (const [id, v] of ex) values[id] = amountInput(Number(v.toFixed(2)));
-              }
-              const on: Record<string, boolean> = {};
-              for (const id of base) on[id] = true;
-              onDraft({ mode: m.key, on, values });
-            }}
-          />
-        ))}
-      </ChipRow>
+      <SelectField
+        label={t('Pagó')}
+        value={paidBy}
+        options={ids.map((id) => ({ value: id, label: name(id), icon: 'user' as const }))}
+        onChange={(id) => id && onPaidBy(id)}
+      />
+      <SelectField
+        label={t('Reparto')}
+        value={draft.mode}
+        options={MODES.map((m) => ({ value: m.key, label: m.label }))}
+        onChange={(key) => {
+          if (!key || key === draft.mode) return;
+          // al cambiar de modo se propone el reparto actual en el nuevo formato
+          const values: Record<string, string> = {};
+          const active = ids.filter((id) => (draft.mode === 'equal' ? draft.on[id] : (parseAmount(draft.values[id] ?? '') ?? 0) > 0));
+          const base = active.length ? active : ids;
+          if (key === 'percent') {
+            const pct = shareAmounts(100, { mode: 'equal', shares: base.map((user_id) => ({ user_id, value: 1 })) });
+            for (const [id, v] of pct) values[id] = amountInput(v);
+          } else if (key === 'exact' && amount) {
+            const ex = shareAmounts(Math.abs(amount), { mode: 'equal', shares: base.map((user_id) => ({ user_id, value: 1 })) });
+            for (const [id, v] of ex) values[id] = amountInput(Number(v.toFixed(2)));
+          }
+          const on: Record<string, boolean> = {};
+          for (const id of base) on[id] = true;
+          onDraft({ mode: key, on, values });
+        }}
+      />
       {ids.map((id) => (
         <Row key={id} style={{ paddingVertical: 4 }}>
           {draft.mode === 'equal' ? (

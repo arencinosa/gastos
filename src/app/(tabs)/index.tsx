@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
+import { SelectField } from '../../components/SelectField';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, SectionList, StyleSheet, View } from 'react-native';
+import { Pressable, RefreshControl, SectionList, StyleSheet, View } from 'react-native';
 import { Text } from '../../components/Text';
 import { Analysis, DeltaText } from '../../components/Analysis';
 import { AssignSheet } from '../../components/AssignSheet';
@@ -10,7 +11,7 @@ import { ExpenseRow } from '../../components/ExpenseRow';
 import { FoldAllButton, hiddenBySort, SectionHeader, sectionAmounts, sectionTitle, storeSortLookups, useFolded } from '../../components/ExpenseSections';
 import { Fab } from '../../components/Fab';
 import { SyncBadge } from '../../components/SyncBadge';
-import { Button, Chip, colors, EmptyState, GroupedRow, SearchField, styles } from '../../components/ui';
+import { Button, colors, EmptyState, GroupedRow, SearchField, styles } from '../../components/ui';
 import { Icon, InlineIcon } from '../../components/Icon';
 import { scopeValue, type Scope } from '../../lib/balances';
 import { previousMonthRange, deltaOf } from '../../lib/compare';
@@ -331,27 +332,20 @@ export default function ExpensesScreen() {
               onChangeText={setQ}
               style={{ marginBottom: 8 }}
             />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, alignItems: 'center' }}>
-              <Text style={styles.muted}>{t('Ordenar por')}</Text>
-              {LIST_SORTS.map((o) => (
-                <Chip key={o.key} label={t(o.label)} selected={sort === o.key} onPress={() => setSyncedPrefs(store, { listSort: o.key })} />
-              ))}
-            </ScrollView>
+            <SelectField
+              label={t('Ordenar por')}
+              value={sort}
+              options={LIST_SORTS.map((o) => ({ value: o.key, label: t(o.label) }))}
+              onChange={(v) => v && setSyncedPrefs(store, { listSort: v })}
+            />
             {pendingCount || onlyPending ? (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ gap: 6, alignItems: 'center', marginTop: 6 }}
-              >
-                <Text style={styles.muted}>{t('Estado')}</Text>
-                <Chip label={t('Todos')} selected={!onlyPending} onPress={() => setOnlyPending(false)} />
-                <Chip
-                  icon="pending"
-                  label={`${t('En camino')} (${pendingCount})`}
-                  selected={onlyPending}
-                  onPress={() => setOnlyPending(!onlyPending)}
-                />
-              </ScrollView>
+              <SelectField
+                label={t('Estado')}
+                value={onlyPending ? 'pending' : null}
+                noneLabel={t('Todos')}
+                options={[{ value: 'pending' as const, label: `${t('En camino')} (${pendingCount})`, icon: 'pending' as const }]}
+                onChange={(v) => setOnlyPending(v === 'pending')}
+              />
             ) : null}
             {pendingSummary ? (
               <Text style={[styles.muted, { marginTop: 8 }]}>
@@ -362,22 +356,16 @@ export default function ExpensesScreen() {
               </Text>
             ) : null}
             {tags.length || tag ? (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ gap: 6, alignItems: 'center', marginTop: 6 }}
-              >
-                <Text style={styles.muted}>{t('Etiqueta')}</Text>
-                <Chip label={t('Todas')} selected={!tag} onPress={() => setTag(null)} />
-                {tags.map((x) => (
-                  <Chip
-                    key={tagKey(x.tag)}
-                    label={`#${x.tag}`}
-                    selected={!!tag && tagKey(tag) === tagKey(x.tag)}
-                    onPress={() => setTag(tag && tagKey(tag) === tagKey(x.tag) ? null : x.tag)}
-                  />
-                ))}
-              </ScrollView>
+              <SelectField
+                label={t('Etiqueta')}
+                value={tag ? tagKey(tag) : null}
+                noneLabel={t('Todas')}
+                options={[...tags.map((x) => x.tag), ...(tag && !tags.some((x) => tagKey(x.tag) === tagKey(tag)) ? [tag] : [])].map((x) => ({
+                  value: tagKey(x),
+                  label: `#${x}`,
+                }))}
+                onChange={(v) => setTag(v ? (tags.find((x) => tagKey(x.tag) === v)?.tag ?? tag) : null)}
+              />
             ) : null}
             {tagSummary && tag ? (
               <Text style={[styles.muted, { marginTop: 8 }]}>

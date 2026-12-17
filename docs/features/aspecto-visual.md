@@ -49,8 +49,16 @@ La app sigue un pequeño sistema de diseño para que todas las pantallas se vean
 - **Listas vacías**: un icono en un círculo, un título corto y una explicación (sin gastos, sin resultados de búsqueda,
   sin eventos, sin grupos).
 
+## Opciones: «etiqueta → valor»
+
+Cuando hay que elegir una opción de una lista (idioma, apariencia, periodo, evento, categoría en filtros, repetición,
+quién pagó, orden de la lista…), se muestra una fila con la etiqueta y el valor elegido. Al tocar el valor se abre la
+lista de opciones en una hoja, con buscador si son muchas. Se exceptúan las paletas de íconos y los atajos de una
+sola acción (Hoy, Ayer, plantillas, lugares sugeridos), y las listas donde se marcan varios valores a la vez.
+
 ## Código
 
 - Tokens: `src/lib/theme.ts` (`fs`, `space`, `radius`, `tabularNums`, colores claro y oscuro, `contrast`, `readable`, `onColor`)
 - Letra: `src/components/Text.tsx` (`Text` y `TextInput` con Inter según el peso) y la carga en `src/app/_layout.tsx`
 - Iconos: `src/components/Icon.tsx` (`Icon`, `Glyph`, `CategoryBadge`, `InlineIcon` y la tabla de emojis con icono)
+- Opciones «etiqueta → valor»: `src/components/SelectField.tsx`

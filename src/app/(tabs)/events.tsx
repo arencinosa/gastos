@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
+import { SelectField } from '../../components/SelectField';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Text } from '../../components/Text';
 import { Fab } from '../../components/Fab';
-import { Card, Chip, ChipRow, colors, EmptyState, Muted, Screen, SectionTitle } from '../../components/ui';
+import { Card, colors, EmptyState, Muted, Screen, SectionTitle } from '../../components/ui';
 import { EventThumb, THUMB } from '../../components/EventThumb';
 import { formatRange, localDay } from '../../lib/dates';
 import { store, useScreenStoreVersion } from '../../lib/db';
@@ -42,18 +43,13 @@ export default function EventsScreen() {
     <View style={{ flex: 1 }}>
       <Screen>
         {kinds.length > 1 ? (
-          <ChipRow>
-            <Chip label={t('Todos')} selected={!activeKind} onPress={() => setKindFilter(null)} />
-            {kinds.map((k) => (
-              <Chip
-                key={k}
-                label={t(EVENT_KIND_LABEL[k])}
-                icon={EVENT_KIND_ICONS[k]}
-                selected={activeKind === k}
-                onPress={() => setKindFilter(activeKind === k ? null : k)}
-              />
-            ))}
-          </ChipRow>
+          <SelectField
+            label={t('Tipo')}
+            value={activeKind}
+            noneLabel={t('Todos')}
+            options={kinds.map((k) => ({ value: k, label: t(EVENT_KIND_LABEL[k]), icon: EVENT_KIND_ICONS[k] }))}
+            onChange={setKindFilter}
+          />
         ) : null}
         {!allEvents.length ? (
           <EmptyState

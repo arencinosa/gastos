@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
+import { SelectField } from '../components/SelectField';
 import { useState } from 'react';
 import { Switch, View } from 'react-native';
 import { Text, TextInput } from '../components/Text';
 import { DateField } from '../components/DateField';
-import { Button, Card, Chip, ChipRow, colors, Field, Label, Muted, Row, Screen, styles } from '../components/ui';
+import { Button, Card, colors, Field, Label, Muted, Row, Screen, styles } from '../components/ui';
 import { addDays, formatDay, localDay } from '../lib/dates';
 import { store, useScreenStoreVersion } from '../lib/db';
 import { categoryName, t } from '../lib/i18n';
@@ -129,17 +130,15 @@ function RecurringForm({ r, onDone }: { r: RecurringExpense; onDone: () => void 
         <Text style={{ color: colors.text }}>{r.template.currency}</Text>
       </Row>
       <View style={{ height: 12 }} />
-      <Label>{t('Repetir')}</Label>
-      <ChipRow>
-        {RECURRENCE_OPTIONS.map((o) => (
-          <Chip
-            key={`${o.frequency}${o.interval}`}
-            label={frequencyLabel(o.frequency, o.interval)}
-            selected={freq.frequency === o.frequency && freq.interval === o.interval}
-            onPress={() => setFreq(o)}
-          />
-        ))}
-      </ChipRow>
+      <SelectField
+        label={t('Repetir')}
+        value={`${freq.frequency}${freq.interval}`}
+        options={RECURRENCE_OPTIONS.map((o) => ({ value: `${o.frequency}${o.interval}`, label: frequencyLabel(o.frequency, o.interval) }))}
+        onChange={(v) => {
+          const o = RECURRENCE_OPTIONS.find((x) => `${x.frequency}${x.interval}` === v);
+          if (o) setFreq(o);
+        }}
+      />
       {changesSchedule ? (
         <Muted>
           {t('La nueva frecuencia empieza el {day}.', { day: formatDay(nextDate({ ...r, end_date: null }) ?? localDay(new Date())) })}

@@ -400,13 +400,13 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
 
       {groups.length ? (
         <Card>
-          <Label>{t('Compartido con')}</Label>
-          <ChipRow>
-            <Chip label={t('Solo yo')} selected={!groupId} onPress={() => setGroupId(null)} />
-            {groups.map((g) => (
-              <Chip key={g.id} label={g.name} icon="users" selected={groupId === g.id} onPress={() => setGroupId(g.id)} />
-            ))}
-          </ChipRow>
+          <SelectField
+            label={t('Compartido con')}
+            value={groupId}
+            noneLabel={t('Solo yo')}
+            options={groups.map((g) => ({ value: g.id, label: g.name, icon: 'users' as const }))}
+            onChange={setGroupId}
+          />
           <Muted>{t('Los miembros del grupo ven el evento y sus gastos compartidos. Los gastos que añadas al evento se repartirán en el grupo por defecto.')}</Muted>
         </Card>
       ) : null}
