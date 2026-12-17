@@ -31,7 +31,7 @@ import { restoreExpense, trashExpense } from '../../lib/trash';
 import type { Category, Expense, ExpenseTemplate, Place, RecurringFrequency } from '../../lib/types';
 import { categoryName, t } from '../../lib/i18n';
 import { fs } from '../../lib/theme';
-import { Icon, InlineIcon } from '../../components/Icon';
+import { CategoryBadge, Icon, InlineIcon } from '../../components/Icon';
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
@@ -599,6 +599,7 @@ export default function ExpenseForm() {
   const placeText = [place.city, place.region && !place.city ? place.region : null, place.country]
     .filter(Boolean)
     .join(', ');
+  const badgeCat = (categoryId ? store.get('categories', categoryId) : null) ?? (categoryId === existing?.category_id ? existing?.category_snapshot : null);
 
   return (
     <Screen>
@@ -654,16 +655,22 @@ export default function ExpenseForm() {
         </Card>
       ) : null}
       <Card>
-        <Field
-          label={t('Nombre')}
-          value={name}
-          onChangeText={setName}
-          onFocus={() => setNameFocused(true)}
-          onBlur={() => setTimeout(() => setNameFocused(false), 200)}
-          placeholder={t('Ej. Cena en Trastevere, Metro, Hotel en Roma')}
-          autoFocus={isNew && !params.scan}
-          style={{ fontSize: fs.xl }}
-        />
+        <Label>{t('Nombre')}</Label>
+        <Row style={{ marginBottom: 12 }}>
+          {/* el ícono de la categoría elegida, como en la lista de gastos */}
+          <CategoryBadge emoji={badgeCat?.icon} color={badgeCat?.color} size={48} />
+          <TextInput
+            value={name}
+            onChangeText={setName}
+            onFocus={() => setNameFocused(true)}
+            onBlur={() => setTimeout(() => setNameFocused(false), 200)}
+            placeholder={t('Ej. Cena en Trastevere, Metro, Hotel en Roma')}
+            placeholderTextColor={colors.muted}
+            accessibilityLabel={t('Nombre')}
+            autoFocus={isNew && !params.scan}
+            style={[styles.input, { flex: 1, minWidth: 0, fontSize: fs.xl }]}
+          />
+        </Row>
         {nameSuggestions.length ? (
           <View style={{ marginTop: -6, marginBottom: 12 }}>
             {nameSuggestions.map((e) => (

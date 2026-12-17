@@ -9,7 +9,7 @@ o se puede completar después.
 
 | Campo | Detalle |
 | --- | --- |
-| Nombre | Lo principal en las listas. Autocompleta con nombres usados antes. |
+| Nombre | Lo principal en las listas. Autocompleta con nombres usados antes. A su izquierda se ve el ícono de la categoría elegida. |
 | Importe | Los **reembolsos** se anotan como importes negativos. |
 | Moneda | Selector con banderas. Ver [Varias monedas](monedas.md). |
 | Categoría | Ver [Categorías](categorias.md). Se propone la última usada con el mismo comercio. |
