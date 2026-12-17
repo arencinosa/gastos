@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { Text } from './Text';
 import { t } from '../lib/i18n';
@@ -81,7 +81,7 @@ export function HintHost() {
 }
 
 /** Fragmento de texto con ícono que explica su significado al tocarlo. */
-export function HintText({ children, hint }: { children: string; hint: string }) {
+export function HintText({ children, hint }: { children: ReactNode; hint: string }) {
   return (
     <Text onPress={() => showHint(hint)} accessibilityLabel={hint} accessibilityRole="button">
       {children}

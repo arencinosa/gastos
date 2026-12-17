@@ -10,6 +10,7 @@ import { flagFor } from '../../lib/places';
 import { formatMoney, plural, round2 } from '../../lib/money';
 import { t } from '../../lib/i18n';
 import { fs } from '../../lib/theme';
+import { InlineIcon } from '../../components/Icon';
 
 const STATUS_LABEL: Record<EventStatus, string> = { active: 'En curso', upcoming: 'Próximos', past: 'Pasados' };
 
@@ -48,9 +49,18 @@ export default function EventsScreen() {
                     <Card>
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                         <Text style={{ fontSize: fs.lg, fontWeight: '700', color: colors.text, flex: 1 }}>
-                          {ev.icon ? `${ev.icon} ` : ''}
+                          {ev.icon ? (
+                            <>
+                              <InlineIcon emoji={ev.icon} size={16} color={colors.text} />{' '}
+                            </>
+                          ) : null}
                           {ev.name}
-                          {ev.group_id ? ' 👥' : ''}
+                          {ev.group_id ? (
+                            <>
+                              {' '}
+                              <InlineIcon name="users" size={15} />
+                            </>
+                          ) : null}
                         </Text>
                         <Text style={{ fontSize: fs.lg, fontWeight: '700', color: colors.text }}>
                           {formatMoney(round2(t?.total ?? 0), eventCurrency(ev, base))}

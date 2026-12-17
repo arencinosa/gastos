@@ -68,7 +68,7 @@ enlaza con un solo movimiento, empezando por los pares más claros.
 ### Posibles duplicados
 
 Antes de crear un movimiento nuevo, la app comprueba si se parece a algo que ya tienes, y si es así lo marca con
-**⚠️ ¿Duplicado?** (y avisa arriba de cuántos hay):
+**¿Duplicado?** (con un triángulo de aviso) (y avisa arriba de cuántos hay):
 
 - **un gasto ya guardado** que no se concilió: el mismo trayecto (por ejemplo `AIR CANADA YUL-CDG` y un gasto
   «Vuelo YUL → CDG») el mismo día, aunque esté en otra moneda; o el mismo importe y comercio en fechas cercanas,

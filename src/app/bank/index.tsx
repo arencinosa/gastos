@@ -12,6 +12,7 @@ import { t } from '../../lib/i18n';
 import { plural } from '../../lib/money';
 import type { BankAccount, BankInstitution } from '../../lib/types';
 import { fs } from '../../lib/theme';
+import { InlineIcon } from '../../components/Icon';
 
 const institutionName = (id: BankInstitution) => (id === 'other' ? t('Otro banco') : institution(id).name);
 
@@ -80,7 +81,7 @@ function AccountCard({ a, imported, onImport }: { a: BankAccount; imported: numb
       <Row style={{ justifyContent: 'space-between' }}>
         <View style={{ flex: 1 }}>
           <Text style={{ fontSize: fs.lg, fontWeight: '600', color: colors.text }}>
-            {a.kind === 'credit' ? '💳 ' : '🏦 '}
+            <InlineIcon name={a.kind === 'credit' ? 'card' : 'bank'} size={16} color={colors.text} />{' '}
             {a.name}
             {a.last4 ? ` ··${a.last4}` : ''}
           </Text>

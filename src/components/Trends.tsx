@@ -5,6 +5,7 @@ import type { TrendLine } from '../lib/trends';
 import { t } from '../lib/i18n';
 import { Card, colors, Muted, SectionTitle } from './ui';
 import { fs } from '../lib/theme';
+import { Glyph } from './Icon';
 
 const VISIBLE = 4;
 
@@ -40,7 +41,9 @@ export function Trends({ lines, onOpen }: { lines: TrendLine[]; onOpen?: (line: 
           onPress={() => onOpen?.(l)}
           style={({ pressed }) => ({ flexDirection: 'row', gap: 10, paddingVertical: 6, opacity: pressed ? 0.6 : 1 })}
         >
-          <Text style={{ fontSize: fs.xl, width: 24, textAlign: 'center' }}>{l.icon}</Text>
+          <View style={{ width: 24, paddingTop: 1, alignItems: 'center' }}>
+            <Glyph emoji={l.icon} size={18} color={colors.muted} />
+          </View>
           <View style={{ flex: 1 }}>
             <Text style={{ color: colors.text, fontSize: fs.md }}>
               {l.text}

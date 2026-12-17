@@ -11,6 +11,7 @@ import { deletePhoto } from '../lib/photos';
 import { daysLeft, emptyTrash, expireTrash, purgeExpense, restoreExpense, TRASH_DAYS, trashItems } from '../lib/trash';
 import type { Expense } from '../lib/types';
 import { fs } from '../lib/theme';
+import { CategoryBadge } from '../components/Icon';
 
 /** Papelera: gastos borrados en los últimos días, para recuperarlos o borrarlos para siempre. */
 export default function TrashScreen() {
@@ -87,14 +88,14 @@ function TrashRow({
     : e.name || mer?.name || (cat ? categoryName(cat) : null) || t('Gasto');
   const details = [
     formatShortDay(localDay(e.spent_at)),
-    group ? `👥 ${group.name}` : null,
-    e.receipt_id ? '🧾' : null,
+    group ? t('Grupo «{name}»', { name: group.name }) : null,
+    e.receipt_id ? t('Con recibo') : null,
     t('se borra en {n}', { n: plural(daysLeft(e), 'día', 'días') }),
   ].filter(Boolean);
   return (
     <View style={{ paddingVertical: 10, borderBottomWidth: last ? 0 : 1, borderBottomColor: colors.border, gap: 8 }}>
       <Row>
-        <Text style={{ fontSize: fs.xl }}>{e.transfer_to ? '🤝' : (cat?.icon ?? '💸')}</Text>
+        <CategoryBadge emoji={e.transfer_to ? '🤝' : cat?.icon} color={cat?.color} />
         <View style={{ flex: 1 }}>
           <Text style={{ fontSize: fs.md, color: colors.text, fontWeight: '600' }} numberOfLines={1}>
             {title}

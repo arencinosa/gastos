@@ -11,6 +11,7 @@ import { FoldAllButton, hiddenBySort, SectionHeader, sectionAmounts, sectionTitl
 import { Fab } from '../../components/Fab';
 import { SyncBadge } from '../../components/SyncBadge';
 import { Button, Chip, colors, styles } from '../../components/ui';
+import { Icon, InlineIcon } from '../../components/Icon';
 import { scopeValue, type Scope } from '../../lib/balances';
 import { previousMonthRange, deltaOf } from '../../lib/compare';
 import { formatShortRange, localDay, localMonth } from '../../lib/dates';
@@ -28,7 +29,7 @@ import type { Expense } from '../../lib/types';
 import { t } from '../../lib/i18n';
 import { fs, radius } from '../../lib/theme';
 
-/** «⏳ 12,00 $ en camino»: lo que el banco aún no ha confirmado, aparte del total. */
+/** «12,00 $ en camino»: lo que el banco aún no ha confirmado, aparte del total. */
 function PendingLine({ value, currency, onPress }: { value: number; currency: string; onPress: () => void }) {
   if (!value) return null;
   return (
@@ -38,7 +39,8 @@ function PendingLine({ value, currency, onPress }: { value: number; currency: st
       accessibilityHint={t('Muestra solo los gastos en camino')}
       style={{ fontSize: fs.xs, color: colors.muted, fontStyle: 'italic' }}
     >
-      {`⏳ ${t('{x} en camino', { x: formatMoney(value, currency) })}`}
+      <InlineIcon name="pending" size={12} />
+      {` ${t('{x} en camino', { x: formatMoney(value, currency) })}`}
     </Text>
   );
 }
@@ -253,9 +255,10 @@ export default function ExpensesScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={analysisHidden ? t('Mostrar el análisis') : t('Ocultar el análisis')}
                   >
-                    <Text style={{ color: colors.primary }}>
-                      {t('Este mes')} {analysisHidden ? '▸' : '▾'}
-                    </Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+                      <Text style={{ color: colors.primary }}>{t('Este mes')}</Text>
+                      <Icon name={analysisHidden ? 'chevronRight' : 'chevronDown'} size={16} color={colors.primary} />
+                    </View>
                   </Pressable>
                 }
                 onOpen={(dim, key, label) =>
@@ -285,7 +288,8 @@ export default function ExpensesScreen() {
                 <Text style={styles.muted}>{t('Estado')}</Text>
                 <Chip label={t('Todos')} selected={!onlyPending} onPress={() => setOnlyPending(false)} />
                 <Chip
-                  label={`⏳ ${t('En camino')} (${pendingCount})`}
+                  icon="pending"
+                  label={`${t('En camino')} (${pendingCount})`}
                   selected={onlyPending}
                   onPress={() => setOnlyPending(!onlyPending)}
                 />
@@ -359,11 +363,12 @@ export default function ExpensesScreen() {
           return (
             <SectionHeader
               title={sectionTitle(section)}
+              emoji={section.day ? null : section.icon}
               count={ids.length}
               {...sectionAmounts(section, base)}
               folded={fold.isFolded(section.key)}
               onFold={() => fold.toggle(section.key)}
-              prefix={selecting ? (all ? '☑ ' : '☐ ') : null}
+              prefix={selecting ? <Icon name={all ? 'squareCheck' : 'square'} size={18} color={all ? colors.primary : colors.muted} /> : null}
               onPress={selecting ? () => toggle(ids) : undefined}
               checked={selecting ? all : undefined}
             />
@@ -426,7 +431,7 @@ export default function ExpensesScreen() {
         </View>
       ) : (
         <>
-          <Fab secondary label="📷" a11y={t('Escanear recibo')} onPress={() => router.push('/expense/new?scan=camera')} />
+          <Fab secondary icon="camera" a11y={t('Escanear recibo')} onPress={() => router.push('/expense/new?scan=camera')} />
           <Fab a11y={t('Nuevo gasto')} onPress={() => router.push('/expense/new')} />
         </>
       )}

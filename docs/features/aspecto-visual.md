@@ -1,0 +1,34 @@
+# Aspecto visual
+
+[← Volver al README](../../README.md)
+
+La app sigue un pequeño sistema de diseño para que todas las pantallas se vean coherentes.
+
+## Tipografía
+
+- La letra es **Inter**, incluida en la app: se ve igual en Android, iOS y la web, también sin conexión. Si no
+  llegara a cargar, la app sigue con la del sistema.
+- Hay una sola **escala de tamaños** (`fs` en `src/lib/theme.ts`): 12, 13, 15, 17, 20, 24, 28, 34 y 48. Los textos
+  del mismo nivel usan siempre el mismo tamaño.
+- Los pesos que se usan son 400, 500, 600, 700 y 800, y la cursiva (gastos «en camino»).
+
+## Espacios y esquinas
+
+- **Espaciado** en múltiplos de 4 (`space`) y **radios** de 4, 8, 12 y 16 (`radius`).
+- Tarjetas con esquinas de 16; botones y campos de 12, con 44 px de alto como mínimo para tocarlos con comodidad.
+
+## Iconos
+
+- Los iconos de la app (menú, botones, avisos, datos de cada gasto) son **iconos de línea** de
+  [Lucide](https://lucide.dev), que siguen el color del tema en vez de los emojis, que cambian de aspecto en cada
+  sistema.
+- Las categorías, eventos y objetivos siguen guardando un emoji, para poder elegir cualquiera. Al mostrarlos, los
+  emojis habituales (los de las categorías por defecto, las sugerencias de eventos y objetivos…) se dibujan con su
+  icono de línea equivalente, en el color de la categoría; los demás se ven como emoji.
+- En la lista, cada gasto lleva su categoría como un cuadrado redondeado del color de la categoría con el icono dentro.
+
+## Código
+
+- Tokens: `src/lib/theme.ts` (`fs`, `space`, `radius`, `tabularNums`, colores claro y oscuro)
+- Letra: `src/components/Text.tsx` (`Text` y `TextInput` con Inter según el peso) y la carga en `src/app/_layout.tsx`
+- Iconos: `src/components/Icon.tsx` (`Icon`, `Glyph`, `CategoryBadge`, `InlineIcon` y la tabla de emojis con icono)

@@ -1,16 +1,15 @@
 import { Pressable } from 'react-native';
-import { Text } from './Text';
+import { Icon, type IconName } from './Icon';
 import { colors } from './ui';
-import { fs } from '../lib/theme';
 
 export function Fab({
   onPress,
-  label = '+',
+  icon = 'plus',
   a11y,
   secondary,
 }: {
   onPress: () => void;
-  label?: string;
+  icon?: IconName;
   a11y: string;
   /** Botón pequeño encima del principal (p. ej. escanear recibo). */
   secondary?: boolean;
@@ -38,7 +37,7 @@ export function Fab({
         elevation: 5,
       })}
     >
-      <Text style={secondary ? { fontSize: fs.xxl } : { color: '#fff', fontSize: fs.display, lineHeight: 34 }}>{label}</Text>
+      <Icon name={icon} size={secondary ? 22 : 28} color={secondary ? colors.text : '#fff'} strokeWidth={secondary ? 1.8 : 2.2} />
     </Pressable>
   );
 }

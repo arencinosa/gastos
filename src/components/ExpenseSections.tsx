@@ -10,6 +10,7 @@ import { formatMoney, plural } from '../lib/money';
 import type { Expense } from '../lib/types';
 import { ExpenseRow } from './ExpenseRow';
 import { Chip, colors } from './ui';
+import { Glyph, Icon, InlineIcon } from './Icon';
 
 /** Cómo agrupar a partir del almacén local; `mine` da el importe que suma cada sección. */
 export function storeSortLookups(mine: (e: Expense) => number): SortLookups {
@@ -25,7 +26,7 @@ export function storeSortLookups(mine: (e: Expense) => number): SortLookups {
   };
 }
 
-export const sectionTitle = (s: ListSection) => (s.day ? formatDay(s.day) : `${s.icon ? s.icon + ' ' : ''}${s.title}`);
+export const sectionTitle = (s: ListSection) => (s.day ? formatDay(s.day) : (s.title ?? ''));
 
 /**
  * Importes de la cabecera: lo confirmado y, aparte, lo que el banco aún tiene
@@ -35,7 +36,7 @@ export function sectionAmounts(s: ListSection, currency: string): { total: strin
   const pending = Math.round(s.pending * 100) / 100;
   if (!pending) return { total: formatMoney(s.total, currency) };
   const confirmed = Math.round((s.total - pending) * 100) / 100;
-  // todo pendiente: solo «⏳ X», sin «0,00 $ +»
+  // todo pendiente: solo el icono de «en camino» y X, sin «0,00 $ +»
   return { total: confirmed ? formatMoney(confirmed, currency) : '', pending: formatMoney(pending, currency) };
 }
 
@@ -79,6 +80,7 @@ export function SectionHeader({
   pending,
   folded,
   onFold,
+  emoji,
   prefix,
   onPress,
   checked,
@@ -91,6 +93,8 @@ export function SectionHeader({
   folded: boolean;
   onFold: () => void;
   prefix?: ReactNode;
+  /** Icono del grupo, evento o categoría de la sección. */
+  emoji?: string | null;
   onPress?: () => void;
   /** Solo en modo selección. */
   checked?: boolean;
@@ -106,16 +110,17 @@ export function SectionHeader({
         accessibilityLabel={folded ? t('Desplegar «{name}»', { name: title }) : t('Plegar «{name}»', { name: title })}
         style={{ width: 20 }}
       >
-        <Text style={{ color: colors.muted }}>{folded ? '▸' : '▾'}</Text>
+        <Icon name={folded ? 'chevronRight' : 'chevronDown'} size={16} color={colors.muted} strokeWidth={2.2} />
       </Pressable>
       <Pressable
         onPress={onPress ?? onFold}
         accessibilityRole={selecting ? 'checkbox' : 'button'}
         accessibilityState={selecting ? { checked } : { expanded: !folded }}
-        style={{ flex: 1, flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}
+        style={{ flex: 1, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}
       >
+        {prefix}
+        {emoji ? <Glyph emoji={emoji} size={16} color={colors.muted} /> : null}
         <Text style={{ fontWeight: '700', color: colors.text, flex: 1 }} numberOfLines={1}>
-          {prefix}
           {title}
           {folded ? <Text style={{ fontWeight: '400', color: colors.muted }}> · {plural(count, 'gasto', 'gastos')}</Text> : null}
         </Text>
@@ -125,7 +130,11 @@ export function SectionHeader({
             <Text
               style={{ opacity: 0.6, fontStyle: 'italic' }}
               accessibilityLabel={t('{x} en camino', { x: pending })}
-            >{`${total ? ' + ' : ''}⏳ ${pending}`}</Text>
+            >
+              {total ? ' + ' : ''}
+              <InlineIcon name="pending" size={12} />
+              {` ${pending}`}
+            </Text>
           ) : null}
         </Text>
       </Pressable>
@@ -187,6 +196,7 @@ export function ExpenseSections({
           <View key={s.key}>
             <SectionHeader
               title={sectionTitle(s)}
+              emoji={s.day ? null : s.icon}
               count={s.data.length}
               {...sectionAmounts(s, currency)}
               folded={folded}

@@ -31,9 +31,9 @@ function TemplateRow({ tpl }: { tpl: ExpenseTemplate }) {
   const group = tpl.share_group_id ? store.group(tpl.share_group_id) : undefined;
   const details = [
     tpl.amount != null ? formatMoney(tpl.amount, tpl.currency ?? store.settings.baseCurrency) : t('Importe a escribir cada vez'),
-    cat ? `${cat.icon ?? ''} ${categoryName(cat)}`.trim() : null,
+    cat ? categoryName(cat) : null,
     tpl.merchant_name,
-    group ? `👥 ${group.name}` : null,
+    group ? t('Grupo «{name}»', { name: group.name }) : null,
   ].filter(Boolean);
   return (
     <Card>

@@ -13,7 +13,7 @@ Al añadir o editar un gasto, en **Repetir** se elige la frecuencia: cada semana
 anotan también las repeticiones que faltan hasta hoy.
 
 Cada repetición es un gasto normal: cuenta en los balances, los límites y el grupo, se puede editar o borrar sin
-afectar a las demás, y en la lista lleva el ícono 🔁. Copia el nombre, el importe y la moneda, la categoría, el
+afectar a las demás, y en la lista lleva el ícono de repetir. Copia el nombre, el importe y la moneda, la categoría, el
 comercio, el lugar, la nota, si cuenta en el promedio diario y, si es compartido, el grupo, quién pagó y el
 reparto. No se asigna a ningún evento.
 

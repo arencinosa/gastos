@@ -25,6 +25,7 @@ import { formatMoney, plural } from '../../lib/money';
 import { categoryName, t } from '../../lib/i18n';
 import { describeTrends, summarizeTrends } from '../../lib/trends';
 import { fs } from '../../lib/theme';
+import { Icon } from '../../components/Icon';
 
 type Period = 'month' | 'last_month' | 'last30' | 'year' | 'all' | 'custom';
 
@@ -115,7 +116,7 @@ export default function BalancesScreen() {
         accessibilityRole="button"
         style={({ pressed }) => [styles.card, { flexDirection: 'row', alignItems: 'center', gap: 10, opacity: pressed ? 0.7 : 1 }]}
       >
-        <Text style={{ fontSize: fs.xl }}>🗓️</Text>
+        <Icon name="calendar" size={20} color={colors.primary} />
         <Text style={{ flex: 1, color: colors.text, fontWeight: '600' }}>{t('Informes mensuales')}</Text>
         <Text style={{ color: colors.primary }}>{t('Ver todos')} ›</Text>
       </Pressable>
@@ -126,7 +127,7 @@ export default function BalancesScreen() {
             <ChipRow>
               <Chip label={t('Míos')} selected={!scopeGroup} onPress={() => setScopeKey('me')} />
               {groups.map((g) => (
-                <Chip key={g.id} label={`👥 ${g.name}`} selected={scopeGroup?.id === g.id} onPress={() => setScopeKey(g.id)} />
+                <Chip key={g.id} label={g.name} icon="users" selected={scopeGroup?.id === g.id} onPress={() => setScopeKey(g.id)} />
               ))}
             </ChipRow>
             <Muted style={{ marginTop: -6, marginBottom: 10 }}>
@@ -173,7 +174,7 @@ export default function BalancesScreen() {
           {categories.map((c) => (
             <Chip
               key={c.id}
-              label={`${c.icon ?? ''} ${categoryName(c)}`.trim()}
+              label={categoryName(c)} emoji={c.icon}
               color={c.color}
               selected={categoryId === c.id}
               onPress={() => setCategoryId(categoryId === c.id ? null : c.id)}
@@ -215,7 +216,7 @@ export default function BalancesScreen() {
         {result.rows.map((r) => (
           <BarRow
             key={r.key || '_none'}
-            label={`${r.icon ? r.icon + ' ' : ''}${r.label}`}
+            label={r.label} emoji={r.icon}
             value={formatMoney(r.total, base)}
             color={r.color}
             fraction={max ? Math.abs(r.total) / max : 0}
@@ -262,7 +263,7 @@ function ProjectionCard() {
   return (
     <Pressable onPress={() => router.push('/projection')} accessibilityRole="button" style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
       <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Text style={{ fontSize: fs.xxl }}>📈</Text>
+        <Icon name="trendingUp" size={24} color={colors.primary} />
         <View style={{ flex: 1 }}>
           <Text style={{ fontWeight: '700', color: colors.text }}>{t('Proyección')}</Text>
           <Muted>

@@ -8,6 +8,7 @@ import { Sheet } from './Sheet';
 import { colors, Muted, styles } from './ui';
 import { t } from '../lib/i18n';
 import { fs } from '../lib/theme';
+import { Icon } from './Icon';
 
 export function placeFromGeo(g: NonNullable<Awaited<ReturnType<typeof currentPlace>>>): Place {
   return {
@@ -99,7 +100,7 @@ export function PlacePicker({
         }}
         style={{ paddingVertical: 12, flexDirection: 'row', gap: 10, alignItems: 'center' }}
       >
-        <Text style={{ fontSize: fs.xl }}>📍</Text>
+        <Icon name="pin" size={20} color={colors.primary} />
         <Text style={{ color: colors.primary, fontSize: fs.lg }}>{t('Usar mi ubicación actual')}</Text>
         {locating ? <ActivityIndicator /> : null}
       </Pressable>

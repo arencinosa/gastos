@@ -10,6 +10,7 @@ import { categoryName, t } from '../lib/i18n';
 import { amountInput, formatMoney, parseAmount } from '../lib/money';
 import { frequencyLabel, nextDate, RECURRENCE_OPTIONS } from '../lib/recurring';
 import type { RecurringExpense } from '../lib/types';
+import { Glyph } from '../components/Icon';
 
 /** Gastos recurrentes: alquiler, suscripciones, cuotas... */
 export default function RecurringScreen() {
@@ -53,13 +54,13 @@ function RecurringRow({ r, onEdit }: { r: RecurringExpense; onEdit: () => void }
     <Card>
       <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <View style={{ flex: 1 }}>
-          <Text style={{ color: colors.text, fontWeight: '600' }}>
-            {cat?.icon ? `${cat.icon} ` : '🔁 '}
-            {title}
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Glyph emoji={cat?.icon} fallback="repeat" size={16} color={cat?.color ?? colors.muted} />
+            <Text style={{ flexShrink: 1, color: colors.text, fontWeight: '600' }}>{title}</Text>
+          </View>
           <Muted>
             {formatMoney(tpl.amount, tpl.currency)} · {frequencyLabel(r.frequency, r.interval)}
-            {group ? ` · 👥 ${group.name}` : ''}
+            {group ? ` · ${t('Grupo «{name}»', { name: group.name })}` : ''}
           </Muted>
           <Muted>
             {status}

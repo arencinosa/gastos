@@ -2,11 +2,11 @@ import { router } from 'expo-router';
 
 /** Pestañas principales, en el orden del menú. */
 export const TABS = [
-  { href: '/', name: 'index', label: 'Gastos', icon: '🧾' },
-  { href: '/events', name: 'events', label: 'Eventos', icon: '🧳' },
-  { href: '/groups', name: 'groups', label: 'Grupos', icon: '👥' },
-  { href: '/balances', name: 'balances', label: 'Balances', icon: '📊' },
-  { href: '/settings', name: 'settings', label: 'Ajustes', icon: '⚙️' },
+  { href: '/', name: 'index', label: 'Gastos', icon: 'receipt' },
+  { href: '/events', name: 'events', label: 'Eventos', icon: 'luggage' },
+  { href: '/groups', name: 'groups', label: 'Grupos', icon: 'users' },
+  { href: '/balances', name: 'balances', label: 'Balances', icon: 'chart' },
+  { href: '/settings', name: 'settings', label: 'Ajustes', icon: 'settings' },
 ] as const;
 
 export type TabHref = (typeof TABS)[number]['href'];

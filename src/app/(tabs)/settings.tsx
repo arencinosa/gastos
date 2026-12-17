@@ -229,11 +229,13 @@ export default function SettingsScreen() {
             <Text style={{ flex: 1, color: on ? colors.text : colors.muted }}>{t(LIST_FIELD_LABELS[field])}</Text>
             {on ? (
               <>
-                <Button small kind="secondary" title="↑" disabled={i === 0} onPress={() => setFields(moveField(fields, field, -1))} />
+                <Button small kind="secondary" icon="arrowUp" title="" accessibilityLabel={t('Subir')} disabled={i === 0} onPress={() => setFields(moveField(fields, field, -1))} />
                 <Button
                   small
                   kind="secondary"
-                  title="↓"
+                  icon="arrowDown"
+                  title=""
+                  accessibilityLabel={t('Bajar')}
                   disabled={i === fields.length - 1}
                   onPress={() => setFields(moveField(fields, field, 1))}
                 />

@@ -12,6 +12,7 @@ import { newId, store, useScreenStoreVersion } from '../../lib/db';
 import { categoryName, t } from '../../lib/i18n';
 import { formatMoney, plural } from '../../lib/money';
 import { fs, radius } from '../../lib/theme';
+import { InlineIcon } from '../../components/Icon';
 
 const SECTIONS: { action: ProposalAction; title: string; help: string }[] = [
   { action: 'match', title: 'Ya registrados', help: 'Se enlazan con el gasto que ya anotaste; no se crea nada nuevo.' },
@@ -88,9 +89,10 @@ export default function BankReviewScreen() {
         ) : null}
         {suspicious ? (
           <Text style={{ color: colors.warn, marginTop: 6 }}>
+            <InlineIcon name="alert" size={14} color={colors.warn} />{' '}
             {suspicious === 1
-              ? t('⚠️ 1 movimiento nuevo podría estar duplicado. Revísalo abajo.')
-              : t('⚠️ {n} movimientos nuevos podrían estar duplicados. Revísalos abajo.', { n: suspicious })}
+              ? t('1 movimiento nuevo podría estar duplicado. Revísalo abajo.')
+              : t('{n} movimientos nuevos podrían estar duplicados. Revísalos abajo.', { n: suspicious })}
           </Text>
         ) : null}
         {statement.signGuessed && (account.kind === 'credit' || statement.txns.filter((x) => x.amount > 0).length > statement.txns.length / 2) ? (
@@ -177,7 +179,13 @@ function TxnCard({
           </Text>
           <Muted>
             {formatDay(p.txn.date)}
-            {p.txn.pending ? ` · ⏳ ${t('Pendiente en el banco')}` : ''}
+            {p.txn.pending ? (
+              <>
+                {' · '}
+                <InlineIcon name="pending" size={12} />
+                {` ${t('Pendiente en el banco')}`}
+              </>
+            ) : null}
           </Muted>
         </View>
         <Text style={{ fontWeight: '700', color: income ? colors.ok : colors.text, opacity: p.txn.pending ? 0.55 : 1 }}>
@@ -231,7 +239,7 @@ function TxnCard({
                 {categories.map((c) => (
                   <Chip
                     key={c.id}
-                    label={`${c.icon ?? ''} ${categoryName(c)}`.trim()}
+                    label={categoryName(c)} emoji={c.icon}
                     selected={c.id === p.categoryId}
                     color={c.color}
                     onPress={() => {
@@ -281,7 +289,9 @@ function SimilarWarning({
 }) {
   return (
     <View style={{ marginTop: 8, padding: 8, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.warn }}>
-      <Text style={{ color: colors.warn, fontWeight: '600' }}>{t('⚠️ ¿Duplicado?')}</Text>
+      <Text style={{ color: colors.warn, fontWeight: '600' }}>
+        <InlineIcon name="alert" size={14} color={colors.warn} /> {t('¿Duplicado?')}
+      </Text>
       {p.similar.map((s) => {
         const e = s.expenseId ? store.get('expenses', s.expenseId) : undefined;
         const o = s.key ? byKey.get(s.key) : undefined;

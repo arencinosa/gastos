@@ -13,6 +13,7 @@ import { CATEGORY_COLORS } from '../lib/defaults';
 import type { Category } from '../lib/types';
 import { categoryName, t } from '../lib/i18n';
 import { fs } from '../lib/theme';
+import { CategoryBadge } from '../components/Icon';
 
 export default function CategoriesScreen() {
   useScreenStoreVersion();
@@ -122,7 +123,8 @@ function CategoryRow({
   return (
     <Card style={{ opacity: c.archived ? 0.55 : 1 }}>
       <Row>
-        <TextInput value={icon} onChangeText={setIcon} onBlur={commit} style={[styles.input, { width: 56, textAlign: 'center' }]} />
+        <CategoryBadge emoji={icon.trim() || null} color={c.color} />
+        <TextInput value={icon} onChangeText={setIcon} onBlur={commit} accessibilityLabel={t('Ícono')} style={[styles.input, { width: 56, textAlign: 'center' }]} />
         <TextInput value={name} onChangeText={setName} onBlur={commit} onSubmitEditing={commit} style={[styles.input, { flex: 1 }]} />
       </Row>
       {c.kind !== 'income' && !c.archived ? (
@@ -160,8 +162,8 @@ function CategoryRow({
         ))}
       </Row>
       <Row style={{ marginTop: 8 }}>
-        <Button small kind="secondary" title="↑" onPress={() => onMove(-1)} disabled={first} />
-        <Button small kind="secondary" title="↓" onPress={() => onMove(1)} disabled={last} />
+        <Button small kind="secondary" icon="arrowUp" title="" accessibilityLabel={t('Subir')} onPress={() => onMove(-1)} disabled={first} />
+        <Button small kind="secondary" icon="arrowDown" title="" accessibilityLabel={t('Bajar')} onPress={() => onMove(1)} disabled={last} />
         <Button
           small
           kind="secondary"

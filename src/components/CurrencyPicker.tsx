@@ -6,6 +6,7 @@ import { Sheet } from './Sheet';
 import { colors, Muted, styles } from './ui';
 import { t } from '../lib/i18n';
 import { fs, radius } from '../lib/theme';
+import { Icon } from './Icon';
 
 /** Botón con la moneda elegida que abre la lista con banderas. */
 export function CurrencyPicker({
@@ -71,9 +72,9 @@ export function CurrencyPicker({
         accessibilityLabel={t('Elegir moneda')}
         style={[styles.input, { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start' }]}
       >
-        <Text style={{ fontSize: fs.xl }}>{info?.flag ?? '🌐'}</Text>
+        {info?.flag ? <Text style={{ fontSize: fs.xl }}>{info.flag}</Text> : <Icon name="globe" size={20} color={colors.muted} />}
         <Text style={{ fontSize: fs.lg, fontWeight: '600', color: colors.text }}>{info?.code ?? noneLabel}</Text>
-        <Text style={{ color: colors.muted }}>▾</Text>
+        <Icon name="chevronDown" size={16} color={colors.muted} />
       </Pressable>
       <Sheet
         visible={open}

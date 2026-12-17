@@ -9,6 +9,7 @@ import { plural } from '../lib/money';
 import { deletePhoto, photoBase64, savePhoto } from '../lib/photos';
 import { fillMissingRates } from '../lib/sync';
 import type { Expense, GroupInfo, TripEvent } from '../lib/types';
+import { Glyph, Icon, type IconName } from './Icon';
 import { Sheet } from './Sheet';
 import { Button, colors, Muted, Row } from './ui';
 import { fs } from '../lib/theme';
@@ -88,7 +89,19 @@ export async function assignToGroup(expenses: Expense[], group: GroupInfo | null
   return { changed: ids.size, skipped, ids };
 }
 
-function Option({ label, sub, onPress }: { label: string; sub?: string; onPress: () => void }) {
+function Option({
+  label,
+  sub,
+  onPress,
+  emoji,
+  icon,
+}: {
+  label: string;
+  sub?: string;
+  onPress: () => void;
+  emoji?: string | null;
+  icon?: IconName;
+}) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -100,7 +113,10 @@ function Option({ label, sub, onPress }: { label: string; sub?: string; onPress:
         opacity: pressed ? 0.6 : 1,
       })}
     >
-      <Text style={{ fontSize: fs.lg, color: colors.text }}>{label}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        {icon ? <Icon name={icon} size={18} color={colors.muted} /> : emoji ? <Glyph emoji={emoji} size={18} color={colors.muted} /> : null}
+        <Text style={{ fontSize: fs.lg, color: colors.text, flexShrink: 1 }}>{label}</Text>
+      </View>
       {sub ? <Text style={{ fontSize: fs.xs, color: colors.muted, marginTop: 2 }}>{sub}</Text> : null}
     </Pressable>
   );
@@ -160,9 +176,10 @@ export function AssignSheet({
       {busy ? <Muted style={{ marginBottom: 8 }}>{t('Guardando…')}</Muted> : null}
       {mode === 'event' && pendingEvent && pendingGroup ? (
         <View>
-          <Text style={{ fontSize: fs.lg, color: colors.text, marginBottom: 8 }}>
-            {`${pendingEvent.icon ?? '🧳'} ${pendingEvent.name}`}
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+            <Glyph emoji={pendingEvent.icon ?? '🧳'} size={18} color={colors.muted} />
+            <Text style={{ fontSize: fs.lg, color: colors.text, flexShrink: 1 }}>{pendingEvent.name}</Text>
+          </View>
           <Row style={{ justifyContent: 'space-between', marginBottom: 6 }}>
             <Text style={{ color: colors.text, flex: 1 }}>{t('Repartir también en el grupo «{name}»', { name: pendingGroup.name })}</Text>
             <Switch value={alsoGroup} onValueChange={setAlsoGroup} />
@@ -183,8 +200,8 @@ export function AssignSheet({
           {events.map((ev) => (
             <Option
               key={ev.id}
-              label={`${ev.icon ?? '🧳'} ${ev.name}`}
-              sub={[formatRange(ev.start_date, ev.end_date), store.group(ev.group_id) ? `👥 ${store.group(ev.group_id)!.name}` : null]
+              label={ev.name} emoji={ev.icon ?? '🧳'}
+              sub={[formatRange(ev.start_date, ev.end_date), store.group(ev.group_id) ? t('Grupo «{name}»', { name: store.group(ev.group_id)!.name }) : null]
                 .filter(Boolean)
                 .join(' · ')}
               onPress={() => pickEvent(ev)}
@@ -198,7 +215,7 @@ export function AssignSheet({
           {groups.map((g) => (
             <Option
               key={g.id}
-              label={`👥 ${g.name}`}
+              label={g.name} icon="users"
               sub={plural(g.members.length, 'miembro', 'miembros')}
               onPress={() => void run(() => assignToGroup(expenses, g), g.name)}
             />

@@ -23,7 +23,7 @@ gastos y para cada [categoría](categorias.md).
 ## Ajustar un día
 
 - En **Por día › Ajustar límites**, toca un día para cambiar su límite. Los demás días se reparten lo que quede.
-- Cada día ajustado (✎) puede volver al **reparto automático**.
+- Cada día ajustado (icono de lápiz) puede volver al **reparto automático**.
 - Si los días ajustados suman más de lo disponible, la tarjeta del límite lo avisa.
 
 ## Seguimiento
