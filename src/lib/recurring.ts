@@ -113,7 +113,7 @@ function buildExpense(store: LocalStore, r: RecurringExpense, day: string): Omit
     source: 'manual',
     split: shared ? tpl.split : null,
     exclude_from_average: tpl.exclude_from_average ?? null,
-    category_snapshot: shared ? (cat ? { name: cat.name, icon: cat.icon, color: cat.color } : (tpl.category_snapshot ?? null)) : null,
+    category_snapshot: shared ? (cat ? { name: cat.name, names: cat.names ?? null, icon: cat.icon, color: cat.color } : (tpl.category_snapshot ?? null)) : null,
     merchant_name: shared ? (store.get('merchants', tpl.merchant_id)?.name ?? tpl.merchant_name ?? null) : null,
     recurring_id: r.id,
   };

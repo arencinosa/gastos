@@ -6,6 +6,8 @@ import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { DateField } from '../../components/DateField';
 import { DiscoverSheet } from '../../components/DiscoverSheet';
 import { EventPhoto } from '../../components/EventPhoto';
+import { EventThumb, THUMB } from '../../components/EventThumb';
+import { SelectField } from '../../components/SelectField';
 import { ExpenseSections } from '../../components/ExpenseSections';
 import { PlacePicker } from '../../components/PlacePicker';
 import { BarRow, Button, Card, Chip, ChipRow, colors, Field, Label, Muted, Row, Screen, SectionTitle, styles } from '../../components/ui';
@@ -18,38 +20,178 @@ import { eventBudgetStatus } from '../../lib/budgetWatch';
 import { requestNotifyPermission } from '../../lib/notify';
 import { currencyForCountry, currencyLabel } from '../../lib/currencies';
 import { expensesToCsv } from '../../lib/csv';
-import { addDays, formatDay, formatRange, isValidDay, localDay } from '../../lib/dates';
+import { addDays, formatDay, formatRange, formatShortRange, isValidDay, localDay } from '../../lib/dates';
 import { newId, store, useScreenStoreVersion } from '../../lib/db';
 import { EMOJI_SUGGESTIONS } from '../../lib/defaults';
-import { durationSummary, eventAmount, eventStatus, eventCurrency, placeKey, placeLabel, placesFromExpenses } from '../../lib/events';
+import { durationSummary, EVENT_KIND_LABEL, PHOTO_FIT_LABEL, photoFit, eventAmount, eventKind, eventKindLabel, eventStatus, eventCurrency, placeKey, placeLabel, placesFromExpenses } from '../../lib/events';
+import { Sheet } from '../../components/Sheet';
 import { shareTextFile } from '../../lib/exportFile';
 import { formatMoney, parseAmount, plural, round2 } from '../../lib/money';
 import { shareFraction } from '../../lib/splits';
 import { deletePhoto, photoBase64, pickPhoto, savePhoto } from '../../lib/photos';
 import { flagFor } from '../../lib/places';
 import { fillMissingRates } from '../../lib/sync';
-import type { Place, TripEvent } from '../../lib/types';
+import { EVENT_KINDS, PHOTO_FITS, type EventKind, type PhotoFit, type Place, type TripEvent } from '../../lib/types';
 import { t } from '../../lib/i18n';
 import { fs, radius } from '../../lib/theme';
-import { CategoryBadge, iconForEmoji, InlineIcon } from '../../components/Icon';
+import { CategoryBadge, EVENT_KIND_ICONS, iconForEmoji, InlineIcon } from '../../components/Icon';
+
+const PHOTO_FIT_HINT: Record<PhotoFit, string> = {
+  cover: 'Llena el recuadro y recorta lo que sobra.',
+  contain: 'Se ve la foto entera; puede quedar un margen.',
+  stretch: 'Llena el recuadro deformando la foto.',
+};
 
 /** Sugerencias de ícono, sin repetir las que se dibujan con el mismo icono de línea. */
 const SUGGESTIONS = EMOJI_SUGGESTIONS.filter(
   (e, i) => !iconForEmoji(e) || EMOJI_SUGGESTIONS.findIndex((o) => iconForEmoji(o) === iconForEmoji(e)) === i,
 );
 
-function PlaceChips({ places, onRemove }: { places: Place[]; onRemove?: (p: Place) => void }) {
+/** Fechas propias de un lugar del evento («3–7 may»), o '' si es todo el evento. */
+function placeDates(p: Place, ev: Pick<TripEvent, 'start_date' | 'end_date'>): string {
+  if (!p.from && !p.to) return '';
+  return formatShortRange(p.from || ev.start_date, p.to || ev.end_date);
+}
+
+/** Orden de los lugares: primero los de todo el evento y luego por fecha de llegada. */
+function sortPlaces(places: Place[]): Place[] {
+  return [...places].sort((a, b) => (a.from ?? '').localeCompare(b.from ?? '') || (a.to ?? '').localeCompare(b.to ?? ''));
+}
+
+/** Lugares del evento: cada uno con sus fechas, que se tocan para cambiarlas. */
+function PlaceList({ places, start, end, onEdit }: { places: Place[]; start: string; end: string; onEdit: (i: number) => void }) {
   if (!places.length) return null;
   return (
-    <ChipRow>
-      {places.map((p) => (
-        <Chip
-          key={placeKey(p)}
-          label={`${flagFor(p.country_code, p.country)} ${placeLabel(p)}${onRemove ? '  ✕' : ''}`}
-          onPress={onRemove ? () => onRemove(p) : undefined}
-        />
+    <View style={{ marginBottom: 8 }}>
+      {places.map((p, i) => (
+        <Pressable
+          key={`${placeKey(p)}:${i}`}
+          onPress={() => onEdit(i)}
+          accessibilityRole="button"
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.border }}
+        >
+          <Text style={{ fontSize: fs.lg }}>{flagFor(p.country_code, p.country)}</Text>
+          <Text style={{ flex: 1, color: colors.text, fontSize: fs.md }}>{placeLabel(p)}</Text>
+          <Muted>{placeDates(p, { start_date: start, end_date: end }) || t('Todo el evento')}</Muted>
+        </Pressable>
       ))}
-    </ChipRow>
+    </View>
+  );
+}
+
+/** Fechas en que se está en un lugar del evento, para sugerir el lugar de los gastos. */
+function PlaceDatesSheet({
+  place,
+  start,
+  end,
+  onChange,
+  onRemove,
+  onClose,
+}: {
+  place: Place | null;
+  start: string;
+  end: string;
+  onChange: (p: Place) => void;
+  onRemove: () => void;
+  onClose: () => void;
+}) {
+  if (!place) return null;
+  const dated = !!(place.from || place.to);
+  const from = place.from || start;
+  const to = place.to || end;
+  return (
+    <Sheet visible title={`${flagFor(place.country_code, place.country)} ${placeLabel(place)}`} onClose={onClose}>
+      <ChipRow>
+        <Chip label={t('Todo el evento')} selected={!dated} onPress={() => onChange({ ...place, from: null, to: null })} />
+        <Chip label={t('Solo unos días')} selected={dated} onPress={() => onChange({ ...place, from, to })} />
+      </ChipRow>
+      {dated ? (
+        <Row style={{ alignItems: 'flex-start', marginTop: 8 }}>
+          <DateField
+            label={t('Llegada')}
+            value={from}
+            min={start}
+            max={end}
+            onChange={(v) => onChange({ ...place, from: v, to: to < v ? v : to })}
+          />
+          <DateField label={t('Salida')} value={to} min={from} max={end} onChange={(v) => onChange({ ...place, from, to: v })} />
+        </Row>
+      ) : null}
+      <Muted style={{ marginTop: 8, marginBottom: 16 }}>
+        {t('Los gastos del evento en estas fechas toman este lugar si no tienen otro. Si dos lugares coinciden, manda el de fechas más cortas.')}
+      </Muted>
+      <Row>
+        <Button kind="secondary" title={t('Quitar lugar')} onPress={onRemove} />
+        <Button title={t('Listo')} onPress={onClose} />
+      </Row>
+    </Sheet>
+  );
+}
+
+/**
+ * Lugares del evento con sus fechas: añadir, tocar uno para cambiar sus fechas o
+ * quitarlo, y los que aparecen en sus gastos para añadirlos con un toque. Se usa
+ * en el formulario y en la propia pantalla del evento, donde se guarda al momento.
+ */
+function EventPlaces({
+  places,
+  start,
+  end,
+  extra,
+  extraLabel,
+  onChange,
+  onAdded,
+}: {
+  places: Place[];
+  start: string;
+  end: string;
+  extra: Place[];
+  extraLabel: string;
+  onChange: (places: Place[]) => void;
+  onAdded?: (p: Place) => void;
+}) {
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [editing, setEditing] = useState<number | null>(null);
+  const add = (p: Place) => {
+    // el mismo lugar puede repetirse con otras fechas (ida y vuelta), pero no dos veces para todo el evento
+    if (places.some((x) => placeKey(x) === placeKey(p) && !x.from && !x.to)) return;
+    onChange([...places, { ...p, from: null, to: null }]);
+    onAdded?.(p);
+  };
+  return (
+    <>
+      <PlaceList places={places} start={start} end={end} onEdit={setEditing} />
+      <Button small kind="secondary" title={t('+ Añadir país, región o ciudad')} onPress={() => setPickerOpen(true)} />
+      {places.length ? (
+        <Muted style={{ marginTop: 8 }}>{t('Toca un lugar para indicar en qué fechas estás allí: así se propone como lugar de los gastos de esos días.')}</Muted>
+      ) : null}
+      {extra.length ? (
+        <View style={{ marginTop: 12 }}>
+          <Muted style={{ marginBottom: 6 }}>{extraLabel}</Muted>
+          <ChipRow>
+            {extra.map((p) => (
+              <Chip key={placeKey(p)} label={`+ ${flagFor(p.country_code, p.country)} ${placeLabel(p)}`} onPress={() => add(p)} />
+            ))}
+          </ChipRow>
+        </View>
+      ) : null}
+      <PlacePicker visible={pickerOpen} onClose={() => setPickerOpen(false)} onPick={add} title={t('Añadir lugar')} />
+      <PlaceDatesSheet
+        place={editing != null ? (places[editing] ?? null) : null}
+        start={start}
+        end={end}
+        onChange={(p) => onChange(places.map((x, i) => (i === editing ? p : x)))}
+        onRemove={() => {
+          onChange(places.filter((_, i) => i !== editing));
+          setEditing(null);
+        }}
+        onClose={() => {
+          const sorted = sortPlaces(places);
+          if (sorted.some((p, i) => p !== places[i])) onChange(sorted);
+          setEditing(null);
+        }}
+      />
+    </>
   );
 }
 
@@ -57,17 +199,18 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
   const today = localDay(new Date());
   const [name, setName] = useState(ev?.name ?? '');
   const [icon, setIcon] = useState(ev?.icon ?? '');
+  const [kind, setKind] = useState<EventKind | null>(ev ? eventKind(ev) : null);
   const [start, setStart] = useState(ev?.start_date ?? today);
   const [end, setEnd] = useState(ev?.end_date ?? addDays(today, 7));
   const [currency, setCurrency] = useState<string | null>(ev?.base_currency ?? null);
   const [currencyTouched, setCurrencyTouched] = useState(!!ev);
   const [places, setPlaces] = useState<Place[]>(ev?.places ?? []);
-  const [placeOpen, setPlaceOpen] = useState(false);
   const [note, setNote] = useState(ev?.note ?? '');
   const [outsideGlobal, setOutsideGlobal] = useState(!!ev?.exclude_from_global);
   const [hideFromList, setHideFromList] = useState(!!ev?.hide_from_list);
   const [limit, setLimit] = useState(ev?.budget?.total != null ? String(ev.budget.total).replace('.', ',') : '');
   const [photo, setPhoto] = useState<{ id: string | null; b64: string | null }>({ id: ev?.photo_id ?? null, b64: null });
+  const [fit, setFit] = useState<PhotoFit>(ev ? photoFit(ev) : 'cover');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const groups = store.settings.groups ?? [];
@@ -75,9 +218,7 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
   const base = store.settings.baseCurrency;
   const duration = isValidDay(start) && isValidDay(end) && end >= start ? durationSummary(start, end) : '';
 
-  const addPlace = (p: Place) => {
-    if (places.some((x) => placeKey(x) === placeKey(p))) return;
-    setPlaces([...places, p]);
+  const onPlaceAdded = (p: Place) => {
     // la moneda del primer país se propone como moneda del evento
     if (!currencyTouched && !currency) {
       const c = currencyForCountry(p.country_code);
@@ -119,11 +260,13 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
     const data = {
       name: name.trim(),
       icon: icon.trim() || null,
+      kind,
       start_date: start,
       end_date: end,
       base_currency: currency,
       places,
       photo_id: photoId,
+      photo_fit: photoId && fit !== 'cover' ? fit : null,
       note: note.trim() || null,
       budget: limitValue ? { ...(ev?.budget ?? {}), total: limitValue } : null,
       exclude_from_global: outsideGlobal || null,
@@ -171,6 +314,13 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
             </Pressable>
           ))}
         </ChipRow>
+        <SelectField
+          label={t('Tipo')}
+          value={kind}
+          onChange={setKind}
+          noneLabel={t('Sin tipo')}
+          options={EVENT_KINDS.map((k) => ({ value: k, label: t(EVENT_KIND_LABEL[k]), icon: EVENT_KIND_ICONS[k] }))}
+        />
         <Row style={{ alignItems: 'flex-start' }}>
           <DateField
             label={t('Empieza')}
@@ -188,25 +338,16 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
 
       <Card>
         <Label>{t('Dónde')}</Label>
-        <PlaceChips places={places} onRemove={(p) => setPlaces(places.filter((x) => placeKey(x) !== placeKey(p)))} />
-        <Button small kind="secondary" title={t('+ Añadir país, región o ciudad')} onPress={() => setPlaceOpen(true)} />
-        {ev ? (
-          (() => {
-            const extra = placesFromExpenses({ ...ev, places }, store.all('expenses'));
-            return extra.length ? (
-              <View style={{ marginTop: 12 }}>
-                <Muted style={{ marginBottom: 6 }}>{t('En tus gastos de este evento aparecen también:')}</Muted>
-                <ChipRow>
-                  {extra.map((p) => (
-                    <Chip key={placeKey(p)} label={`+ ${flagFor(p.country_code, p.country)} ${placeLabel(p)}`} onPress={() => addPlace(p)} />
-                  ))}
-                </ChipRow>
-              </View>
-            ) : null;
-          })()
-        ) : null}
+        <EventPlaces
+          places={places}
+          start={start}
+          end={end}
+          extra={ev ? placesFromExpenses({ ...ev, places }, store.all('expenses')) : []}
+          extraLabel={t('En tus gastos de este evento aparecen también:')}
+          onChange={setPlaces}
+          onAdded={onPlaceAdded}
+        />
       </Card>
-      <PlacePicker visible={placeOpen} onClose={() => setPlaceOpen(false)} onPick={addPlace} title={t('Añadir lugar')} />
 
       <Card>
         <Label>{t('Moneda principal del evento')}</Label>
@@ -279,9 +420,27 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
               <PreviewImage b64={photo.b64} />
             </View>
           </View>
-        ) : photo.id && ev?.owner_id ? (
+        ) : photo.id && ev ? (
           <View style={{ marginBottom: 8 }}>
-            <EventPhoto photoId={photo.id} ownerId={ev.owner_id} groupId={ev.group_id} height={160} />
+            <EventPhoto photoId={photo.id} ownerId={ev.owner_id ?? ''} groupId={ev.group_id} height={160} />
+          </View>
+        ) : null}
+        {photo.id || photo.b64 ? (
+          <View style={{ marginBottom: 12 }}>
+            <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+              <View style={{ width: THUMB, height: THUMB, borderRadius: radius.md, overflow: 'hidden', borderWidth: 1, borderColor: colors.border }}>
+                <EventThumb ev={{ icon, kind, photo_id: photo.id, owner_id: ev?.owner_id ?? null, group_id: ev?.group_id ?? null }} fit={fit} previewB64={photo.b64} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <SelectField
+                  label={t('En la lista')}
+                  value={fit}
+                  onChange={(f) => setFit(f ?? 'cover')}
+                  options={PHOTO_FITS.map((f) => ({ value: f, label: t(PHOTO_FIT_LABEL[f]), hint: t(PHOTO_FIT_HINT[f]) }))}
+                />
+                <Muted>{t(PHOTO_FIT_HINT[fit])}</Muted>
+              </View>
+            </View>
           </View>
         ) : null}
         <Row>
@@ -393,12 +552,18 @@ export default function EventScreen() {
   return (
     <Screen>
       <Stack.Screen options={{ title: ev.name }} />
-      {ev.photo_id && ev.owner_id ? (
+      {ev.photo_id ? (
         <View style={{ marginBottom: 12 }}>
-          <EventPhoto photoId={ev.photo_id} ownerId={ev.owner_id} groupId={ev.group_id} />
+          {/* sin cuenta (modo local) el evento no tiene dueño: la foto está solo en el dispositivo */}
+          <EventPhoto photoId={ev.photo_id} ownerId={ev.owner_id ?? ''} groupId={ev.group_id} />
         </View>
       ) : null}
       <Card>
+        {eventKind(ev) ? (
+          <Text style={{ color: colors.text, fontWeight: '600', marginBottom: 4 }}>
+            <InlineIcon name={EVENT_KIND_ICONS[eventKind(ev)!]} size={14} color={colors.text} /> {eventKindLabel(ev)}
+          </Text>
+        ) : null}
         <Muted>
           {formatRange(ev.start_date, ev.end_date)} · {durationSummary(ev.start_date, ev.end_date)} · {currencyLabel(cur)}
         </Muted>
@@ -477,26 +642,17 @@ export default function EventScreen() {
       ) : null}
       <LimitSheet key={`${ev.id}:${ev.budget?.total ?? ''}:${limitOpen}`} ev={ev} visible={limitOpen} onClose={() => setLimitOpen(false)} />
 
-      {(ev.places ?? []).length || suggestions.length ? (
-        <Card>
-          <SectionTitle>{t('Dónde')}</SectionTitle>
-          <PlaceChips places={ev.places ?? []} />
-          {suggestions.length ? (
-            <>
-              <Muted style={{ marginBottom: 6 }}>{t('Según tus gastos, añade también:')}</Muted>
-              <ChipRow>
-                {suggestions.map((p) => (
-                  <Chip
-                    key={placeKey(p)}
-                    label={`+ ${flagFor(p.country_code, p.country)} ${placeLabel(p)}`}
-                    onPress={() => store.update('events', ev.id, { places: [...(ev.places ?? []), p] })}
-                  />
-                ))}
-              </ChipRow>
-            </>
-          ) : null}
-        </Card>
-      ) : null}
+      <Card>
+        <SectionTitle>{t('Dónde')}</SectionTitle>
+        <EventPlaces
+          places={ev.places ?? []}
+          start={ev.start_date}
+          end={ev.end_date}
+          extra={suggestions}
+          extraLabel={t('Según tus gastos, añade también:')}
+          onChange={(places) => store.update('events', ev.id, { places })}
+        />
+      </Card>
 
       {budget ? (
         <Card>

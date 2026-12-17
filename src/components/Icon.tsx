@@ -21,6 +21,7 @@ import CarIcon from 'lucide-react-native/icons/car';
 import ChartColumnIcon from 'lucide-react-native/icons/chart-column';
 import CheckIcon from 'lucide-react-native/icons/check';
 import ChevronDownIcon from 'lucide-react-native/icons/chevron-down';
+import ChevronLeftIcon from 'lucide-react-native/icons/chevron-left';
 import ChevronRightIcon from 'lucide-react-native/icons/chevron-right';
 import ChevronUpIcon from 'lucide-react-native/icons/chevron-up';
 import ChevronsLeftIcon from 'lucide-react-native/icons/chevrons-left';
@@ -56,6 +57,7 @@ import PartyPopperIcon from 'lucide-react-native/icons/party-popper';
 import PencilIcon from 'lucide-react-native/icons/pencil';
 import PiggyBankIcon from 'lucide-react-native/icons/piggy-bank';
 import PlaneIcon from 'lucide-react-native/icons/plane';
+import PresentationIcon from 'lucide-react-native/icons/presentation';
 import PlusIcon from 'lucide-react-native/icons/plus';
 import PointerIcon from 'lucide-react-native/icons/pointer';
 import ReceiptIcon from 'lucide-react-native/icons/receipt';
@@ -71,6 +73,7 @@ import TrainFrontIcon from 'lucide-react-native/icons/train-front';
 import TreePalmIcon from 'lucide-react-native/icons/tree-palm';
 import TreePineIcon from 'lucide-react-native/icons/tree-pine';
 import TrendingUpIcon from 'lucide-react-native/icons/trending-up';
+import TrophyIcon from 'lucide-react-native/icons/trophy';
 import TriangleAlertIcon from 'lucide-react-native/icons/triangle-alert';
 import UserIcon from 'lucide-react-native/icons/user';
 import UsersIcon from 'lucide-react-native/icons/users';
@@ -93,6 +96,7 @@ import SquareParkingIcon from 'lucide-react-native/icons/square-parking';
 import WrenchIcon from 'lucide-react-native/icons/wrench';
 import { Text } from './Text';
 import type { ListField } from '../lib/listFields';
+import type { EventKind } from '../lib/types';
 import { colors, currentScheme, readable } from '../lib/theme';
 
 /**
@@ -106,6 +110,7 @@ const ICONS = {
   chart: ChartColumnIcon,
   settings: SettingsIcon,
   chevronDown: ChevronDownIcon,
+  chevronLeft: ChevronLeftIcon,
   chevronRight: ChevronRightIcon,
   chevronUp: ChevronUpIcon,
   chevronsLeft: ChevronsLeftIcon,
@@ -146,6 +151,12 @@ const ICONS = {
   square: SquareIcon,
   search: SearchIcon,
   squareCheck: SquareCheckIcon,
+  briefcase: BriefcaseIcon,
+  map: MapIcon,
+  palm: TreePalmIcon,
+  graduationCap: GraduationCapIcon,
+  presentation: PresentationIcon,
+  trophy: TrophyIcon,
 } satisfies Record<string, ComponentType<LucideProps>>;
 
 export type IconName = keyof typeof ICONS;
@@ -157,6 +168,18 @@ export const LIST_FIELD_ICONS: Partial<Record<ListField, IconName>> = {
   myShare: 'user',
   spread: 'spread',
   noAverage: 'noAverage',
+};
+
+/** Icono de cada tipo de evento. */
+export const EVENT_KIND_ICONS: Record<EventKind, IconName> = {
+  business: 'briefcase',
+  tourism: 'map',
+  vacation: 'palm',
+  party: 'partyPopper',
+  workshop: 'graduationCap',
+  conference: 'presentation',
+  family: 'users',
+  sport: 'trophy',
 };
 
 /** Emojis de las categorías, eventos y objetivos que tienen un icono de línea equivalente. */

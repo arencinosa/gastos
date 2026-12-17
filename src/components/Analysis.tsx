@@ -29,18 +29,23 @@ export interface AnalysisOption {
   label: string;
 }
 
-interface Slice {
+export interface Slice {
   row: BalanceRow;
   color: string;
   fraction: number;
   other?: boolean;
 }
 
-function slicesOf(rows: BalanceRow[], total: number, dim: Dimension): Slice[] {
+/**
+ * Porciones del gráfico: las mayores con su color y, si hay muchas, el resto junto
+ * en «Otros». Con `all`, todas por separado.
+ */
+export function slicesOf(rows: BalanceRow[], total: number, dim: Dimension, all = false): Slice[] {
   const positive = rows.filter((r) => r.total > 0);
   // los periodos se leen en orden cronológico
   if (dim === 'day' || dim === 'week' || dim === 'month') positive.sort((a, b) => a.key.localeCompare(b.key));
-  const head = positive.slice(0, positive.length > MAX_SLICES + 1 ? MAX_SLICES : MAX_SLICES + 1);
+  const max = all ? positive.length : positive.length > MAX_SLICES + 1 ? MAX_SLICES : MAX_SLICES + 1;
+  const head = positive.slice(0, max);
   const rest = positive.slice(head.length);
   const out: Slice[] = head.map((row, i) => ({
     row,
@@ -66,7 +71,34 @@ function arc(cx: number, cy: number, r: number, start: number, end: number): str
   return `M ${x1} ${y1} A ${r} ${r} 0 ${end - start > Math.PI ? 1 : 0} 1 ${x2} ${y2}`;
 }
 
-function Donut({ slices, size = 168, total, currency }: { slices: Slice[]; size?: number; total: number; currency: string }) {
+/** Hay más porciones de las que se ven por separado (algunas van en «Otros»). */
+export function hasMoreSlices(rows: BalanceRow[]): boolean {
+  return rows.filter((r) => r.total > 0).length > MAX_SLICES + 1;
+}
+
+/** Color de cada fila en el gráfico (las que van en «Otros», en gris). */
+export function sliceColors(slices: Slice[]): (key: string) => string {
+  const byKey = new Map(slices.filter((s) => !s.other).map((s) => [s.row.key, s.color]));
+  return (key) => byKey.get(key) ?? OTHER;
+}
+
+/**
+ * Gráfico circular. Tocar una porción hace lo mismo que tocar su fila en la leyenda
+ * (normalmente, abrir su desglose).
+ */
+export function Donut({
+  slices,
+  size = 168,
+  total,
+  currency,
+  onSlice,
+}: {
+  slices: Slice[];
+  size?: number;
+  total: number;
+  currency: string;
+  onSlice?: (s: Slice) => void;
+}) {
   const stroke = 26;
   const r = (size - stroke) / 2;
   const c = size / 2;
@@ -76,27 +108,47 @@ function Donut({ slices, size = 168, total, currency }: { slices: Slice[]; size?
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <Svg width={size} height={size} style={{ position: 'absolute' }}>
         {slices.length === 1 ? (
-          <Circle cx={c} cy={c} r={r} stroke={slices[0].color} strokeWidth={stroke} fill="none" />
+          <Circle
+            cx={c}
+            cy={c}
+            r={r}
+            stroke={slices[0].color}
+            strokeWidth={stroke}
+            fill="none"
+            onPress={onSlice ? () => onSlice(slices[0]) : undefined}
+          />
         ) : (
           slices.map((s) => {
             const start = a;
             a += s.fraction * Math.PI * 2;
             const end = Math.max(start + 0.001, a - gap);
-            return <Path key={s.row.key} d={arc(c, c, r, start, end)} stroke={s.color} strokeWidth={stroke} fill="none" />;
+            return (
+              <Path
+                key={s.row.key}
+                d={arc(c, c, r, start, end)}
+                stroke={s.color}
+                strokeWidth={stroke}
+                fill="none"
+                onPress={onSlice ? () => onSlice(s) : undefined}
+              />
+            );
           })
         )}
       </Svg>
-      <Text style={{ fontSize: fs.xs, color: colors.muted }}>{t('Total')}</Text>
-      <Text style={{ fontSize: fs.md, fontWeight: '800', color: colors.text }} numberOfLines={1} adjustsFontSizeToFit>
-        {formatMoney(total, currency)}
-      </Text>
+      <View pointerEvents="none" style={{ alignItems: 'center', maxWidth: size - stroke * 2 - 8 }}>
+        <Text style={{ fontSize: fs.xs, color: colors.muted }}>{t('Total')}</Text>
+        <Text style={{ fontSize: fs.md, fontWeight: '800', color: colors.text }} numberOfLines={1} adjustsFontSizeToFit>
+          {formatMoney(total, currency)}
+        </Text>
+      </View>
     </View>
   );
 }
 
 /**
  * Análisis comparativo: gráfico circular con su leyenda (importe y porcentaje)
- * para la dimensión elegida. Tocar una fila abre su desglose.
+ * para la dimensión elegida. Tocar una porción o una fila abre su desglose;
+ * tocar «Otros» lo despliega en sus porciones.
  */
 export function Analysis({
   expenses,
@@ -125,8 +177,12 @@ export function Analysis({
   compare?: AnalysisCompare;
 }) {
   const [dim, setDim] = useState<Dimension>(options[0].dim);
+  // «Otros» se despliega en sus porciones al tocarlo
+  const [expanded, setExpanded] = useState(false);
   const result = computeBalance(expenses, dim, lookups, filter, valueOf);
-  const slices = slicesOf(result.rows, result.total, dim);
+  const slices = slicesOf(result.rows, result.total, dim, expanded);
+  // tocar una porción o su fila: abrir su desglose, o desplegar «Otros»
+  const act = (s: Slice) => (s.other ? setExpanded(true) : onOpen?.(dim, s.row.key, s.row.label));
   const prev = compare ? computeBalance(expenses, dim, lookups, compare.filter, valueOf) : null;
   // las semanas o días de un periodo no tienen pareja en el otro: ahí solo se compara el total
   const perRow = !!prev && dim !== 'day' && dim !== 'week' && dim !== 'month';
@@ -142,20 +198,28 @@ export function Analysis({
         <>
           <ChipRow>
             {options.map((o) => (
-              <Chip key={o.dim} label={o.label} selected={dim === o.dim} onPress={() => setDim(o.dim)} />
+              <Chip
+                key={o.dim}
+                label={o.label}
+                selected={dim === o.dim}
+                onPress={() => {
+                  setDim(o.dim);
+                  setExpanded(false);
+                }}
+              />
             ))}
           </ChipRow>
           {!slices.length ? (
             <Text style={{ color: colors.muted }}>{t('Aún no hay gastos que comparar.')}</Text>
           ) : (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16, alignItems: 'center', marginTop: 4 }}>
-              <Donut slices={slices} total={result.total} currency={currency} />
+              <Donut slices={slices} total={result.total} currency={currency} onSlice={onOpen ? act : undefined} />
               <View style={{ flex: 1, minWidth: 200 }}>
                 {slices.map((s) => (
                   <Pressable
                     key={s.row.key}
-                    disabled={!onOpen || s.other}
-                    onPress={() => onOpen?.(dim, s.row.key, s.row.label)}
+                    disabled={!onOpen && !s.other}
+                    onPress={() => act(s)}
                     style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', paddingVertical: 6, gap: 8, opacity: pressed ? 0.6 : 1 })}
                   >
                     {s.row.icon && dim !== 'country' ? (
@@ -172,10 +236,19 @@ export function Analysis({
                     {perRow ? <DeltaText delta={rowDelta(s)} width={58} /> : null}
                     <Text style={{ color: colors.text, fontSize: fs.md, fontWeight: '600', minWidth: 80, textAlign: 'right' }}>
                       {formatMoney(s.row.total, currency)}
-                      {onOpen && !s.other ? <Text style={{ color: colors.muted }}>{' ›'}</Text> : null}
+                      {s.other ? (
+                        <Text style={{ color: colors.muted }}>{' ⌄'}</Text>
+                      ) : onOpen ? (
+                        <Text style={{ color: colors.muted }}>{' ›'}</Text>
+                      ) : null}
                     </Text>
                   </Pressable>
                 ))}
+                {expanded && hasMoreSlices(result.rows) ? (
+                  <Pressable onPress={() => setExpanded(false)} hitSlop={6} accessibilityRole="button" style={{ paddingVertical: 4 }}>
+                    <Text style={{ color: colors.primary, fontSize: fs.sm }}>{t('Agrupar los pequeños en «Otros»')}</Text>
+                  </Pressable>
+                ) : null}
                 {prev && compare ? (
                   <View
                     style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 8, marginTop: 4, borderTopWidth: 1, borderTopColor: colors.border }}

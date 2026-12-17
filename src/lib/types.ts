@@ -22,7 +22,14 @@ export interface Category extends SyncRow {
   budget?: number | null;
   /** Presupuesto anual en la moneda principal; viaja cifrado dentro de la categoría. */
   budget_year?: number | null;
+  /**
+   * Nombre en otros idiomas, si el usuario lo escribió. En español se usa `name`;
+   * sin traducción, se usa el diccionario (categorías por defecto) o `name` tal cual.
+   */
+  names?: CategoryNames | null;
 }
+
+export type CategoryNames = Partial<Record<'en' | 'fr', string>>;
 
 export interface Merchant extends SyncRow {
   name: string;
@@ -40,6 +47,9 @@ export interface Place {
   country_code: string | null;
   latitude: number | null;
   longitude: number | null;
+  /** Solo en los lugares de un evento: días (YYYY-MM-DD) en que se está allí. Sin fechas, todo el evento. */
+  from?: string | null;
+  to?: string | null;
 }
 
 export interface TripEvent extends SyncRow {
@@ -50,8 +60,12 @@ export interface TripEvent extends SyncRow {
   base_currency: string | null;
   note: string | null;
   icon?: string | null;
+  /** Tipo de evento (negocio, turismo, fiesta…): sirve para reconocerlo y filtrar la lista. */
+  kind?: EventKind | null;
   /** Foto cifrada en Supabase Storage. */
   photo_id?: string | null;
+  /** Cómo encaja la foto en la tarjeta de la lista (por defecto, rellenar). */
+  photo_fit?: PhotoFit | null;
   places?: Place[];
   /** Fase 3: límite de gasto del evento, en su moneda. */
   budget?: EventBudget | null;
@@ -60,6 +74,14 @@ export interface TripEvent extends SyncRow {
   /** Además, sus gastos no aparecen en la lista de Gastos (siguen en el evento). */
   hide_from_list?: boolean | null;
 }
+
+/** Tipos de evento. El orden es el de los selectores. */
+export const EVENT_KINDS = ['business', 'tourism', 'vacation', 'party', 'workshop', 'conference', 'family', 'sport'] as const;
+export type EventKind = (typeof EVENT_KINDS)[number];
+
+/** Encaje de la foto: rellenar recortando, ajustar entera o estirar. */
+export const PHOTO_FITS = ['cover', 'contain', 'stretch'] as const;
+export type PhotoFit = (typeof PHOTO_FITS)[number];
 
 /** Límite de un evento. Se reparte por igual entre sus días salvo los ajustados a mano. */
 export interface EventBudget {
@@ -133,7 +155,7 @@ export interface Expense extends SyncRow {
   group_fx_rate?: number | null;
   amount_group?: number | null;
   /** Copia de la categoría y del comercio: los demás miembros no ven tus categorías. */
-  category_snapshot?: { name: string; icon: string | null; color: string | null } | null;
+  category_snapshot?: { name: string; names?: CategoryNames | null; icon: string | null; color: string | null } | null;
   merchant_name?: string | null;
   /** Repartir el importe a partes iguales en N días seguidos desde spent_at (p. ej. alojamiento). */
   spread_days?: number | null;

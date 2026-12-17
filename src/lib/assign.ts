@@ -1,4 +1,5 @@
 import { addDays, localDay } from './dates';
+import { placeFields, suggestPlace } from './events';
 import { equalSplit } from './splits';
 import type { Category, Expense, GroupInfo, TripEvent } from './types';
 
@@ -17,6 +18,11 @@ export function eventPatch(e: Expense, ev: TripEvent | null): Partial<Expense> |
   // el importe en la moneda del evento solo sirve si el nuevo usa la misma moneda
   if (!ev?.base_currency || e.event_currency !== ev.base_currency)
     Object.assign(patch, { event_currency: null, event_fx_rate: null, amount_event: null });
+  // si el gasto no tiene lugar, toma el del evento en su fecha
+  if (ev && !e.country && !e.city && !e.region) {
+    const place = suggestPlace(ev, localDay(e.spent_at));
+    if (place) Object.assign(patch, placeFields(place));
+  }
   return patch;
 }
 
@@ -67,7 +73,7 @@ export function groupPatch(
     group_fx_rate: null,
     amount_group: null,
     // los demás miembros no tienen tus categorías ni tus comercios: se copia el nombre
-    category_snapshot: cat ? { name: cat.name, icon: cat.icon, color: cat.color } : (e.category_snapshot ?? null),
+    category_snapshot: cat ? { name: cat.name, names: cat.names ?? null, icon: cat.icon, color: cat.color } : (e.category_snapshot ?? null),
     merchant_name: lookup.merchant(e.merchant_id) ?? e.merchant_name ?? null,
   };
 }

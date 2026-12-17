@@ -4,6 +4,7 @@ import { Pressable, View } from 'react-native';
 import { Text } from '../../components/Text';
 import { DateField } from '../../components/DateField';
 import { Trends } from '../../components/Trends';
+import { Donut, sliceColors, slicesOf } from '../../components/Analysis';
 import { GoalsSummary } from '../../components/Goals';
 import { BarRow, Card, Chip, ChipRow, colors, Label, Muted, Row, Screen, styles } from '../../components/ui';
 import {
@@ -102,6 +103,25 @@ export default function BalancesScreen() {
   }, [v, scopeKey]);
 
   const max = Math.max(0, ...result.rows.map((r) => Math.abs(r.total)));
+  // gráfico circular de las mismas filas; cada barra lleva el color de su porción
+  const slices = slicesOf(result.rows, result.total, dim);
+  const colorOf = sliceColors(slices);
+  const openRow = (key: string, label: string) => {
+    const range = eventId ? {} : periodRange(period, from, to);
+    router.push({
+      pathname: '/breakdown',
+      params: {
+        dim,
+        key,
+        label,
+        ...(eventId ? { event: eventId } : {}),
+        ...(categoryId ? { category: categoryId } : {}),
+        ...(range.from ? { from: range.from } : {}),
+        ...(range.to ? { to: range.to } : {}),
+        scope: scopeKey,
+      },
+    });
+  };
   // promedio por día del periodo (sin los gastos excluidos), contando hasta hoy
   const today = localDay(new Date());
   const rangeEnd = range.to && range.to < today ? range.to : today;
@@ -213,29 +233,20 @@ export default function BalancesScreen() {
       </ChipRow>
 
       <Card>
+        {slices.length && result.total > 0 ? (
+          <View style={{ alignItems: 'center', marginBottom: 16 }}>
+            {/* «Otros» no tiene desglose propio: sus filas están en la lista de abajo */}
+            <Donut slices={slices} total={result.total} currency={base} onSlice={(s) => !s.other && openRow(s.row.key, s.row.label)} />
+          </View>
+        ) : null}
         {result.rows.map((r) => (
           <BarRow
             key={r.key || '_none'}
             label={r.label} emoji={r.icon}
             value={formatMoney(r.total, base)}
-            color={r.color}
+            color={r.total > 0 ? colorOf(r.key) : r.color}
             fraction={max ? Math.abs(r.total) / max : 0}
-            onPress={() => {
-              const range = eventId ? {} : periodRange(period, from, to);
-              router.push({
-                pathname: '/breakdown',
-                params: {
-                  dim,
-                  key: r.key,
-                  label: r.label,
-                  ...(eventId ? { event: eventId } : {}),
-                  ...(categoryId ? { category: categoryId } : {}),
-                  ...(range.from ? { from: range.from } : {}),
-                  ...(range.to ? { to: range.to } : {}),
-                  scope: scopeKey,
-                },
-              });
-            }}
+            onPress={() => openRow(r.key, r.label)}
             sub={`${plural(r.count, 'gasto', 'gastos')} · ${result.total ? Math.round((r.total / result.total) * 100) : 0} %`}
           />
         ))}
