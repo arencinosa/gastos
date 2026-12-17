@@ -15,16 +15,17 @@ export const THEMES: { key: ThemePref; label: string }[] = [
 ];
 
 export const LIGHT = {
-  bg: '#F5F6F8',
+  bg: '#F6F7F9',
   card: '#FFFFFF',
-  text: '#1B1F24',
-  muted: '#6B7280',
-  border: '#E3E6EA',
-  primary: '#1F6FEB',
-  primarySoft: '#E7F0FE',
+  text: '#0F172A',
+  muted: '#5B6474',
+  border: '#E6E8EC',
+  /** El azul del logo, un punto más oscuro para que el texto azul se lea sobre el fondo. */
+  primary: '#1D6AE0',
+  primarySoft: '#E8F0FD',
   danger: '#C62828',
-  warn: '#B26A00',
-  ok: '#2E7D32',
+  warn: '#A15F00',
+  ok: '#15803D',
   /** Avisos flotantes (pistas y avisos de límites). */
   toast: '#1B1F24F2',
   toastBorder: '#1B1F24F2',
@@ -35,16 +36,17 @@ export const LIGHT = {
 export type Palette = typeof LIGHT;
 
 export const DARK: Palette = {
-  bg: '#0F1216',
-  card: '#1A1E24',
-  text: '#E6E8EB',
-  muted: '#9AA3AF',
-  border: '#2E343C',
-  primary: '#4A8CF0',
-  primarySoft: '#1B2C47',
-  danger: '#EF6461',
+  bg: '#0B0F14',
+  card: '#151A21',
+  text: '#E6E9EE',
+  muted: '#98A2B3',
+  border: '#262D37',
+  /** Más claro que en el tema claro: sobre él, el texto va oscuro (ver onColor). */
+  primary: '#6B9BF2',
+  primarySoft: '#1A2A44',
+  danger: '#F47171',
   warn: '#E2A33B',
-  ok: '#5DBB63',
+  ok: '#4ADE80',
   toast: '#2B3139F5',
   toastBorder: '#454D58',
   backdrop: '#000A',
@@ -133,6 +135,52 @@ export function applyTheme(pref: ThemePref | null | undefined, system: string | 
   Object.assign(colors, next === 'dark' ? DARK : LIGHT);
   version++;
   return true;
+}
+
+/** Luminancia relativa (WCAG) de un color #RGB, #RRGGBB o #RRGGBBAA; la transparencia no cuenta. */
+export function luminance(hex: string): number {
+  let h = hex.replace('#', '');
+  if (h.length === 3 || h.length === 4) h = [...h.slice(0, 3)].map((c) => c + c).join('');
+  const ch = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+  const [r, g, b] = ch.map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** Contraste WCAG entre dos colores (de 1 a 21). */
+export function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** Mezcla un color con otro (t = 0: el primero; t = 1: el segundo). */
+export function mix(a: string, b: string, t: number): string {
+  const rgb = (hex: string) => {
+    let h = hex.replace('#', '');
+    if (h.length === 3 || h.length === 4) h = [...h.slice(0, 3)].map((c) => c + c).join('');
+    return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+  };
+  const [x, y] = [rgb(a), rgb(b)];
+  return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+
+/**
+ * Un color de categoría que se distinga sobre las tarjetas del tema en uso:
+ * en oscuro se aclara (un azul marino se perdería), en claro se oscurece un
+ * amarillo demasiado pálido. Pide 3:1, lo que piden los iconos y gráficos;
+ * en oscuro, 4,5:1, porque sobre fondo oscuro los colores medios se apagan.
+ */
+export function readable(color: string | null | undefined, against: string = colors.card): string {
+  if (!color || !/^#[0-9a-f]{3,8}$/i.test(color)) return colors.muted;
+  const toward = scheme === 'dark' ? '#FFFFFF' : '#000000';
+  let out = color;
+  const target = scheme === 'dark' ? 4.5 : 3;
+  for (let t = 0.1; contrast(out, against) < target && t <= 1; t += 0.1) out = mix(color, toward, t);
+  return out;
+}
+
+/** Texto o icono que se lee encima de un fondo de color: blanco o casi negro, el que más contraste. */
+export function onColor(bg: string): string {
+  return contrast('#FFFFFF', bg) >= contrast('#0B0F14', bg) ? '#FFFFFF' : '#0B0F14';
 }
 
 export function currentScheme(): Scheme {

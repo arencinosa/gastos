@@ -35,7 +35,7 @@
       "shortName": "Gastos",
       "lang": "es",
       "themeColor": "#1F6FEB",
-      "backgroundColor": "#F5F6F8"
+      "backgroundColor": "#F6F7F9"
     },
     "plugins": [
       "expo-router",

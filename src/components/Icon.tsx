@@ -79,7 +79,7 @@ import WineIcon from 'lucide-react-native/icons/wine';
 import XIcon from 'lucide-react-native/icons/x';
 import { Text } from './Text';
 import type { ListField } from '../lib/listFields';
-import { colors } from '../lib/theme';
+import { colors, currentScheme, readable } from '../lib/theme';
 
 /**
  * Iconos de línea (Lucide) de la app. Se importan uno a uno para no meter en
@@ -246,18 +246,20 @@ export function Glyph({
   size = 16,
   color = colors.text,
   fallback,
+  strokeWidth = 1.8,
 }: {
   emoji: string | null | undefined;
   size?: number;
   color?: string;
   /** Si no hay emoji. */
   fallback?: IconName;
+  strokeWidth?: number;
 }) {
   const C = iconForEmoji(emoji);
   // createElement: el icono sale de una tabla fija, no se crea un componente nuevo en cada render
-  if (C) return createElement(C, { size, color, strokeWidth: 1.8 });
+  if (C) return createElement(C, { size, color: readable(color), strokeWidth });
   if (emoji) return <Text style={{ fontSize: size * 0.95, lineHeight: size * 1.2 }}>{emoji}</Text>;
-  return fallback ? <Icon name={fallback} size={size} color={color} /> : null;
+  return fallback ? <Icon name={fallback} size={size} color={readable(color)} strokeWidth={strokeWidth} /> : null;
 }
 
 /** Cuadrado redondeado con el color de la categoría y su icono: el «avatar» de un gasto. */
@@ -274,7 +276,7 @@ export function CategoryBadge({
   fallback?: IconName;
   style?: StyleProp<ViewStyle>;
 }) {
-  const tint = color ?? colors.muted;
+  const tint = readable(color ?? colors.muted);
   return (
     <View
       style={[
@@ -282,14 +284,15 @@ export function CategoryBadge({
           width: size,
           height: size,
           borderRadius: Math.round(size * 0.3),
-          backgroundColor: tint + '1F',
+          // en oscuro, un fondo algo más marcado para que el cuadrado se vea sobre la tarjeta
+          backgroundColor: tint + (currentScheme() === 'dark' ? '2E' : '1F'),
           alignItems: 'center',
           justifyContent: 'center',
         },
         style,
       ]}
     >
-      <Glyph emoji={emoji} size={Math.round(size * 0.5)} color={tint} fallback={fallback} />
+      <Glyph emoji={emoji} size={Math.round(size * 0.5)} color={tint} fallback={fallback} strokeWidth={2} />
     </View>
   );
 }

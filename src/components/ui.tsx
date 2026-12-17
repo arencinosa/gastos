@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { Text, TextInput } from './Text';
 import { t } from '../lib/i18n';
-import { colors, fs, radius, space, themed, type Palette } from '../lib/theme';
+import { colors, fs, onColor, radius, readable, space, themed, type Palette } from '../lib/theme';
 import { Glyph, Icon, type IconName } from './Icon';
 
 export { colors };
@@ -102,7 +102,7 @@ export function Button({
   small?: boolean;
 }) {
   const bg = kind === 'primary' ? colors.primary : kind === 'danger' ? colors.danger : colors.card;
-  const fg = kind === 'secondary' ? colors.primary : '#fff';
+  const fg = kind === 'secondary' ? colors.primary : onColor(bg);
   return (
     <Pressable
       accessibilityRole="button"
@@ -140,7 +140,8 @@ export function Chip({
   emoji?: string | null;
   icon?: IconName;
 }) {
-  const fg = selected ? '#fff' : colors.text;
+  const selectedBg = color ?? colors.primary;
+  const fg = selected ? onColor(selectedBg) : colors.text;
   return (
     <Pressable
       accessibilityRole="button"
@@ -148,16 +149,16 @@ export function Chip({
       onPress={onPress}
       style={[
         styles.chip,
-        selected && { backgroundColor: color ?? colors.primary, borderColor: color ?? colors.primary },
+        selected && { backgroundColor: selectedBg, borderColor: selectedBg },
       ]}
     >
       {emoji || icon ? (
         <View style={styles.chipInner}>
-          {icon ? <Icon name={icon} size={15} color={fg} /> : <Glyph emoji={emoji} size={15} color={selected ? '#fff' : (color ?? colors.muted)} />}
-          <Text style={[styles.chipText, selected && { color: '#fff' }]}>{label}</Text>
+          {icon ? <Icon name={icon} size={15} color={fg} /> : <Glyph emoji={emoji} size={15} color={selected ? fg : (color ?? colors.muted)} />}
+          <Text style={[styles.chipText, selected && { color: fg }]}>{label}</Text>
         </View>
       ) : (
-        <Text style={[styles.chipText, selected && { color: '#fff' }]}>{label}</Text>
+        <Text style={[styles.chipText, selected && { color: fg }]}>{label}</Text>
       )}
     </Pressable>
   );
@@ -225,7 +226,7 @@ export function BarRow({
         </Text>
       </View>
       <View style={{ height: 8, backgroundColor: colors.border, borderRadius: radius.xs, overflow: 'hidden' }}>
-        <View style={{ width: pct, height: 8, backgroundColor: color ?? colors.primary, borderRadius: radius.xs }} />
+        <View style={{ width: pct, height: 8, backgroundColor: color ? readable(color) : colors.primary, borderRadius: radius.xs }} />
       </View>
       {sub ? <Text style={[styles.muted, { marginTop: 2, fontSize: fs.xs }]}>{sub}</Text> : null}
     </Pressable>

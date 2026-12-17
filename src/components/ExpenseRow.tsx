@@ -15,7 +15,7 @@ import { formatTags } from '../lib/tags';
 import type { Expense } from '../lib/types';
 import { colors } from './ui';
 import { categoryName, t } from '../lib/i18n';
-import { fs, tabularNums } from '../lib/theme';
+import { fs, onColor, tabularNums } from '../lib/theme';
 
 interface Seg {
   text: string;
@@ -130,7 +130,7 @@ export function ExpenseRow({
             justifyContent: 'center',
           }}
         >
-          {selected ? <Icon name="check" size={20} color="#fff" strokeWidth={2.5} /> : null}
+          {selected ? <Icon name="check" size={20} color={onColor(colors.primary)} strokeWidth={2.5} /> : null}
         </View>
       ) : (
         <CategoryBadge emoji={cat?.icon} color={cat?.color} style={faded} />

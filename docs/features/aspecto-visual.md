@@ -12,6 +12,19 @@ La app sigue un pequeño sistema de diseño para que todas las pantallas se vean
   del mismo nivel usan siempre el mismo tamaño.
 - Los pesos que se usan son 400, 500, 600, 700 y 800, y la cursiva (gastos «en camino»).
 
+## Colores
+
+- Fondo gris muy claro con tarjetas blancas (en oscuro, casi negro con tarjetas gris carbón), texto casi negro y un
+  gris para lo secundario. El color principal es el **azul del logo**; el verde se reserva para ingresos y
+  reembolsos.
+- Todo el texto cumple el contraste **WCAG AA (4,5:1)** sobre el fondo y las tarjetas, en los dos temas; una prueba lo
+  comprueba (`src/lib/__tests__/theme.test.ts`).
+- En el tema oscuro el azul principal es más claro, y el texto de los botones azules va en oscuro (`onColor` elige
+  blanco o casi negro según el fondo).
+- Los **colores de categoría** se ajustan al tema al dibujarlos (`readable`): en oscuro se aclaran los que se
+  perderían (un azul marino, un marrón) y en claro se oscurece un amarillo demasiado pálido. El color guardado no
+  cambia.
+
 ## Espacios y esquinas
 
 - **Espaciado** en múltiplos de 4 (`space`) y **radios** de 4, 8, 12 y 16 (`radius`).
@@ -29,6 +42,6 @@ La app sigue un pequeño sistema de diseño para que todas las pantallas se vean
 
 ## Código
 
-- Tokens: `src/lib/theme.ts` (`fs`, `space`, `radius`, `tabularNums`, colores claro y oscuro)
+- Tokens: `src/lib/theme.ts` (`fs`, `space`, `radius`, `tabularNums`, colores claro y oscuro, `contrast`, `readable`, `onColor`)
 - Letra: `src/components/Text.tsx` (`Text` y `TextInput` con Inter según el peso) y la carga en `src/app/_layout.tsx`
 - Iconos: `src/components/Icon.tsx` (`Icon`, `Glyph`, `CategoryBadge`, `InlineIcon` y la tabla de emojis con icono)
