@@ -46,9 +46,29 @@ export function t(text: string, vars?: Record<string, string | number | null | u
 }
 
 /**
- * Nombre visible de una categoría: las que conservan el nombre por defecto
- * se muestran traducidas; las que el usuario renombró, tal cual.
+ * Nombre visible de una categoría: la traducción que escribió el usuario; si no
+ * hay, las de nombre conocido (las por defecto y otras comunes) se traducen solas,
+ * y el resto se muestra tal cual.
  */
-export function categoryName(c: { name: string }): string {
-  return current === 'es' ? c.name : (DICTS[current].categories[c.name] ?? c.name);
+export function categoryName(c: { name: string; names?: Partial<Record<Lang, string>> | null }): string {
+  if (current === 'es') return c.name;
+  return c.names?.[current]?.trim() || autoCategoryName(c.name, current);
+}
+
+/** Traducción automática del nombre en español a `l` (o el mismo nombre si no se conoce). */
+export function autoCategoryName(name: string, l: Lang): string {
+  if (l === 'es') return name;
+  const dict = DICTS[l].categories;
+  return dict[name] ?? lowerDict(l).get(name.trim().toLowerCase()) ?? name;
+}
+
+const lowered = new Map<Lang, Map<string, string>>();
+/** El diccionario de categorías sin mayúsculas: «salud» también es «Salud». */
+function lowerDict(l: Exclude<Lang, 'es'>): Map<string, string> {
+  let m = lowered.get(l);
+  if (!m) {
+    m = new Map(Object.entries(DICTS[l].categories).map(([k, v]) => [k.toLowerCase(), v]));
+    lowered.set(l, m);
+  }
+  return m;
 }

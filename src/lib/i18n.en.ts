@@ -1,4 +1,4 @@
-/** Nombres en inglés de las categorías por defecto. */
+/** Nombres en inglés de las categorías por defecto y de otras comunes. */
 export const CATEGORY_EN: Record<string, string> = {
   Restaurantes: 'Restaurants',
   Cafés: 'Coffee',
@@ -18,6 +18,31 @@ export const CATEGORY_EN: Record<string, string> = {
   Salario: 'Salary',
   Regalo: 'Gift',
   'Otros ingresos': 'Other income',
+  // nombres comunes de categorías creadas por el usuario
+  Salud: 'Health',
+  Farmacia: 'Pharmacy',
+  Educación: 'Education',
+  Hogar: 'Home',
+  Alquiler: 'Rent',
+  Servicios: 'Utilities',
+  Seguros: 'Insurance',
+  Suscripciones: 'Subscriptions',
+  Teléfono: 'Phone',
+  Ropa: 'Clothing',
+  Belleza: 'Beauty',
+  Gimnasio: 'Gym',
+  Deporte: 'Sports',
+  Mascotas: 'Pets',
+  Niños: 'Kids',
+  Regalos: 'Gifts',
+  Gasolina: 'Gas',
+  Estacionamiento: 'Parking',
+  Impuestos: 'Taxes',
+  Donaciones: 'Donations',
+  Viajes: 'Travel',
+  Libros: 'Books',
+  Inversiones: 'Investments',
+  Ahorro: 'Savings',
 };
 
 /** Textos de la interfaz: clave en español, valor en inglés. */
@@ -281,6 +306,9 @@ export const EN: Record<string, string> = {
   "Nombre del grupo": "Group name",
   "Nota": "Note",
   "Nueva categoría": "New category",
+  "Traducciones": "Translations",
+  "Ocultar traducciones": "Hide translations",
+  "Nombre en {lang}": "Name in {lang}",
   "Nuevo evento": "New event",
   "Nuevo gasto": "New expense",
   "Número de días": "Number of days",
