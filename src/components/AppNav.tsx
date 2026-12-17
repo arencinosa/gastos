@@ -7,7 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { store, useStoreVersion } from '../lib/db';
 import { t } from '../lib/i18n';
 import { goBack, parentHref, tabFor, TABS, type TabHref } from '../lib/nav';
-import { fs, radius, themed } from '../lib/theme';
+import { colors, fs, radius, themed } from '../lib/theme';
+import { Icon } from './Icon';
 
 /** A partir de este ancho el menú va en una barra lateral; por debajo, abajo. */
 export const WIDE_NAV = 768;
@@ -63,7 +64,7 @@ export function NavShell({ routes, children }: { routes: StackRoute[]; children:
           pressed && styles.pressed,
         ]}
       >
-        <Text style={[styles.icon, !selected && styles.iconIdle]}>{tab.icon}</Text>
+        <Icon name={tab.icon} size={22} color={selected ? colors.primary : colors.muted} />
         {labels ? (
           <Text
             numberOfLines={1}
@@ -94,7 +95,9 @@ export function NavShell({ routes, children }: { routes: StackRoute[]; children:
             {...(Platform.OS === 'web' ? { title: toggleLabel } : {})}
             style={({ pressed }) => [styles.sideItem, !labels && styles.sideItemCompact, styles.toggle, pressed && styles.pressed]}
           >
-            <Text style={styles.toggleGlyph}>{labels ? '«' : '»'}</Text>
+            <View style={styles.toggleGlyph}>
+              <Icon name={labels ? 'chevronsLeft' : 'chevronsRight'} size={20} color={colors.muted} />
+            </View>
             {labels ? <Text style={[styles.sideLabel, styles.labelIdle]}>{t('Solo íconos')}</Text> : null}
           </Pressable>
           {items}
@@ -111,7 +114,7 @@ export function NavShell({ routes, children }: { routes: StackRoute[]; children:
             accessibilityLabel={toggleLabel}
             style={({ pressed }) => [styles.bottomToggle, pressed && styles.pressed]}
           >
-            <Text style={styles.toggleGlyph}>{labels ? '▾' : '▴'}</Text>
+            <Icon name={labels ? 'chevronDown' : 'chevronUp'} size={18} color={colors.muted} />
           </Pressable>
         </View>
       )}
@@ -178,7 +181,7 @@ const navStyles = themed((colors) =>
   sideItemCompact: { justifyContent: 'center', paddingHorizontal: 0 },
   sideLabel: { fontSize: fs.md, flexShrink: 1 },
   toggle: { marginBottom: 6 },
-  toggleGlyph: { fontSize: fs.xl, color: colors.muted, width: 22, textAlign: 'center' },
+  toggleGlyph: { width: 22, alignItems: 'center' },
   bottom: {
     flexDirection: 'row',
     backgroundColor: colors.card,
@@ -190,8 +193,6 @@ const navStyles = themed((colors) =>
   bottomToggle: { width: 28, alignItems: 'center', justifyContent: 'center' },
   itemSelected: { backgroundColor: colors.primarySoft },
   pressed: { opacity: 0.6 },
-  icon: { fontSize: fs.xl },
-  iconIdle: { opacity: 0.55 },
   labelSelected: { color: colors.primary, fontWeight: '600' },
   labelIdle: { color: colors.muted },
 }),

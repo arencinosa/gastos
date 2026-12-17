@@ -37,7 +37,7 @@ datos del dispositivo: siempre están al día aunque edites gastos antiguos, y n
   que lo envía con [Resend](https://resend.com) y no lo guarda. Solo envía al correo de quien llama y una vez por
   usuario y mes (tabla `report_emails`), aunque lo pidan varios dispositivos. Si falla, se reintenta al volver a
   abrir la app.
-- **A mano**: el botón **✉️ Enviar por correo** del informe abre tu app de correo con el informe ya escrito, para
+- **A mano**: el botón **Enviar por correo** del informe abre tu app de correo con el informe ya escrito, para
   enviarlo a quien quieras. Este no pasa por el servidor.
 
 ### Puesta en marcha del envío automático

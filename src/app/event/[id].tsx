@@ -31,6 +31,12 @@ import { fillMissingRates } from '../../lib/sync';
 import type { Place, TripEvent } from '../../lib/types';
 import { t } from '../../lib/i18n';
 import { fs, radius } from '../../lib/theme';
+import { CategoryBadge, iconForEmoji, InlineIcon } from '../../components/Icon';
+
+/** Sugerencias de ícono, sin repetir las que se dibujan con el mismo icono de línea. */
+const SUGGESTIONS = EMOJI_SUGGESTIONS.filter(
+  (e, i) => !iconForEmoji(e) || EMOJI_SUGGESTIONS.findIndex((o) => iconForEmoji(o) === iconForEmoji(e)) === i,
+);
 
 function PlaceChips({ places, onRemove }: { places: Place[]; onRemove?: (p: Place) => void }) {
   if (!places.length) return null;
@@ -152,9 +158,16 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
           </View>
         </Row>
         <ChipRow>
-          {EMOJI_SUGGESTIONS.map((e) => (
-            <Pressable key={e} onPress={() => setIcon(e)} hitSlop={4}>
-              <Text style={{ fontSize: fs.xxl, opacity: icon === e ? 1 : 0.6 }}>{e}</Text>
+          {SUGGESTIONS.map((e) => (
+            <Pressable
+              key={e}
+              onPress={() => setIcon(e)}
+              hitSlop={4}
+              accessibilityRole="button"
+              accessibilityState={{ selected: icon === e }}
+              accessibilityLabel={e}
+            >
+              <CategoryBadge emoji={e} color={icon === e ? colors.primary : colors.muted} size={40} />
             </Pressable>
           ))}
         </ChipRow>
@@ -250,7 +263,7 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
           <ChipRow>
             <Chip label={t('Solo yo')} selected={!groupId} onPress={() => setGroupId(null)} />
             {groups.map((g) => (
-              <Chip key={g.id} label={`👥 ${g.name}`} selected={groupId === g.id} onPress={() => setGroupId(g.id)} />
+              <Chip key={g.id} label={g.name} icon="users" selected={groupId === g.id} onPress={() => setGroupId(g.id)} />
             ))}
           </ChipRow>
           <Muted>{t('Los miembros del grupo ven el evento y sus gastos compartidos. Los gastos que añadas al evento se repartirán en el grupo por defecto.')}</Muted>
@@ -379,7 +392,7 @@ export default function EventScreen() {
 
   return (
     <Screen>
-      <Stack.Screen options={{ title: `${ev.icon ? ev.icon + ' ' : ''}${ev.name}` }} />
+      <Stack.Screen options={{ title: ev.name }} />
       {ev.photo_id && ev.owner_id ? (
         <View style={{ marginBottom: 12 }}>
           <EventPhoto photoId={ev.photo_id} ownerId={ev.owner_id} groupId={ev.group_id} />
@@ -396,12 +409,13 @@ export default function EventScreen() {
         ) : null}
         {evGroup ? (
           <Text style={{ color: colors.text, marginTop: 4 }}>
-            👥 {evGroup.name} · {t('tu parte {x}', { x: formatMoney(myPart, cur) })}
+            <InlineIcon name="users" size={14} color={colors.text} /> {evGroup.name} · {t('tu parte {x}', { x: formatMoney(myPart, cur) })}
           </Text>
         ) : null}
         {ev.exclude_from_global ? (
           <Text style={{ color: colors.muted, marginTop: 4 }}>
-            {ev.hide_from_list ? t('🚫 No cuenta en los gastos globales y sus gastos no salen en la lista.') : t('🚫 No cuenta en los gastos globales.')}
+            <InlineIcon name="ban" size={14} />{' '}
+            {ev.hide_from_list ? t('No cuenta en los gastos globales y sus gastos no salen en la lista.') : t('No cuenta en los gastos globales.')}
           </Text>
         ) : null}
         {ev.note ? <Text style={{ marginTop: 6, color: colors.text }}>{ev.note}</Text> : null}

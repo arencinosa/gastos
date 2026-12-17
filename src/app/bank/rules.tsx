@@ -42,7 +42,7 @@ function RuleRow({ r, onEdit }: { r: BankRule; onEdit: () => void }) {
             {r.action === 'ignore'
               ? t('Se ignora')
               : cat
-                ? `→ ${cat.icon ?? ''} ${categoryName(cat)}`
+                ? `→ ${categoryName(cat)}`
                 : t('Sin categoría')}
             {r.name ? ` · ${r.name}` : ''}
           </Muted>
@@ -87,7 +87,7 @@ function RuleForm({ rule, onDone }: { rule?: BankRule; onDone: () => void }) {
             {categories.map((c) => (
               <Chip
                 key={c.id}
-                label={`${c.icon ?? ''} ${categoryName(c)}`.trim()}
+                label={categoryName(c)} emoji={c.icon}
                 selected={c.id === categoryId}
                 color={c.color}
                 onPress={() => setCategoryId(c.id)}

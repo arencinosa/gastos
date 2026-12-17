@@ -89,7 +89,8 @@ export default function ReportScreen() {
           <View style={{ marginBottom: 12 }}>
             <Button
               kind="secondary"
-              title={t('✉️ Enviar por correo')}
+              icon="mail"
+              title={t('Enviar por correo')}
               onPress={async () => setMailError(!(await emailReport(r, base, session?.user.email)))}
             />
             <Muted style={{ marginTop: 6 }}>

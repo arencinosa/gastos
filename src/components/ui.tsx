@@ -11,6 +11,7 @@ import {
 import { Text, TextInput } from './Text';
 import { t } from '../lib/i18n';
 import { colors, fs, radius, space, themed, type Palette } from '../lib/theme';
+import { Glyph, Icon, type IconName } from './Icon';
 
 export { colors };
 
@@ -74,7 +75,7 @@ export function Field(props: TextInputProps & { label?: string }) {
           onPress={() => setVisible((v) => !v)}
           style={({ pressed }) => [styles.passwordToggle, { opacity: pressed ? 0.6 : 1 }]}
         >
-          <Text style={[styles.passwordToggleIcon, !visible && { opacity: 0.55 }]}>{visible ? '🙈' : '👁️'}</Text>
+          <Icon name={visible ? 'eyeOff' : 'eye'} size={20} color={colors.muted} />
         </Pressable>
       </View>
     </View>
@@ -88,8 +89,11 @@ export function Button({
   disabled,
   small,
   accessibilityLabel,
+  icon,
 }: {
   title: string;
+  /** Icono delante del título (o solo, si el título está vacío). */
+  icon?: IconName;
   /** Para lectores de pantalla, si el título es solo un símbolo. */
   accessibilityLabel?: string;
   onPress: () => void;
@@ -112,7 +116,10 @@ export function Button({
         kind === 'secondary' && { borderWidth: 1, borderColor: colors.border },
       ]}
     >
-      <Text style={[styles.buttonText, { color: fg }, small && { fontSize: fs.sm }]}>{title}</Text>
+      <View style={styles.buttonInner}>
+        {icon ? <Icon name={icon} size={small ? 16 : 18} color={fg} strokeWidth={2} /> : null}
+        {title ? <Text style={[styles.buttonText, { color: fg }, small && { fontSize: fs.sm }]}>{title}</Text> : null}
+      </View>
     </Pressable>
   );
 }
@@ -122,12 +129,18 @@ export function Chip({
   selected,
   onPress,
   color,
+  emoji,
+  icon,
 }: {
   label: string;
   selected?: boolean;
   onPress?: () => void;
   color?: string | null;
+  /** Icono de una categoría, evento u objetivo (un emoji, que se dibuja con su icono de línea si lo tiene). */
+  emoji?: string | null;
+  icon?: IconName;
 }) {
+  const fg = selected ? '#fff' : colors.text;
   return (
     <Pressable
       accessibilityRole="button"
@@ -138,7 +151,14 @@ export function Chip({
         selected && { backgroundColor: color ?? colors.primary, borderColor: color ?? colors.primary },
       ]}
     >
-      <Text style={[styles.chipText, selected && { color: '#fff' }]}>{label}</Text>
+      {emoji || icon ? (
+        <View style={styles.chipInner}>
+          {icon ? <Icon name={icon} size={15} color={fg} /> : <Glyph emoji={emoji} size={15} color={selected ? '#fff' : (color ?? colors.muted)} />}
+          <Text style={[styles.chipText, selected && { color: '#fff' }]}>{label}</Text>
+        </View>
+      ) : (
+        <Text style={[styles.chipText, selected && { color: '#fff' }]}>{label}</Text>
+      )}
     </Pressable>
   );
 }
@@ -168,8 +188,11 @@ export function BarRow({
   color,
   sub,
   onPress,
+  emoji,
 }: {
   label: string;
+  /** Icono de la categoría o del evento. */
+  emoji?: string | null;
   value: string;
   fraction: number;
   color?: string | null;
@@ -180,9 +203,12 @@ export function BarRow({
   return (
     <Pressable onPress={onPress} disabled={!onPress} style={{ marginBottom: 12 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4, gap: 8 }}>
-        <Text style={{ flex: 1, color: colors.text, fontSize: fs.md }} numberOfLines={1}>
-          {label}
-        </Text>
+        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          {emoji ? <Glyph emoji={emoji} size={15} color={color ?? colors.muted} /> : null}
+          <Text style={{ flexShrink: 1, color: colors.text, fontSize: fs.md }} numberOfLines={1}>
+            {label}
+          </Text>
+        </View>
         <Text style={{ color: colors.text, fontSize: fs.md, fontWeight: '600' }}>
           {value}
           {onPress ? <Text style={{ color: colors.muted }}>{'  ›'}</Text> : null}
@@ -225,9 +251,9 @@ const makeStyles = (colors: Palette) =>
   passwordWrap: { position: 'relative', justifyContent: 'center' },
   passwordInput: { paddingRight: 48 },
   passwordToggle: { position: 'absolute', right: 0, top: 0, bottom: 0, width: 44, alignItems: 'center', justifyContent: 'center' },
-  passwordToggleIcon: { fontSize: fs.xl },
   button: { minHeight: 44, paddingVertical: space.md, paddingHorizontal: space.lg, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   buttonSmall: { minHeight: 36, paddingVertical: space.sm, paddingHorizontal: space.md },
+  buttonInner: { flexDirection: 'row', alignItems: 'center', gap: space.xs + 2 },
   buttonText: { fontSize: fs.md, fontWeight: '600' },
   chip: {
     paddingVertical: space.sm - 1,
@@ -237,6 +263,7 @@ const makeStyles = (colors: Palette) =>
     borderColor: colors.border,
     backgroundColor: colors.card,
   },
+  chipInner: { flexDirection: 'row', alignItems: 'center', gap: space.xs + 2 },
   chipText: { fontSize: fs.sm, fontWeight: '500', color: colors.text },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginBottom: space.md },
   sectionTitle: {

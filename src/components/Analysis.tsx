@@ -10,6 +10,7 @@ import type { Expense } from '../lib/types';
 import { Chip, ChipRow, colors, SectionTitle } from './ui';
 import { t } from '../lib/i18n';
 import { fs, radius } from '../lib/theme';
+import { Glyph } from './Icon';
 
 /** Orden fijo de colores para las porciones que no traen el suyo. */
 const PALETTE = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
@@ -133,7 +134,7 @@ export function Analysis({
   const rowDelta = (s: Slice): Delta | null => (perRow && !s.other ? deltaOf(s.row.total, prevByKey.get(s.row.key) ?? 0) : null);
   const totalDelta = prev ? deltaOf(result.total, prev.total) : null;
   const label = (s: Slice) =>
-    dim === 'country' && !s.other ? `${flagOf(s.row.key.length === 2 ? s.row.key : null)} ${s.row.label}` : `${s.row.icon ? s.row.icon + ' ' : ''}${s.row.label}`;
+    dim === 'country' && !s.other ? `${flagOf(s.row.key.length === 2 ? s.row.key : null)} ${s.row.label}` : s.row.label;
   return (
     <View>
       <SectionTitle right={right}>{t('Análisis')}</SectionTitle>
@@ -157,7 +158,11 @@ export function Analysis({
                     onPress={() => onOpen?.(dim, s.row.key, s.row.label)}
                     style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', paddingVertical: 6, gap: 8, opacity: pressed ? 0.6 : 1 })}
                   >
-                    <View style={{ width: 12, height: 12, borderRadius: radius.xs, backgroundColor: s.color }} />
+                    {s.row.icon && dim !== 'country' ? (
+                      <Glyph emoji={s.row.icon} size={16} color={s.color} />
+                    ) : (
+                      <View style={{ width: 12, height: 12, margin: 2, borderRadius: radius.xs, backgroundColor: s.color }} />
+                    )}
                     <Text style={{ flex: 1, color: colors.text, fontSize: fs.md }} numberOfLines={1}>
                       {label(s)}
                     </Text>

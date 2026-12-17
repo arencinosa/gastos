@@ -5,6 +5,7 @@ import { useSession } from '../lib/session';
 import { colors } from './ui';
 import { t } from '../lib/i18n';
 import { fs } from '../lib/theme';
+import { InlineIcon, type IconName } from './Icon';
 
 /**
  * Estado de sincronización compacto. Va dentro de la tarjeta de resumen,
@@ -19,24 +20,32 @@ export function SyncBadge() {
   let text: string | null = null;
   let color: string = colors.muted;
   let label = '';
+  let icon: IconName | null = null;
   if (syncState === 'offline') {
     text = pending ? `${t('Sin conexión')} · ${pending}` : t('Sin conexión');
     label = pending ? t('Sin conexión. {n} cambios se subirán al reconectar', { n: pending }) : t('Sin conexión');
     color = colors.warn;
   } else if (syncState === 'error') {
-    text = `⚠︎ ${t('Reintentar')}`;
+    text = t('Reintentar');
+    icon = 'alert';
     label = t('No se pudo sincronizar. Toca para reintentar. El detalle está en Ajustes.');
     color = colors.danger;
   } else if (syncState === 'syncing') {
     return <ActivityIndicator size="small" color={colors.muted} accessibilityLabel={t('Sincronizando')} />;
   } else if (pending) {
-    text = `↑ ${pending}`;
+    text = String(pending);
+    icon = 'upload';
     label = t('{n} cambios pendientes de subir', { n: pending });
   }
   if (!text) return null;
   return (
     <Pressable onPress={() => void syncNow()} accessibilityLabel={label} hitSlop={8}>
       <Text style={{ color, fontSize: fs.xs, textAlign: 'center' }} numberOfLines={2}>
+        {icon ? (
+          <>
+            <InlineIcon name={icon} size={12} color={color} />{' '}
+          </>
+        ) : null}
         {text}
       </Text>
     </Pressable>

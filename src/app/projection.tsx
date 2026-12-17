@@ -82,7 +82,7 @@ export default function ProjectionScreen() {
   const total = round2(spentThisMonth + p.total);
   const categoryRows = p.byKey.map(([key, value]) => {
     const info = labels.get(key) ?? { label: t('Sin categoría') };
-    return { key, value, label: `${info.icon ? info.icon + ' ' : ''}${info.label}`, color: info.color };
+    return { key, value, label: info.label, icon: 'icon' in info ? info.icon : null, color: info.color };
   });
   const maxCat = Math.max(0, ...categoryRows.map((r) => r.value));
 
@@ -171,6 +171,7 @@ export default function ProjectionScreen() {
           <BarRow
             key={r.key || '_none'}
             label={r.label}
+            emoji={r.icon}
             value={formatMoney(r.value, base)}
             color={r.color}
             fraction={maxCat ? r.value / maxCat : 0}

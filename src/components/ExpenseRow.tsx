@@ -3,6 +3,7 @@ import { Fragment } from 'react';
 import { Pressable, View } from 'react-native';
 import { Text } from './Text';
 import { HintText } from './Hint';
+import { CategoryBadge, Icon, InlineIcon, type IconName } from './Icon';
 import { formatShortDay, localDay, localTime } from '../lib/dates';
 import { effectiveListFields, type ListField } from '../lib/listFields';
 import { flagFor } from '../lib/places';
@@ -19,6 +20,20 @@ import { fs } from '../lib/theme';
 interface Seg {
   text: string;
   hint?: string;
+  /** Icono delante del texto. */
+  icon?: IconName;
+  emoji?: string | null;
+}
+
+/** Icono (si lo hay) y texto de un dato de la fila. */
+function segContent(s: Seg) {
+  if (!s.icon && !s.emoji) return s.text;
+  return (
+    <>
+      <InlineIcon name={s.icon} emoji={s.emoji} size={12} />
+      {s.text ? ` ${s.text}` : ''}
+    </>
+  );
 }
 
 export function ExpenseRow({
@@ -60,29 +75,29 @@ export function ExpenseRow({
   const n = spreadDays(e);
   // los datos que se muestran como íconos llevan una explicación al tocarlos
   const parts: Record<ListField, Seg | null> = {
-    group: group ? { text: `👥 ${group.name}`, hint: t('Compartido en el grupo «{name}»', { name: group.name }) } : null,
-    paidBy: group ? { text: `💳 ${payer}`, hint: e.paid_by === me ? t('Pagaste tú') : t('Pagó {who}', { who: payer }) } : null,
+    group: group ? { icon: 'users', text: group.name, hint: t('Compartido en el grupo «{name}»', { name: group.name }) } : null,
+    paidBy: group ? { icon: 'card', text: payer, hint: e.paid_by === me ? t('Pagaste tú') : t('Pagó {who}', { who: payer }) } : null,
     myShare:
       myPart != null
-        ? { text: `👤 ${formatMoney(myPart, e.currency)}`, hint: t('Tu parte: {x}', { x: formatMoney(myPart, e.currency) }) }
+        ? { icon: 'user', text: formatMoney(myPart, e.currency), hint: t('Tu parte: {x}', { x: formatMoney(myPart, e.currency) }) }
         : null,
-    spread: n > 1 ? { text: `↔ ${n}`, hint: t('Repartido en {n}', { n: plural(n, 'día', 'días') }) } : null,
-    noAverage: e.exclude_from_average ? { text: '⊘', hint: t('No cuenta en el promedio diario') } : null,
+    spread: n > 1 ? { icon: 'spread', text: String(n), hint: t('Repartido en {n}', { n: plural(n, 'día', 'días') }) } : null,
+    noAverage: e.exclude_from_average ? { icon: 'noAverage', text: '', hint: t('No cuenta en el promedio diario') } : null,
     note: e.note ? { text: e.note } : null,
     tags: e.tags?.length ? { text: formatTags(e.tags) } : null,
     place: place ? { text: `${flagFor(e.country_code, e.country)} ${place}` } : null,
-    category: cat && categoryName(cat) !== title ? { text: `${cat.icon ? cat.icon + ' ' : ''}${categoryName(cat)}` } : null,
+    category: cat && categoryName(cat) !== title ? { emoji: cat.icon, text: categoryName(cat) } : null,
     merchant: mer && mer.name !== title ? { text: mer.name } : null,
-    event: ev && !ev.deleted_at ? { text: `${ev.icon ?? '🧳'} ${ev.name}` } : null,
+    event: ev && !ev.deleted_at ? { emoji: ev.icon ?? '🧳', text: ev.name } : null,
     time: { text: localTime(e.spent_at) },
     currency: null,
   };
   const segs: Seg[] = [
-    ...(e.pending ? [{ text: `⏳ ${t('En camino')}`, hint: t('El banco aún no lo ha confirmado: el importe puede cambiar o anularse.') }] : []),
+    ...(e.pending ? [{ icon: 'pending' as const, text: t('En camino'), hint: t('El banco aún no lo ha confirmado: el importe puede cambiar o anularse.') }] : []),
     ...(showDate ? [{ text: formatShortDay(localDay(e.spent_at)) }] : []),
     ...fields.map((f) => parts[f]).filter((x): x is Seg => !!x),
-    ...(e.receipt_id ? [{ text: '🧾', hint: t('Con recibo') }] : []),
-    ...(e.recurring_id ? [{ text: '🔁', hint: t('Gasto recurrente') }] : []),
+    ...(e.receipt_id ? [{ icon: 'receipt' as const, text: '', hint: t('Con recibo') }] : []),
+    ...(e.recurring_id ? [{ icon: 'repeat' as const, text: '', hint: t('Gasto recurrente') }] : []),
   ];
   // pendiente en el banco: más claro, como algo que aún no es del todo real
   const faded = e.pending ? { opacity: 0.5 } : null;
@@ -104,9 +119,9 @@ export function ExpenseRow({
       {selected != null ? (
         <View
           style={{
-            width: 36,
-            height: 36,
-            borderRadius: 18,
+            width: 40,
+            height: 40,
+            borderRadius: 20,
             borderWidth: 2,
             borderColor: selected ? colors.primary : colors.border,
             backgroundColor: selected ? colors.primary : 'transparent',
@@ -114,24 +129,10 @@ export function ExpenseRow({
             justifyContent: 'center',
           }}
         >
-          <Text style={{ fontSize: fs.xl, color: '#fff', fontWeight: '700' }}>{selected ? '✓' : ''}</Text>
+          {selected ? <Icon name="check" size={20} color="#fff" strokeWidth={2.5} /> : null}
         </View>
       ) : (
-        <View
-          style={[
-            {
-              width: 36,
-              height: 36,
-              borderRadius: 18,
-              backgroundColor: (cat?.color ?? '#999') + '22',
-              alignItems: 'center',
-              justifyContent: 'center',
-            },
-            faded,
-          ]}
-        >
-          <Text style={{ fontSize: fs.xl }}>{cat?.icon ?? '💸'}</Text>
-        </View>
+        <CategoryBadge emoji={cat?.icon} color={cat?.color} style={faded} />
       )}
       <View style={[{ flex: 1 }, faded]}>
         <Text style={{ fontSize: fs.md, color: colors.text, fontWeight: '600', fontStyle: e.pending ? 'italic' : 'normal' }} numberOfLines={1}>
@@ -141,7 +142,7 @@ export function ExpenseRow({
           {segs.map((s, i) => (
             <Fragment key={i}>
               {i ? ' · ' : ''}
-              {s.hint ? <HintText hint={s.hint}>{s.text}</HintText> : s.text}
+              {s.hint ? <HintText hint={s.hint}>{segContent(s)}</HintText> : segContent(s)}
             </Fragment>
           ))}
         </Text>

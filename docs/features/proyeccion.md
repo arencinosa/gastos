@@ -2,7 +2,7 @@
 
 [← Volver al README](../../README.md)
 
-En **Balances → 📈 Proyección** la app estima cuánto vas a gastar de aquí en adelante a partir de lo que ya has
+En **Balances → Proyección** la app estima cuánto vas a gastar de aquí en adelante a partir de lo que ya has
 anotado. La tarjeta de acceso ya dice cuánto se prevé al cerrar el mes en curso.
 
 Todo se calcula en el dispositivo, igual que los balances: el servidor sigue sin ver los importes.

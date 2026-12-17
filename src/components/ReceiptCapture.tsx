@@ -168,9 +168,9 @@ export function ReceiptCapture({
         </Row>
       ) : (
         <Row style={{ flexWrap: 'wrap' }}>
-          <Button small title={t('📷 Cámara')} onPress={() => void handle(() => pickReceiptImage('camera', !usesNativeOcr()))} />
-          <Button small kind="secondary" title={t('🖼️ Galería')} onPress={() => void handle(() => pickReceiptImage('library', !usesNativeOcr()))} />
-          <Button small kind="secondary" title={t('📄 PDF o correo')} onPress={() => void handle(() => pickReceiptDocument(!usesNativeOcr()))} />
+          <Button small icon="camera" title={t('Cámara')} onPress={() => void handle(() => pickReceiptImage('camera', !usesNativeOcr()))} />
+          <Button small kind="secondary" icon="image" title={t('Galería')} onPress={() => void handle(() => pickReceiptImage('library', !usesNativeOcr()))} />
+          <Button small kind="secondary" icon="fileText" title={t('PDF o correo')} onPress={() => void handle(() => pickReceiptDocument(!usesNativeOcr()))} />
         </Row>
       )}
       {message ? (
@@ -182,7 +182,7 @@ export function ReceiptCapture({
       )}
       {photo && onAmount && status !== 'reading' ? (
         <View style={{ marginTop: 8, alignItems: 'flex-start' }}>
-          <Button small kind="secondary" title={t('👆 Elegir el total en la foto')} onPress={() => setPicking(true)} />
+          <Button small kind="secondary" icon="pointer" title={t('Elegir el total en la foto')} onPress={() => setPicking(true)} />
         </View>
       ) : null}
       {photo && picking ? (
@@ -293,7 +293,7 @@ export function ReceiptViewer({
 
   return (
     <>
-      <Button small kind="secondary" title={loading ? t('Abriendo…') : t('🧾 Ver recibo')} onPress={() => void show()} disabled={loading} />
+      <Button small kind="secondary" icon="receipt" title={loading ? t('Abriendo…') : t('Ver recibo')} onPress={() => void show()} disabled={loading} />
       {error ? <Text style={{ color: colors.danger, marginTop: 4 }}>{error}</Text> : null}
       <Modal supportedOrientations={[...MODAL_ORIENTATIONS]} visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
         <View style={{ flex: 1, backgroundColor: text ? colors.bg : '#000', paddingTop: Platform.OS === 'ios' ? 50 : 16 }}>

@@ -24,6 +24,7 @@ import { authenticate, biometricName, biometricSupport, type BiometricSupport } 
 import { markUnlocked } from '../../components/LockScreen';
 import { bioLoginAvailable, bioLoginEmail, forgetBioLogin } from '../../lib/bioLogin';
 import { trashItems } from '../../lib/trash';
+import { Icon, LIST_FIELD_ICONS } from '../../components/Icon';
 
 export default function SettingsScreen() {
   useScreenStoreVersion();
@@ -226,14 +227,19 @@ export default function SettingsScreen() {
         {listFieldOrder(fields).map(({ field, on }, i) => (
           <Row key={field} style={{ paddingVertical: 4 }}>
             <Switch value={on} onValueChange={() => setFields(toggleField(fields, field))} />
-            <Text style={{ flex: 1, color: on ? colors.text : colors.muted }}>{t(LIST_FIELD_LABELS[field])}</Text>
+            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              {LIST_FIELD_ICONS[field] ? <Icon name={LIST_FIELD_ICONS[field]} size={16} color={on ? colors.text : colors.muted} /> : null}
+              <Text style={{ flexShrink: 1, color: on ? colors.text : colors.muted }}>{t(LIST_FIELD_LABELS[field])}</Text>
+            </View>
             {on ? (
               <>
-                <Button small kind="secondary" title="↑" disabled={i === 0} onPress={() => setFields(moveField(fields, field, -1))} />
+                <Button small kind="secondary" icon="arrowUp" title="" accessibilityLabel={t('Subir')} disabled={i === 0} onPress={() => setFields(moveField(fields, field, -1))} />
                 <Button
                   small
                   kind="secondary"
-                  title="↓"
+                  icon="arrowDown"
+                  title=""
+                  accessibilityLabel={t('Bajar')}
                   disabled={i === fields.length - 1}
                   onPress={() => setFields(moveField(fields, field, 1))}
                 />

@@ -14,6 +14,7 @@ import type { EventBudget, TripEvent } from '../lib/types';
 import { Sheet } from './Sheet';
 import { Button, colors, Field, Muted, Row, SectionTitle } from './ui';
 import { fs, radius } from '../lib/theme';
+import { Icon, InlineIcon } from './Icon';
 
 export const toneColor = (spent: number, limit: number): string => {
   const t = levelTone(spent, limit);
@@ -217,7 +218,12 @@ export function DayBudgetList({ ev, s, onOpen }: { ev: TripEvent; s: BudgetStatu
                 <Text style={{ color: colors.muted }}>
                   {' '}
                   / {fmt(d.limit)}
-                  {d.manual ? ' ✎' : ''}
+                  {d.manual ? (
+                    <>
+                      {' '}
+                      <InlineIcon name="pencil" size={12} />
+                    </>
+                  ) : null}
                   {adjusting ? '  ›' : d.spent ? '  ›' : ''}
                 </Text>
               </Text>
@@ -227,7 +233,10 @@ export function DayBudgetList({ ev, s, onOpen }: { ev: TripEvent; s: BudgetStatu
           </Pressable>
         );
       })}
-      <Muted>{t('✎ = límite ajustado a mano. Lo excluido del promedio no cuenta en el límite del día.')}</Muted>
+      <Muted>
+        <InlineIcon name="pencil" size={12} />
+        {` ${t('Límite ajustado a mano. Lo excluido del promedio no cuenta en el límite del día.')}`}
+      </Muted>
       <DayLimitSheet ev={ev} day={editing} onClose={() => setEditing(null)} />
     </View>
   );
@@ -264,7 +273,11 @@ export function BudgetBanner() {
           >
             <Row style={{ justifyContent: 'space-between', marginBottom: 6 }}>
               <Text style={{ fontWeight: '700', color: colors.text, flex: 1 }} numberOfLines={1}>
-                {ev.icon ? ev.icon + ' ' : ''}
+                {ev.icon ? (
+                  <>
+                    <InlineIcon emoji={ev.icon} size={14} />{' '}
+                  </>
+                ) : null}
                 {ev.name}
               </Text>
               <Text style={{ color: colors.muted }}>›</Text>
@@ -337,7 +350,18 @@ function PeriodBudgetCard({ title, list }: { title: string; list: CategoryBudget
         >
           <Row style={{ justifyContent: 'space-between', marginBottom: 3 }}>
             <Text style={{ color: s.category ? colors.muted : colors.text, fontWeight: s.category ? '400' : '600', fontSize: fs.sm, flex: 1 }} numberOfLines={1}>
-              {s.category ? `${s.category.icon ? s.category.icon + ' ' : ''}${categoryName(s.category)}` : t('Todos los gastos')}
+              {s.category ? (
+                <>
+                  {s.category.icon ? (
+                    <>
+                      <InlineIcon emoji={s.category.icon} size={13} color={s.category.color ?? undefined} />{' '}
+                    </>
+                  ) : null}
+                  {categoryName(s.category)}
+                </>
+              ) : (
+                t('Todos los gastos')
+              )}
             </Text>
             <Text style={{ color: toneColor(s.spent, s.limit), fontSize: fs.sm, fontWeight: '600' }}>
               {fmt(s.spent)} / {fmt(s.limit)}
@@ -384,7 +408,10 @@ export function AlertHost() {
             paddingVertical: 10,
           }}
         >
-          <Text style={{ color: '#fff', fontWeight: '700', fontSize: fs.md }}>🔔 {a.title}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Icon name="bell" size={16} color="#fff" />
+            <Text style={{ flexShrink: 1, color: '#fff', fontWeight: '700', fontSize: fs.md }}>{a.title}</Text>
+          </View>
           <Text style={{ color: '#fff', fontSize: fs.md, marginTop: 2 }}>{a.body}</Text>
         </Pressable>
       ))}
@@ -416,7 +443,8 @@ export function NotifyPermissionPrompt({ compact }: { compact?: boolean }) {
       <Button
         small
         kind="secondary"
-        title={t('🔔 Activar notificaciones')}
+        icon="bell"
+        title={t('Activar notificaciones')}
         onPress={async () => {
           await requestNotifyPermission();
           setPerm(await notifyPermission());

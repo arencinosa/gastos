@@ -12,6 +12,7 @@ import { CurrencyPicker } from './CurrencyPicker';
 import { DateField } from './DateField';
 import { Button, Card, Chip, ChipRow, colors, Field, Label, Muted, Row, SectionTitle } from './ui';
 import { fs } from '../lib/theme';
+import { Glyph } from './Icon';
 
 export const GOAL_ICONS = ['🎯', '✈️', '🏠', '🚗', '🎓', '💍', '🛟', '🎁', '💻', '🏖️'];
 
@@ -32,7 +33,7 @@ export function GoalProgress({ s, height = 10 }: { s: GoalStatus; height?: numbe
 /** Frase con el estado del objetivo: ritmo, lo que hay que apartar o cuándo se alcanzará. */
 export function goalStatusText(g: SavingsGoal, s: GoalStatus): string {
   const money = (n: number) => formatMoney(n, g.currency);
-  if (s.reached) return t('¡Meta alcanzada! 🎉');
+  if (s.reached) return t('¡Meta alcanzada!');
   if (g.deadline && s.daysLeft != null) {
     if (s.tone === 'overdue') return t('La fecha límite ya pasó; faltan {x}.', { x: money(s.remaining) });
     const pace =
@@ -69,9 +70,12 @@ export function GoalsSummary() {
             return (
               <Pressable key={g.id} onPress={() => router.push('/goals')} style={{ marginBottom: 12 }}>
                 <Row style={{ justifyContent: 'space-between', marginBottom: 4 }}>
-                  <Text style={{ flex: 1, color: colors.text }} numberOfLines={1}>
-                    {g.icon ?? '🎯'} {g.name}
-                  </Text>
+                  <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Glyph emoji={g.icon ?? '🎯'} size={16} color={colors.primary} />
+                    <Text style={{ flexShrink: 1, color: colors.text }} numberOfLines={1}>
+                      {g.name}
+                    </Text>
+                  </View>
                   <Text style={{ color: colors.text, fontWeight: '600' }}>
                     {formatMoney(s.saved, g.currency)} / {formatMoney(g.target, g.currency)}
                   </Text>
@@ -102,9 +106,10 @@ export function GoalCard({ g, onEdit }: { g: SavingsGoal; onEdit: () => void }) 
     <Card style={g.archived ? { opacity: 0.7 } : undefined}>
       <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <View style={{ flex: 1 }}>
-          <Text style={{ fontSize: fs.lg, fontWeight: '600', color: colors.text }}>
-            {g.icon ?? '🎯'} {g.name}
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Glyph emoji={g.icon ?? '🎯'} size={18} color={colors.primary} />
+            <Text style={{ flexShrink: 1, fontSize: fs.lg, fontWeight: '600', color: colors.text }}>{g.name}</Text>
+          </View>
           <Muted>
             {g.deadline ? t('Meta {x} para el {day}', { x: money(g.target), day: formatShortDay(g.deadline) }) : t('Meta {x}', { x: money(g.target) })}
           </Muted>
@@ -150,7 +155,7 @@ export function GoalCard({ g, onEdit }: { g: SavingsGoal; onEdit: () => void }) 
                 {c.amount > 0 ? '+' : ''}
                 {money(c.amount)}
               </Text>
-              <Button small kind="secondary" title="✕" onPress={() => removeContribution(c.id)} />
+              <Button small kind="secondary" icon="x" title="" accessibilityLabel={t('Quitar')} onPress={() => removeContribution(c.id)} />
             </Row>
           ))
         : null}
@@ -228,7 +233,7 @@ export function GoalForm({ goal, onDone }: { goal?: SavingsGoal; onDone: () => v
       <Label>{t('Ícono')}</Label>
       <ChipRow>
         {GOAL_ICONS.map((i) => (
-          <Chip key={i} label={i} selected={icon === i} onPress={() => setIcon(i)} />
+          <Chip key={i} label="" emoji={i} selected={icon === i} onPress={() => setIcon(i)} />
         ))}
       </ChipRow>
       <Field label={t('Meta')} value={target} onChangeText={setTarget} keyboardType="decimal-pad" placeholder={amountInput(1000)} />

@@ -63,6 +63,7 @@ Cada funcionalidad tiene su propio documento:
 | [Informe mensual](docs/features/informe-mensual.md) | Resumen automático al empezar cada mes, histórico de todos los meses y envío por correo |
 | [Objetivos de ahorro](docs/features/objetivos-de-ahorro.md) | Metas con fecha límite opcional, aportes y retiradas, progreso, cuánto apartar al mes y si vas al ritmo |
 | [Grupos y gastos compartidos](docs/features/grupos.md) | Invitaciones, quién pagó, repartos, saldos, mínimo de transferencias y avisos de gastos nuevos |
+| [Aspecto visual](docs/features/aspecto-visual.md) | Letra Inter, escala de tamaños y espacios, iconos de línea y categorías con su color |
 | [Navegación](docs/features/navegacion.md) | Menú siempre a mano (barra lateral o abajo, con nombres o solo íconos) y flecha de volver también tras recargar |
 | [Sincronización y modo sin conexión](docs/features/sincronizacion.md) | Local primero, avisos en tiempo real, modo sin cuenta |
 | [Privacidad y cuenta](docs/features/privacidad-y-cuenta.md) | Cifrado de extremo a extremo, código de recuperación |

@@ -87,11 +87,11 @@ lista se aplica a todos los gastos, personales y compartidos. La preferencia se 
 
 | Dato | Se muestra |
 | --- | --- |
-| 👥 Grupo | Solo en gastos compartidos |
-| 💳 Quién pagó | Solo en gastos compartidos («tú» si fuiste tú) |
-| 👤 Tu parte | Solo en gastos compartidos |
-| ↔ Días repartidos | Solo si el gasto se reparte en varios días |
-| ⊘ Fuera del promedio diario | Solo si no cuenta en el promedio |
+| Grupo (icono de personas) | Solo en gastos compartidos |
+| Quién pagó (icono de tarjeta) | Solo en gastos compartidos («tú» si fuiste tú) |
+| Tu parte (icono de persona) | Solo en gastos compartidos |
+| Días repartidos (icono de flechas) | Solo si el gasto se reparte en varios días |
+| Fuera del promedio diario (círculo tachado) | Solo si no cuenta en el promedio |
 | Nota, etiquetas, lugar (con bandera), categoría, comercio, evento, hora, importe en otra moneda | Si el gasto lo tiene |
 
 Por defecto se muestra todo menos la hora, con los datos del grupo y los íconos primero. Quien ya había elegido su
@@ -101,7 +101,7 @@ cambie. Del mismo modo, quien la eligió antes de que hubiera etiquetas las ve t
 ## Íconos
 
 Los datos que se muestran como íconos se explican al tocarlos: aparece abajo una explicación breve, sin abrir el
-gasto. Por ejemplo, «👤 40,00 $» → «Tu parte: 40,00 $», y «↔ 7» → «Repartido en 7 días».
+gasto. Por ejemplo, el icono de persona con «40,00 $» → «Tu parte: 40,00 $», y el de flechas con «7» → «Repartido en 7 días».
 
 ## Totales
 

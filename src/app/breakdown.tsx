@@ -55,7 +55,7 @@ export default function BreakdownScreen() {
     .sort((a, b) => b.spent_at.localeCompare(a.spent_at));
   const total = round2(list.reduce((s, e) => s + (value(e) ?? 0), 0));
   const context = [
-    ev ? `${ev.icon ? ev.icon + ' ' : ''}${ev.name}` : null,
+    ev ? ev.name : null,
     p.from && p.to ? `${formatDay(p.from)} – ${formatDay(p.to)}` : null,
     p.category ? (store.get('categories', p.category) ? categoryName(store.get('categories', p.category)!) : null) : null,
   ]

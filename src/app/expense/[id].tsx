@@ -31,6 +31,7 @@ import { restoreExpense, trashExpense } from '../../lib/trash';
 import type { Category, Expense, ExpenseTemplate, Place, RecurringFrequency } from '../../lib/types';
 import { categoryName, t } from '../../lib/i18n';
 import { fs } from '../../lib/theme';
+import { Icon, InlineIcon } from '../../components/Icon';
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
@@ -589,7 +590,7 @@ export default function ExpenseForm() {
   const catChip = (c: Category) => (
     <Chip
       key={c.id}
-      label={`${c.icon ?? ''} ${categoryName(c)}`.trim()}
+      label={categoryName(c)} emoji={c.icon}
       color={c.color}
       selected={categoryId === c.id}
       onPress={() => setCategoryId(categoryId === c.id ? null : c.id)}
@@ -604,7 +605,10 @@ export default function ExpenseForm() {
       <Stack.Screen options={{ title: isNew ? t('Nuevo gasto') : t('Editar gasto') }} />
       {existing?.pending ? (
         <Card style={{ backgroundColor: colors.primarySoft }}>
-          <Text style={{ color: colors.text, fontWeight: '600' }}>⏳ {t('En camino')}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Icon name="pending" size={16} color={colors.text} />
+            <Text style={{ color: colors.text, fontWeight: '600' }}>{t('En camino')}</Text>
+          </View>
           <Muted>
             {t('El banco aún tiene este movimiento pendiente: el importe puede cambiar o anularse. Se confirmará solo al importar el extracto con el cargo definitivo, y mientras tanto se cuenta aparte.')}
           </Muted>
@@ -642,9 +646,10 @@ export default function ExpenseForm() {
       {scanned ? (
         <Card style={{ backgroundColor: colors.primarySoft }}>
           <Text style={{ color: colors.text }}>
+            <InlineIcon name="receipt" size={14} color={colors.text} />{' '}
             {isNew
-              ? t('🧾 Datos leídos del recibo. Revísalos y pulsa Guardar.')
-              : t('🧾 Recibo adjuntado; completé los datos que faltaban. Pulsa Guardar.')}
+              ? t('Datos leídos del recibo. Revísalos y pulsa Guardar.')
+              : t('Recibo adjuntado; completé los datos que faltaban. Pulsa Guardar.')}
           </Text>
         </Card>
       ) : null}
@@ -728,7 +733,7 @@ export default function ExpenseForm() {
           {expenseCats.map(catChip)}
           {categoryId && !store.get('categories', categoryId) && existing?.category_snapshot ? (
             <Chip
-              label={`${existing.category_snapshot.icon ?? ''} ${categoryName(existing.category_snapshot)}`.trim()}
+              label={categoryName(existing.category_snapshot)} emoji={existing.category_snapshot.icon}
               color={existing.category_snapshot.color}
               selected
               onPress={() => setCategoryId(null)}
@@ -873,7 +878,8 @@ export default function ExpenseForm() {
           <>
             <Pressable onPress={() => router.push('/recurring')} accessibilityRole="link">
               <Text style={{ color: colors.primary }}>
-                {`🔁 ${frequencyLabel(activeSeries.frequency, activeSeries.interval)}${activeSeries.paused ? ` (${t('en pausa')})` : ''} · ${t('Gestionar gastos recurrentes')}`}
+                <InlineIcon name="repeat" size={14} color={colors.primary} />
+                {` ${frequencyLabel(activeSeries.frequency, activeSeries.interval)}${activeSeries.paused ? ` (${t('en pausa')})` : ''} · ${t('Gestionar gastos recurrentes')}`}
               </Text>
             </Pressable>
             <Row style={{ marginTop: 12 }}>
@@ -931,7 +937,7 @@ export default function ExpenseForm() {
           {events.slice(0, 12).map((ev) => (
             <Chip
               key={ev.id}
-              label={`${ev.icon ? ev.icon + ' ' : ''}${ev.name}`}
+              label={ev.name} emoji={ev.icon}
               selected={eventId === ev.id}
               onPress={() => {
                 setEventTouched(true);
@@ -963,7 +969,7 @@ export default function ExpenseForm() {
             {groups.map((g) => (
               <Chip
                 key={g.id}
-                label={`👥 ${g.name}`}
+                label={g.name} icon="users"
                 selected={groupId === g.id}
                 onPress={() => {
                   setGroupId(g.id);
@@ -1017,13 +1023,14 @@ export default function ExpenseForm() {
                 })
               }
             >
-              <Text style={{ color: colors.muted }}>✕</Text>
+              <Icon name="x" size={18} color={colors.muted} />
             </Pressable>
           ) : null}
         </Pressable>
         {place.address || place.postal_code ? (
           <Muted style={{ marginTop: 6 }}>
-            {`📍 ${[place.address, place.postal_code].filter(Boolean).join(', ')}`}
+            <InlineIcon name="pin" size={13} />
+            {` ${[place.address, place.postal_code].filter(Boolean).join(', ')}`}
             {place.latitude != null ? ` · ${t('en el mapa')}` : ''}
           </Muted>
         ) : null}
@@ -1035,7 +1042,9 @@ export default function ExpenseForm() {
 
       {duplicates.length ? (
         <Card style={{ borderColor: colors.warn, borderWidth: 1 }}>
-          <Text style={{ color: colors.warn, fontWeight: '600', marginBottom: 4 }}>{t('⚠️ ¿Ya lo registraste?')}</Text>
+          <Text style={{ color: colors.warn, fontWeight: '600', marginBottom: 4 }}>
+            <InlineIcon name="alert" size={14} color={colors.warn} /> {t('¿Ya lo registraste?')}
+          </Text>
           <Muted>{duplicates.length === 1 ? t('Hay un gasto parecido:') : t('Hay gastos parecidos:')}</Muted>
           {duplicates.map(({ item: d, reason }) => (
             <Pressable key={d.id} onPress={() => router.push(`/expense/${d.id}`)} style={{ paddingVertical: 6 }}>

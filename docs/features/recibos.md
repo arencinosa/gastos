@@ -7,7 +7,7 @@ el formulario; tú los revisas antes de guardar.
 
 ## Escanear
 
-- Al crear un gasto, o con el botón 📷 de la lista, elige **Cámara**, **Galería** o **PDF o correo**.
+- Al crear un gasto, o con el botón de la cámara de la lista, elige **Cámara**, **Galería** o **PDF o correo**.
 - Se leen el **importe**, la **moneda**, la **fecha y hora**, el **comercio**, la **dirección** (calle y código
   postal), la **ciudad** y el **país**, y se sugiere la **categoría**. Si ya tienes un comercio equivalente, se usa el
   tuyo con su categoría.
@@ -17,7 +17,7 @@ el formulario; tú los revisas antes de guardar.
   perspectiva, recorta y quita sombras antes de leerlo (en Expo Go y en la web se usa la cámara normal).
 - Si algo no cuadra (por ejemplo, el total no es el subtotal más los impuestos) o no se encuentra la fecha o el
   comercio, el aviso dice qué revisar.
-- Con **👆 Elegir el total en la foto** se ve la foto con los importes marcados: tocar uno lo pone como importe.
+- Con **Elegir el total en la foto** se ve la foto con los importes marcados: tocar uno lo pone como importe.
 - Si no se puede leer, el recibo queda adjuntado igual y los datos se escriben a mano.
 - En un gasto ya guardado, escanear solo adjunta el recibo y completa lo que faltaba (comercio, categoría,
   nombre), sin tocar el importe ni la fecha.
@@ -56,7 +56,7 @@ Todo se lee **en el dispositivo**, gratis y sin cuentas: el recibo no sale de tu
   [grupo](grupos.md) si es compartido), en el almacenamiento de fotos. Si el gasto cambia de grupo, se vuelve a
   cifrar. Si el gasto se borra, el recibo se queda con él en la
   [papelera](registro-de-gastos.md#papelera) y se borra cuando el gasto se borra para siempre.
-- Se abre con **Ver recibo**. En la [lista](lista-de-gastos.md), los gastos con recibo llevan 🧾.
+- Se abre con **Ver recibo**. En la [lista](lista-de-gastos.md), los gastos con recibo llevan el icono del recibo.
 - Sin conexión se guarda en el dispositivo y se sube en la siguiente [sincronización](sincronizacion.md).
 - No necesita migración: los campos nuevos viajan cifrados dentro del gasto.
 

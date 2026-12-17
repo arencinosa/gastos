@@ -19,6 +19,7 @@ import { t } from '../../lib/i18n';
 import { HintText, showUndo } from '../../components/Hint';
 import { restoreExpense, trashExpense } from '../../lib/trash';
 import { fs } from '../../lib/theme';
+import { Icon, InlineIcon } from '../../components/Icon';
 
 /**
  * Enlace de invitación a la versión web (el código va tras "#" y no llega al servidor).
@@ -120,7 +121,7 @@ export default function GroupScreen() {
 
   return (
     <Screen>
-      <Stack.Screen options={{ title: `👥 ${group.name}` }} />
+      <Stack.Screen options={{ title: group.name }} />
       <Card>
         <Text style={{ fontSize: fs.xxl, fontWeight: '800', color: colors.text }}>{formatMoney(balance.total, cur)}</Text>
         <Muted>
@@ -150,11 +151,13 @@ export default function GroupScreen() {
                   {v > 0 ? t('le deben {x}', { x: formatMoney(v, cur) }) : v < 0 ? t('debe {x}', { x: formatMoney(-v, cur) }) : t('al día')}
                 </Text>
                 <Text style={{ fontSize: fs.xs, color: colors.muted }}><HintText hint={t('Pagó en total {x}', { x: formatMoney(balance.paid.get(uid) ?? 0, cur) })}>
-                    {`💳 ${formatMoney(balance.paid.get(uid) ?? 0, cur)}`}
+                    <InlineIcon name="card" size={12} />
+                    {` ${formatMoney(balance.paid.get(uid) ?? 0, cur)}`}
                   </HintText>
                   {' · '}
                   <HintText hint={t('Su parte de los gastos: {x}', { x: formatMoney(balance.owed.get(uid) ?? 0, cur) })}>
-                    {`👤 ${formatMoney(balance.owed.get(uid) ?? 0, cur)}`}
+                    <InlineIcon name="user" size={12} />
+                    {` ${formatMoney(balance.owed.get(uid) ?? 0, cur)}`}
                   </HintText>
                 </Text>
               </View>
@@ -165,7 +168,7 @@ export default function GroupScreen() {
 
       <Card>
         <SectionTitle>{t('Para saldar')}</SectionTitle>
-        {!transfers.length ? <Muted>{t('Nadie debe nada. 🎉')}</Muted> : null}
+        {!transfers.length ? <Muted>{t('Nadie debe nada.')}</Muted> : null}
         {transfers.map((tr) => (
           <View key={`${tr.from}-${tr.to}`} style={{ paddingVertical: 6 }}>
             <Text style={{ color: colors.text, fontSize: fs.md }}>
@@ -197,7 +200,7 @@ export default function GroupScreen() {
                     showUndo(t('Pago movido a la papelera'), () => restoreExpense(store, p.id));
                   }}
                 >
-                  <Text style={{ color: colors.danger }}>{confirm === p.id ? t('Borrar') : '✕'}</Text>
+                  {confirm === p.id ? <Text style={{ color: colors.danger }}>{t('Borrar')}</Text> : <Icon name="x" size={18} color={colors.danger} />}
                 </Pressable>
               </Row>
             ))}
@@ -277,7 +280,7 @@ export default function GroupScreen() {
           <SectionTitle>{t('Eventos del grupo')}</SectionTitle>
           <ChipRow>
             {events.map((ev) => (
-              <Chip key={ev.id} label={`${ev.icon ?? '🧳'} ${ev.name}`} onPress={() => router.push(`/event/${ev.id}`)} />
+              <Chip key={ev.id} label={ev.name} emoji={ev.icon ?? '🧳'} onPress={() => router.push(`/event/${ev.id}`)} />
             ))}
           </ChipRow>
         </Card>

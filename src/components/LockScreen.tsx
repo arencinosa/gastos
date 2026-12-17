@@ -7,6 +7,7 @@ import { t } from '../lib/i18n';
 import { lockDelay, lockOnResume } from '../lib/appLock';
 import { authenticate, biometricName, biometricSupport, type BiometricKind } from '../lib/biometric';
 import { fs } from '../lib/theme';
+import { Icon } from './Icon';
 
 // La app arranca bloqueada; se desbloquea al pasar la huella o el rostro.
 let locked = true;
@@ -123,9 +124,9 @@ function LockScreen({ prompt }: { prompt: boolean }) {
 
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: colors.bg }}>
-      <Text style={{ fontSize: fs.hero, marginBottom: 8 }} accessibilityElementsHidden importantForAccessibility="no">
-        🔒
-      </Text>
+      <View style={{ marginBottom: 12 }} accessibilityElementsHidden importantForAccessibility="no">
+        <Icon name="lock" size={44} color={colors.primary} strokeWidth={1.6} />
+      </View>
       <Text style={{ fontSize: fs.title, fontWeight: '800', color: colors.text, marginBottom: 4 }}>Gastos</Text>
       {prompt ? (
         <>
