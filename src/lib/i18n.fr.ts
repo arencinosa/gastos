@@ -311,6 +311,7 @@ export const FR: Record<string, string> = {
   "Olvidé mi contraseña": "Mot de passe oublié",
   "Opcional": "Facultatif",
   "Otros ({n})": "Autres ({n})",
+  "Agrupar los pequeños en «Otros»": "Regrouper les petits dans « Autres »",
   "Pagaste tú": "Tu as payé",
   "Pago para saldar deudas": "Paiement pour régler les dettes",
   "Pagos registrados": "Paiements enregistrés",
