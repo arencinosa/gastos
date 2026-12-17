@@ -34,6 +34,11 @@ describe('traducción', () => {
     expect(plural(3, 'gasto', 'gastos')).toBe('3 expenses');
     expect(categoryName({ name: 'Restaurantes' })).toBe('Restaurants');
     expect(categoryName({ name: 'Mi categoría' })).toBe('Mi categoría');
+    // nombres comunes, sin importar mayúsculas, y las traducciones que escribe el usuario
+    expect(categoryName({ name: 'Salud' })).toBe('Health');
+    expect(categoryName({ name: 'salud' })).toBe('Health');
+    expect(categoryName({ name: 'Mi categoría', names: { en: 'My category' } })).toBe('My category');
+    expect(categoryName({ name: 'Salud', names: { en: ' ', fr: 'Santé' } })).toBe('Health');
     setDeviceLanguage('en-CA');
     expect(applyLanguage('auto')).toBe('en');
     setDeviceLanguage('es');
@@ -54,6 +59,7 @@ describe('traducción', () => {
     expect(t('Guardar')).toBe('Enregistrer');
     expect(plural(1, 'gasto', 'gastos')).toBe('1 dépense');
     expect(categoryName({ name: 'Mercado' })).toBe('Épicerie');
+    expect(categoryName({ name: 'Mi categoría', names: { en: 'My category', fr: 'Ma catégorie' } })).toBe('Ma catégorie');
     expect(formatDay('2026-12-13')).toBe('dim. 13 déc. 2026');
     expect(formatRange('2026-12-01', '2026-12-16')).toBe('1–16 déc. 2026');
     expect(durationSummary('2026-12-01', '2026-12-16')).toBe('16 jours (15 nuits) · 2 semaines et 2 jours');

@@ -18,10 +18,11 @@ import { eventBudgetStatus } from '../../lib/budgetWatch';
 import { requestNotifyPermission } from '../../lib/notify';
 import { currencyForCountry, currencyLabel } from '../../lib/currencies';
 import { expensesToCsv } from '../../lib/csv';
-import { addDays, formatDay, formatRange, isValidDay, localDay } from '../../lib/dates';
+import { addDays, formatDay, formatRange, formatShortRange, isValidDay, localDay } from '../../lib/dates';
 import { newId, store, useScreenStoreVersion } from '../../lib/db';
 import { EMOJI_SUGGESTIONS } from '../../lib/defaults';
 import { durationSummary, eventAmount, eventStatus, eventCurrency, placeKey, placeLabel, placesFromExpenses } from '../../lib/events';
+import { Sheet } from '../../components/Sheet';
 import { shareTextFile } from '../../lib/exportFile';
 import { formatMoney, parseAmount, plural, round2 } from '../../lib/money';
 import { shareFraction } from '../../lib/splits';
@@ -38,18 +39,151 @@ const SUGGESTIONS = EMOJI_SUGGESTIONS.filter(
   (e, i) => !iconForEmoji(e) || EMOJI_SUGGESTIONS.findIndex((o) => iconForEmoji(o) === iconForEmoji(e)) === i,
 );
 
-function PlaceChips({ places, onRemove }: { places: Place[]; onRemove?: (p: Place) => void }) {
+/** Fechas propias de un lugar del evento («3–7 may»), o '' si es todo el evento. */
+function placeDates(p: Place, ev: Pick<TripEvent, 'start_date' | 'end_date'>): string {
+  if (!p.from && !p.to) return '';
+  return formatShortRange(p.from || ev.start_date, p.to || ev.end_date);
+}
+
+/** Orden de los lugares: primero los de todo el evento y luego por fecha de llegada. */
+function sortPlaces(places: Place[]): Place[] {
+  return [...places].sort((a, b) => (a.from ?? '').localeCompare(b.from ?? '') || (a.to ?? '').localeCompare(b.to ?? ''));
+}
+
+/** Lugares del evento: cada uno con sus fechas, que se tocan para cambiarlas. */
+function PlaceList({ places, start, end, onEdit }: { places: Place[]; start: string; end: string; onEdit: (i: number) => void }) {
   if (!places.length) return null;
   return (
-    <ChipRow>
-      {places.map((p) => (
-        <Chip
-          key={placeKey(p)}
-          label={`${flagFor(p.country_code, p.country)} ${placeLabel(p)}${onRemove ? '  ✕' : ''}`}
-          onPress={onRemove ? () => onRemove(p) : undefined}
-        />
+    <View style={{ marginBottom: 8 }}>
+      {places.map((p, i) => (
+        <Pressable
+          key={`${placeKey(p)}:${i}`}
+          onPress={() => onEdit(i)}
+          accessibilityRole="button"
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.border }}
+        >
+          <Text style={{ fontSize: fs.lg }}>{flagFor(p.country_code, p.country)}</Text>
+          <Text style={{ flex: 1, color: colors.text, fontSize: fs.md }}>{placeLabel(p)}</Text>
+          <Muted>{placeDates(p, { start_date: start, end_date: end }) || t('Todo el evento')}</Muted>
+        </Pressable>
       ))}
-    </ChipRow>
+    </View>
+  );
+}
+
+/** Fechas en que se está en un lugar del evento, para sugerir el lugar de los gastos. */
+function PlaceDatesSheet({
+  place,
+  start,
+  end,
+  onChange,
+  onRemove,
+  onClose,
+}: {
+  place: Place | null;
+  start: string;
+  end: string;
+  onChange: (p: Place) => void;
+  onRemove: () => void;
+  onClose: () => void;
+}) {
+  if (!place) return null;
+  const dated = !!(place.from || place.to);
+  const from = place.from || start;
+  const to = place.to || end;
+  return (
+    <Sheet visible title={`${flagFor(place.country_code, place.country)} ${placeLabel(place)}`} onClose={onClose}>
+      <ChipRow>
+        <Chip label={t('Todo el evento')} selected={!dated} onPress={() => onChange({ ...place, from: null, to: null })} />
+        <Chip label={t('Solo unos días')} selected={dated} onPress={() => onChange({ ...place, from, to })} />
+      </ChipRow>
+      {dated ? (
+        <Row style={{ alignItems: 'flex-start', marginTop: 8 }}>
+          <DateField
+            label={t('Llegada')}
+            value={from}
+            min={start}
+            max={end}
+            onChange={(v) => onChange({ ...place, from: v, to: to < v ? v : to })}
+          />
+          <DateField label={t('Salida')} value={to} min={from} max={end} onChange={(v) => onChange({ ...place, from, to: v })} />
+        </Row>
+      ) : null}
+      <Muted style={{ marginTop: 8, marginBottom: 16 }}>
+        {t('Los gastos del evento en estas fechas toman este lugar si no tienen otro. Si dos lugares coinciden, manda el de fechas más cortas.')}
+      </Muted>
+      <Row>
+        <Button kind="secondary" title={t('Quitar lugar')} onPress={onRemove} />
+        <Button title={t('Listo')} onPress={onClose} />
+      </Row>
+    </Sheet>
+  );
+}
+
+/**
+ * Lugares del evento con sus fechas: añadir, tocar uno para cambiar sus fechas o
+ * quitarlo, y los que aparecen en sus gastos para añadirlos con un toque. Se usa
+ * en el formulario y en la propia pantalla del evento, donde se guarda al momento.
+ */
+function EventPlaces({
+  places,
+  start,
+  end,
+  extra,
+  extraLabel,
+  onChange,
+  onAdded,
+}: {
+  places: Place[];
+  start: string;
+  end: string;
+  extra: Place[];
+  extraLabel: string;
+  onChange: (places: Place[]) => void;
+  onAdded?: (p: Place) => void;
+}) {
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [editing, setEditing] = useState<number | null>(null);
+  const add = (p: Place) => {
+    // el mismo lugar puede repetirse con otras fechas (ida y vuelta), pero no dos veces para todo el evento
+    if (places.some((x) => placeKey(x) === placeKey(p) && !x.from && !x.to)) return;
+    onChange([...places, { ...p, from: null, to: null }]);
+    onAdded?.(p);
+  };
+  return (
+    <>
+      <PlaceList places={places} start={start} end={end} onEdit={setEditing} />
+      <Button small kind="secondary" title={t('+ Añadir país, región o ciudad')} onPress={() => setPickerOpen(true)} />
+      {places.length ? (
+        <Muted style={{ marginTop: 8 }}>{t('Toca un lugar para indicar en qué fechas estás allí: así se propone como lugar de los gastos de esos días.')}</Muted>
+      ) : null}
+      {extra.length ? (
+        <View style={{ marginTop: 12 }}>
+          <Muted style={{ marginBottom: 6 }}>{extraLabel}</Muted>
+          <ChipRow>
+            {extra.map((p) => (
+              <Chip key={placeKey(p)} label={`+ ${flagFor(p.country_code, p.country)} ${placeLabel(p)}`} onPress={() => add(p)} />
+            ))}
+          </ChipRow>
+        </View>
+      ) : null}
+      <PlacePicker visible={pickerOpen} onClose={() => setPickerOpen(false)} onPick={add} title={t('Añadir lugar')} />
+      <PlaceDatesSheet
+        place={editing != null ? (places[editing] ?? null) : null}
+        start={start}
+        end={end}
+        onChange={(p) => onChange(places.map((x, i) => (i === editing ? p : x)))}
+        onRemove={() => {
+          onChange(places.filter((_, i) => i !== editing));
+          setEditing(null);
+        }}
+        onClose={() => {
+          const sorted = sortPlaces(places);
+          if (sorted.some((p, i) => p !== places[i])) onChange(sorted);
+          setEditing(null);
+        }}
+      />
+    </>
   );
 }
 
@@ -62,7 +196,6 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
   const [currency, setCurrency] = useState<string | null>(ev?.base_currency ?? null);
   const [currencyTouched, setCurrencyTouched] = useState(!!ev);
   const [places, setPlaces] = useState<Place[]>(ev?.places ?? []);
-  const [placeOpen, setPlaceOpen] = useState(false);
   const [note, setNote] = useState(ev?.note ?? '');
   const [outsideGlobal, setOutsideGlobal] = useState(!!ev?.exclude_from_global);
   const [hideFromList, setHideFromList] = useState(!!ev?.hide_from_list);
@@ -75,9 +208,7 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
   const base = store.settings.baseCurrency;
   const duration = isValidDay(start) && isValidDay(end) && end >= start ? durationSummary(start, end) : '';
 
-  const addPlace = (p: Place) => {
-    if (places.some((x) => placeKey(x) === placeKey(p))) return;
-    setPlaces([...places, p]);
+  const onPlaceAdded = (p: Place) => {
     // la moneda del primer país se propone como moneda del evento
     if (!currencyTouched && !currency) {
       const c = currencyForCountry(p.country_code);
@@ -188,25 +319,16 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
 
       <Card>
         <Label>{t('Dónde')}</Label>
-        <PlaceChips places={places} onRemove={(p) => setPlaces(places.filter((x) => placeKey(x) !== placeKey(p)))} />
-        <Button small kind="secondary" title={t('+ Añadir país, región o ciudad')} onPress={() => setPlaceOpen(true)} />
-        {ev ? (
-          (() => {
-            const extra = placesFromExpenses({ ...ev, places }, store.all('expenses'));
-            return extra.length ? (
-              <View style={{ marginTop: 12 }}>
-                <Muted style={{ marginBottom: 6 }}>{t('En tus gastos de este evento aparecen también:')}</Muted>
-                <ChipRow>
-                  {extra.map((p) => (
-                    <Chip key={placeKey(p)} label={`+ ${flagFor(p.country_code, p.country)} ${placeLabel(p)}`} onPress={() => addPlace(p)} />
-                  ))}
-                </ChipRow>
-              </View>
-            ) : null;
-          })()
-        ) : null}
+        <EventPlaces
+          places={places}
+          start={start}
+          end={end}
+          extra={ev ? placesFromExpenses({ ...ev, places }, store.all('expenses')) : []}
+          extraLabel={t('En tus gastos de este evento aparecen también:')}
+          onChange={setPlaces}
+          onAdded={onPlaceAdded}
+        />
       </Card>
-      <PlacePicker visible={placeOpen} onClose={() => setPlaceOpen(false)} onPick={addPlace} title={t('Añadir lugar')} />
 
       <Card>
         <Label>{t('Moneda principal del evento')}</Label>
@@ -477,26 +599,17 @@ export default function EventScreen() {
       ) : null}
       <LimitSheet key={`${ev.id}:${ev.budget?.total ?? ''}:${limitOpen}`} ev={ev} visible={limitOpen} onClose={() => setLimitOpen(false)} />
 
-      {(ev.places ?? []).length || suggestions.length ? (
-        <Card>
-          <SectionTitle>{t('Dónde')}</SectionTitle>
-          <PlaceChips places={ev.places ?? []} />
-          {suggestions.length ? (
-            <>
-              <Muted style={{ marginBottom: 6 }}>{t('Según tus gastos, añade también:')}</Muted>
-              <ChipRow>
-                {suggestions.map((p) => (
-                  <Chip
-                    key={placeKey(p)}
-                    label={`+ ${flagFor(p.country_code, p.country)} ${placeLabel(p)}`}
-                    onPress={() => store.update('events', ev.id, { places: [...(ev.places ?? []), p] })}
-                  />
-                ))}
-              </ChipRow>
-            </>
-          ) : null}
-        </Card>
-      ) : null}
+      <Card>
+        <SectionTitle>{t('Dónde')}</SectionTitle>
+        <EventPlaces
+          places={ev.places ?? []}
+          start={ev.start_date}
+          end={ev.end_date}
+          extra={suggestions}
+          extraLabel={t('Según tus gastos, añade también:')}
+          onChange={(places) => store.update('events', ev.id, { places })}
+        />
+      </Card>
 
       {budget ? (
         <Card>

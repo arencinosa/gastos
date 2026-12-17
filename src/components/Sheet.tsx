@@ -5,7 +5,7 @@ import { colors, MODAL_ORIENTATIONS } from './ui';
 import { t } from '../lib/i18n';
 import { fs } from '../lib/theme';
 
-/** Hoja modal con título y botón de cerrar. */
+/** Hoja modal con título y botón de cerrar. Con `header` (un buscador) ocupa siempre el mismo alto. */
 export function Sheet({
   visible,
   title,
@@ -28,6 +28,8 @@ export function Sheet({
             width: '100%',
             maxWidth: 720,
             maxHeight: '88%',
+            // con buscador, alto fijo: si los resultados cambian, el buscador no baja detrás del teclado
+            height: header ? '88%' : undefined,
             borderTopLeftRadius: 16,
             borderTopRightRadius: 16,
             paddingTop: 12,
