@@ -26,9 +26,14 @@ export function upgradeCategories(store: LocalStore, newId: () => string): boole
       store.update('categories', c.id, { name: d.name, icon: d.icon, kind: d.kind, sort_order: d.sort_order });
     }
   }
-  const have = existing();
+  // Las que la persona borró no vuelven; las nuevas van al final de su lista,
+  // en el orden por defecto, para no desordenar la que ya tiene.
+  const have = new Set(store.all('categories', true).map((c) => key(c.name)));
+  let next = Math.max(-1, ...store.all('categories').filter((c) => c.kind !== 'income').map((c) => c.sort_order)) + 1;
   for (const d of DEFAULT_CATEGORIES) {
-    if (!have.has(key(d.name))) store.insert('categories', { id: newId(), archived: false, ...d });
+    if (have.has(key(d.name))) continue;
+    const sort_order = d.kind === 'income' ? d.sort_order : next++;
+    store.insert('categories', { id: newId(), archived: false, ...d, sort_order });
   }
   store.setSettings({ categoriesVersion: CATEGORIES_VERSION });
   return true;
