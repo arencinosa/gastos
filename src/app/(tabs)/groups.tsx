@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Text } from '../../components/Text';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
-import { Button, Card, colors, Field, Label, Muted, Screen, SectionTitle } from '../../components/ui';
+import { Button, Card, colors, EmptyState, Field, Label, Muted, Screen, SectionTitle } from '../../components/ui';
 import { store, useScreenStoreVersion } from '../../lib/db';
 import { acceptInvite, createGroup } from '../../lib/groups';
 import { activeKey } from '../../lib/keyring';
@@ -79,7 +79,11 @@ export default function GroupsScreen() {
   return (
     <Screen>
       {!groups.length ? (
-        <Muted style={{ textAlign: 'center', marginVertical: 20 }}>{t('Crea un grupo para compartir gastos con tu familia o con amigos de viaje: quién pagó, cómo se reparte y quién debe a quién.')}</Muted>
+        <EmptyState
+          icon="users"
+          title={t('Aún no hay grupos')}
+          text={t('Crea un grupo para compartir gastos con tu familia o con amigos de viaje: quién pagó, cómo se reparte y quién debe a quién.')}
+        />
       ) : (
         <SectionTitle>{t('Tus grupos')}</SectionTitle>
       )}

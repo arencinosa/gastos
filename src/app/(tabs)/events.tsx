@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { Text } from '../../components/Text';
 import { Fab } from '../../components/Fab';
-import { Card, colors, Muted, Screen, SectionTitle } from '../../components/ui';
+import { Card, colors, EmptyState, Muted, Screen, SectionTitle } from '../../components/ui';
 import { formatRange, localDay } from '../../lib/dates';
 import { store, useScreenStoreVersion } from '../../lib/db';
 import { eventAmount, eventCurrency, eventStatus, type EventStatus } from '../../lib/events';
@@ -34,7 +34,11 @@ export default function EventsScreen() {
     <View style={{ flex: 1 }}>
       <Screen>
         {!events.length ? (
-          <Muted style={{ textAlign: 'center', marginTop: 40 }}>{t('Crea un evento para cada viaje. Podrás asignarle gastos de antes (reservas) y de después (pagos pendientes).')}</Muted>
+          <EmptyState
+            icon="luggage"
+            title={t('Aún no hay eventos')}
+            text={t('Crea un evento para cada viaje. Podrás asignarle gastos de antes (reservas) y de después (pagos pendientes).')}
+          />
         ) : null}
         {groups.map((g) => {
           const list = events.filter((e) => eventStatus(e, today) === g);

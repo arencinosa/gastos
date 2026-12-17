@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, SectionList, StyleSheet, View } from 'react-native';
-import { Text, TextInput } from '../../components/Text';
+import { Text } from '../../components/Text';
 import { Analysis, DeltaText } from '../../components/Analysis';
 import { AssignSheet } from '../../components/AssignSheet';
 import { showHint, showUndo } from '../../components/Hint';
@@ -10,7 +10,7 @@ import { ExpenseRow } from '../../components/ExpenseRow';
 import { FoldAllButton, hiddenBySort, SectionHeader, sectionAmounts, sectionTitle, storeSortLookups, useFolded } from '../../components/ExpenseSections';
 import { Fab } from '../../components/Fab';
 import { SyncBadge } from '../../components/SyncBadge';
-import { Button, Chip, colors, GroupedRow, styles } from '../../components/ui';
+import { Button, Chip, colors, EmptyState, GroupedRow, SearchField, styles } from '../../components/ui';
 import { Icon, InlineIcon } from '../../components/Icon';
 import { scopeValue, type Scope } from '../../lib/balances';
 import { previousMonthRange, deltaOf } from '../../lib/compare';
@@ -205,7 +205,8 @@ export default function ExpensesScreen() {
       <SectionList
         sections={shownSections}
         keyExtractor={(e) => e.id}
-        contentContainerStyle={{ padding: 16, paddingBottom: 100, width: '100%', maxWidth: 720, alignSelf: 'center' }}
+        // abajo queda sitio para los dos botones flotantes: la última fila se puede subir por encima
+        contentContainerStyle={{ padding: 16, paddingBottom: 168, width: '100%', maxWidth: 720, alignSelf: 'center' }}
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
           <View>
@@ -266,12 +267,11 @@ export default function ExpensesScreen() {
                 }
               />
             </View>
-            <TextInput
+            <SearchField
               placeholder={t('Buscar nombre, comercio, categoría, evento, ciudad, #etiqueta…')}
-              placeholderTextColor={colors.muted}
               value={q}
               onChangeText={setQ}
-              style={[styles.input, { marginBottom: 8 }]}
+              style={{ marginBottom: 8 }}
             />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, alignItems: 'center' }}>
               <Text style={styles.muted}>{t('Ordenar por')}</Text>
@@ -387,9 +387,11 @@ export default function ExpensesScreen() {
           </GroupedRow>
         )}
         ListEmptyComponent={
-          <Text style={[styles.muted, { textAlign: 'center', marginTop: 40 }]}>
-            {q || tag || onlyPending ? t('Nada coincide con la búsqueda.') : t('Aún no hay gastos. Pulsa + para registrar el primero.')}
-          </Text>
+          q || tag || onlyPending ? (
+            <EmptyState icon="search" title={t('Nada coincide con la búsqueda')} text={t('Prueba con otras palabras o quita el filtro.')} />
+          ) : (
+            <EmptyState icon="receipt" title={t('Aún no hay gastos')} text={t('Pulsa + para registrar el primero.')} />
+          )
         }
         stickySectionHeadersEnabled={false}
         refreshControl={

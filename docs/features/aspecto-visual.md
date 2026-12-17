@@ -40,6 +40,15 @@ La app sigue un pequeño sistema de diseño para que todas las pantallas se vean
   icono de línea equivalente, en el color de la categoría; los demás se ven como emoji.
 - En la lista, cada gasto lleva su categoría como un cuadrado redondeado del color de la categoría con el icono dentro.
 
+## Componentes
+
+- **Botón +**: cuadrado redondeado (como los iconos de categoría) con una sombra suave del color principal; el de la
+  cámara, más pequeño, encima. Las listas dejan sitio abajo para que la última fila se pueda subir por encima de los
+  botones.
+- **Buscador**: campo con la lupa delante y una X para borrar lo escrito.
+- **Listas vacías**: un icono en un círculo, un título corto y una explicación (sin gastos, sin resultados de búsqueda,
+  sin eventos, sin grupos).
+
 ## Código
 
 - Tokens: `src/lib/theme.ts` (`fs`, `space`, `radius`, `tabularNums`, colores claro y oscuro, `contrast`, `readable`, `onColor`)
