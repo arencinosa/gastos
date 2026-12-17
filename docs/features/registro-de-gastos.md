@@ -9,10 +9,10 @@ o se puede completar después.
 
 | Campo | Detalle |
 | --- | --- |
-| Nombre | Lo principal en las listas. Autocompleta con nombres usados antes. A su izquierda se ve el ícono de la categoría elegida. |
+| Nombre | Lo principal en las listas. Autocompleta con nombres usados antes. A su izquierda está el ícono de la categoría elegida. |
 | Importe | Los **reembolsos** se anotan como importes negativos. |
 | Moneda | Selector con banderas. Ver [Varias monedas](monedas.md). |
-| Categoría | Ver [Categorías](categorias.md). Se propone la última usada con el mismo comercio. |
+| Categoría | Se elige pulsando el ícono junto al nombre, que despliega la lista. Ver [Categorías](categorias.md). Se propone la última usada con el mismo comercio. |
 | Comercio | Con autocompletado. Las variantes del mismo comercio ("MERCADONA 1234", "Mercadona") se agrupan. |
 | Fecha y hora | Calendario y reloj del sistema. |
 | Evento | Viaje o evento al que pertenece. Ver [Eventos y viajes](eventos.md). |
