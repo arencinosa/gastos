@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Switch, Text, TextInput, View } from 'react-native';
+import { Switch, View } from 'react-native';
+import { Text, TextInput } from '../components/Text';
 import { DateField } from '../components/DateField';
 import { Button, Card, Chip, ChipRow, colors, Field, Label, Muted, Row, Screen, styles } from '../components/ui';
 import { addDays, formatDay, localDay } from '../lib/dates';

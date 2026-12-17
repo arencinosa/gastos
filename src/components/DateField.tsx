@@ -1,9 +1,11 @@
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { createElement, useState } from 'react';
-import { Modal, Platform, Pressable, Text, View } from 'react-native';
+import { Modal, Platform, Pressable, View } from 'react-native';
+import { Text } from './Text';
 import { formatDay, localDay, localTime } from '../lib/dates';
 import { Button, colors, Label, MODAL_ORIENTATIONS, styles } from './ui';
 import { lang, t } from '../lib/i18n';
+import { fs, radius } from '../lib/theme';
 
 type Mode = 'date' | 'time';
 
@@ -56,9 +58,9 @@ export function DateField({
           max,
           onChange: (e: { target: { value: string } }) => e.target.value && onChange(e.target.value),
           style: {
-            fontSize: 16,
+            fontSize: fs.lg,
             padding: '9px 12px',
-            borderRadius: 10,
+            borderRadius: radius.md,
             border: `1px solid ${colors.border}`,
             color: colors.text,
             backgroundColor: colors.card,
@@ -93,7 +95,7 @@ export function DateField({
     <View style={{ marginBottom: label ? 12 : 0, flex: 1 }}>
       {label ? <Label>{label}</Label> : null}
       <Pressable onPress={open} style={[styles.input, { justifyContent: 'center' }]} accessibilityRole="button">
-        <Text style={{ fontSize: 16, color: value ? colors.text : colors.muted }}>{text}</Text>
+        <Text style={{ fontSize: fs.lg, color: value ? colors.text : colors.muted }}>{text}</Text>
       </Pressable>
       {Platform.OS === 'ios' ? (
         <Modal supportedOrientations={[...MODAL_ORIENTATIONS]} visible={iosOpen} transparent animationType="slide" onRequestClose={() => setIosOpen(false)}>

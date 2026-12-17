@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from './Text';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { computeBalance, type BalanceFilter, type BalanceRow, type Dimension, type Lookups } from '../lib/balances';
 import { deltaOf, type Delta } from '../lib/compare';
@@ -8,6 +9,7 @@ import { flagOf } from '../lib/places';
 import type { Expense } from '../lib/types';
 import { Chip, ChipRow, colors, SectionTitle } from './ui';
 import { t } from '../lib/i18n';
+import { fs, radius } from '../lib/theme';
 
 /** Orden fijo de colores para las porciones que no traen el suyo. */
 const PALETTE = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
@@ -83,8 +85,8 @@ function Donut({ slices, size = 168, total, currency }: { slices: Slice[]; size?
           })
         )}
       </Svg>
-      <Text style={{ fontSize: 12, color: colors.muted }}>{t('Total')}</Text>
-      <Text style={{ fontSize: 15, fontWeight: '800', color: colors.text }} numberOfLines={1} adjustsFontSizeToFit>
+      <Text style={{ fontSize: fs.xs, color: colors.muted }}>{t('Total')}</Text>
+      <Text style={{ fontSize: fs.md, fontWeight: '800', color: colors.text }} numberOfLines={1} adjustsFontSizeToFit>
         {formatMoney(total, currency)}
       </Text>
     </View>
@@ -155,15 +157,15 @@ export function Analysis({
                     onPress={() => onOpen?.(dim, s.row.key, s.row.label)}
                     style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', paddingVertical: 6, gap: 8, opacity: pressed ? 0.6 : 1 })}
                   >
-                    <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: s.color }} />
-                    <Text style={{ flex: 1, color: colors.text, fontSize: 14 }} numberOfLines={1}>
+                    <View style={{ width: 12, height: 12, borderRadius: radius.xs, backgroundColor: s.color }} />
+                    <Text style={{ flex: 1, color: colors.text, fontSize: fs.md }} numberOfLines={1}>
                       {label(s)}
                     </Text>
-                    <Text style={{ color: colors.muted, fontSize: 13, width: 42, textAlign: 'right' }}>
+                    <Text style={{ color: colors.muted, fontSize: fs.sm, width: 42, textAlign: 'right' }}>
                       {Math.round(s.fraction * 100)}%
                     </Text>
                     {perRow ? <DeltaText delta={rowDelta(s)} width={58} /> : null}
-                    <Text style={{ color: colors.text, fontSize: 14, fontWeight: '600', minWidth: 80, textAlign: 'right' }}>
+                    <Text style={{ color: colors.text, fontSize: fs.md, fontWeight: '600', minWidth: 80, textAlign: 'right' }}>
                       {formatMoney(s.row.total, currency)}
                       {onOpen && !s.other ? <Text style={{ color: colors.muted }}>{' ›'}</Text> : null}
                     </Text>
@@ -173,7 +175,7 @@ export function Analysis({
                   <View
                     style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 8, marginTop: 4, borderTopWidth: 1, borderTopColor: colors.border }}
                   >
-                    <Text style={{ flex: 1, color: colors.muted, fontSize: 13 }} numberOfLines={2}>
+                    <Text style={{ flex: 1, color: colors.muted, fontSize: fs.sm }} numberOfLines={2}>
                       {compare.label}: {formatMoney(prev.total, currency)}
                     </Text>
                     <DeltaText delta={totalDelta} />
@@ -209,17 +211,17 @@ export function StatTile({ label, value, sub, wide, basis = 100 }: { label: stri
         flexGrow: 1,
         flexBasis: wide ? '100%' : basis,
         backgroundColor: colors.card,
-        borderRadius: 12,
+        borderRadius: radius.md,
         borderWidth: 1,
         borderColor: colors.border,
         padding: 14,
       }}
     >
-      <Text style={{ fontSize: 12, color: colors.muted }}>{label}</Text>
-      <Text style={{ fontSize: 22, fontWeight: '800', color: colors.text, marginTop: 2 }} numberOfLines={1} adjustsFontSizeToFit>
+      <Text style={{ fontSize: fs.xs, color: colors.muted }}>{label}</Text>
+      <Text style={{ fontSize: fs.xxl, fontWeight: '800', color: colors.text, marginTop: 2 }} numberOfLines={1} adjustsFontSizeToFit>
         {value}
       </Text>
-      {sub ? <Text style={{ fontSize: 12, color: colors.muted, marginTop: 2 }}>{sub}</Text> : null}
+      {sub ? <Text style={{ fontSize: fs.xs, color: colors.muted, marginTop: 2 }}>{sub}</Text> : null}
     </View>
   );
 }

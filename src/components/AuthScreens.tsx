@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, Switch, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Switch, View } from 'react-native';
+import { Text } from './Text';
 import { useSession } from '../lib/session';
 import { Button, Card, Field, Muted, Row, colors } from './ui';
 import { t } from '../lib/i18n';
@@ -8,6 +9,7 @@ import { bioLoginAvailable, bioLoginEmail } from '../lib/bioLogin';
 import { bioAfterPassword } from '../lib/bioChoice';
 import { biometricName, biometricSupport, type BiometricKind } from '../lib/biometric';
 import { warmKdf } from '../lib/kdf';
+import { fs } from '../lib/theme';
 
 /** Qué ofrece el dispositivo para entrar con huella: si se puede, cómo se llama y con qué correo hay acceso guardado. */
 function useBioLogin() {
@@ -32,7 +34,7 @@ function Shell({ title, subtitle, children }: { title: string; subtitle?: string
       style={{ flex: 1, backgroundColor: colors.bg, justifyContent: 'center', padding: 20, alignItems: 'center' }}
     >
       <View style={{ width: '100%', maxWidth: 440 }}>
-        <Text style={{ fontSize: 30, fontWeight: '800', color: colors.text, marginBottom: 4 }}>{title}</Text>
+        <Text style={{ fontSize: fs.title, fontWeight: '800', color: colors.text, marginBottom: 4 }}>{title}</Text>
         {subtitle ? <Muted style={{ marginBottom: 20 }}>{subtitle}</Muted> : null}
         <Card>{children}</Card>
       </View>
@@ -263,7 +265,7 @@ export function RecoveryCodeScreen() {
       <Text
         selectable
         style={{
-          fontSize: 20,
+          fontSize: fs.xl,
           fontWeight: '700',
           letterSpacing: 1,
           color: colors.text,

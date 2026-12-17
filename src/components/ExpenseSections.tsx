@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
+import { Text } from './Text';
 import { formatDay } from '../lib/dates';
 import { store } from '../lib/db';
 import { categoryName, t } from '../lib/i18n';

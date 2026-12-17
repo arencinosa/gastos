@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from './Text';
 import type { TrendLine } from '../lib/trends';
 import { t } from '../lib/i18n';
 import { Card, colors, Muted, SectionTitle } from './ui';
+import { fs } from '../lib/theme';
 
 const VISIBLE = 4;
 
@@ -19,7 +21,7 @@ export function Trends({ lines, onOpen }: { lines: TrendLine[]; onOpen?: (line: 
         right={
           lines.length > VISIBLE ? (
             <Pressable onPress={() => setAll(!all)} hitSlop={8}>
-              <Text style={{ color: colors.primary, fontSize: 14 }}>
+              <Text style={{ color: colors.primary, fontSize: fs.md }}>
                 {all ? t('Ver menos') : t('Ver todas ({n})', { n: lines.length })}
               </Text>
             </Pressable>
@@ -38,13 +40,13 @@ export function Trends({ lines, onOpen }: { lines: TrendLine[]; onOpen?: (line: 
           onPress={() => onOpen?.(l)}
           style={({ pressed }) => ({ flexDirection: 'row', gap: 10, paddingVertical: 6, opacity: pressed ? 0.6 : 1 })}
         >
-          <Text style={{ fontSize: 18, width: 24, textAlign: 'center' }}>{l.icon}</Text>
+          <Text style={{ fontSize: fs.xl, width: 24, textAlign: 'center' }}>{l.icon}</Text>
           <View style={{ flex: 1 }}>
-            <Text style={{ color: colors.text, fontSize: 14 }}>
+            <Text style={{ color: colors.text, fontSize: fs.md }}>
               {l.text}
               {l.open && onOpen ? <Text style={{ color: colors.muted }}>{'  ›'}</Text> : null}
             </Text>
-            {l.sub ? <Muted style={{ fontSize: 12, marginTop: 1 }}>{l.sub}</Muted> : null}
+            {l.sub ? <Muted style={{ fontSize: fs.xs, marginTop: 1 }}>{l.sub}</Muted> : null}
           </View>
         </Pressable>
       ))}

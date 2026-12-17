@@ -1,6 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Image, Pressable, Switch, Text, TextInput, View } from 'react-native';
+import { Image, Pressable, Switch, View } from 'react-native';
+import { Text, TextInput } from '../../components/Text';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { DateField } from '../../components/DateField';
 import { DiscoverSheet } from '../../components/DiscoverSheet';
@@ -29,6 +30,7 @@ import { flagFor } from '../../lib/places';
 import { fillMissingRates } from '../../lib/sync';
 import type { Place, TripEvent } from '../../lib/types';
 import { t } from '../../lib/i18n';
+import { fs, radius } from '../../lib/theme';
 
 function PlaceChips({ places, onRemove }: { places: Place[]; onRemove?: (p: Place) => void }) {
   if (!places.length) return null;
@@ -142,7 +144,7 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
               value={icon}
               onChangeText={(t) => setIcon([...t].slice(-2).join(''))}
               placeholder="🧳"
-              style={[styles.input, { textAlign: 'center', fontSize: 22, paddingVertical: 6 }]}
+              style={[styles.input, { textAlign: 'center', fontSize: fs.xxl, paddingVertical: 6 }]}
             />
           </View>
           <View style={{ flex: 1 }}>
@@ -152,7 +154,7 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
         <ChipRow>
           {EMOJI_SUGGESTIONS.map((e) => (
             <Pressable key={e} onPress={() => setIcon(e)} hitSlop={4}>
-              <Text style={{ fontSize: 22, opacity: icon === e ? 1 : 0.6 }}>{e}</Text>
+              <Text style={{ fontSize: fs.xxl, opacity: icon === e ? 1 : 0.6 }}>{e}</Text>
             </Pressable>
           ))}
         </ChipRow>
@@ -260,7 +262,7 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
         {photo.b64 ? (
           <View style={{ marginBottom: 8 }}>
             {/* vista previa de la foto nueva, aún sin subir */}
-            <View style={{ height: 160, borderRadius: 12, overflow: 'hidden' }}>
+            <View style={{ height: 160, borderRadius: radius.md, overflow: 'hidden' }}>
               <PreviewImage b64={photo.b64} />
             </View>
           </View>

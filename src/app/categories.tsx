@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text, TextInput } from '../components/Text';
 import { Progress, toneColor } from '../components/Budget';
 import { Button, Card, colors, Muted, Row, Screen, styles } from '../components/ui';
 import { budgetId, type CategoryBudgetStatus } from '../lib/budget';
@@ -11,6 +12,7 @@ import { requestNotifyPermission } from '../lib/notify';
 import { CATEGORY_COLORS } from '../lib/defaults';
 import type { Category } from '../lib/types';
 import { categoryName, t } from '../lib/i18n';
+import { fs } from '../lib/theme';
 
 export default function CategoriesScreen() {
   useScreenStoreVersion();
@@ -207,7 +209,7 @@ function BudgetField({
   return (
     <View style={{ marginTop: 8 }}>
       <Row>
-        <Text style={{ color: colors.muted, fontSize: 13, flex: 1 }}>{label}</Text>
+        <Text style={{ color: colors.muted, fontSize: fs.sm, flex: 1 }}>{label}</Text>
         <TextInput
           value={text}
           onChangeText={setText}
@@ -223,8 +225,8 @@ function BudgetField({
       {status ? (
         <View style={{ marginTop: 6 }}>
           <Row style={{ justifyContent: 'space-between', marginBottom: 3 }}>
-            <Text style={{ color: colors.muted, fontSize: 13 }}>{statusLabel}</Text>
-            <Text style={{ color: toneColor(status.spent, status.limit), fontSize: 13, fontWeight: '600' }}>
+            <Text style={{ color: colors.muted, fontSize: fs.sm }}>{statusLabel}</Text>
+            <Text style={{ color: toneColor(status.spent, status.limit), fontSize: fs.sm, fontWeight: '600' }}>
               {formatMoney(status.spent, base)} / {formatMoney(status.limit, base)}
             </Text>
           </Row>

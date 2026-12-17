@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from './Text';
 import { budgetId, levelTone, pacePerDay, type BudgetStatus, type CategoryBudgetStatus, type DayBudget } from '../lib/budget';
 import { eventBudgetStatus, monthCategoryBudgets, openAlert, yearCategoryBudgets, setInAppAlertListener, type InAppAlert } from '../lib/budgetWatch';
 import { formatDay, formatMonth, localDay, localMonth } from '../lib/dates';
@@ -12,6 +13,7 @@ import { notifyPermission, requestNotifyPermission, type NotifyPermission } from
 import type { EventBudget, TripEvent } from '../lib/types';
 import { Sheet } from './Sheet';
 import { Button, colors, Field, Muted, Row, SectionTitle } from './ui';
+import { fs, radius } from '../lib/theme';
 
 export const toneColor = (spent: number, limit: number): string => {
   const t = levelTone(spent, limit);
@@ -138,7 +140,7 @@ export function BudgetCard({ ev, s, onEdit }: { ev: TripEvent; s: BudgetStatus; 
     <View>
       <SectionTitle right={<Button small kind="secondary" title={t('Cambiar')} onPress={onEdit} />}>{t('Límite')}</SectionTitle>
       <Row style={{ justifyContent: 'space-between', marginBottom: 6 }}>
-        <Text style={{ color: colors.text, fontSize: 15 }}>
+        <Text style={{ color: colors.text, fontSize: fs.md }}>
           <Text style={{ fontWeight: '800' }}>{fmt(s.spent)}</Text> {t('de {x}', { x: fmt(s.limit) })}
         </Text>
         <Text style={{ color: toneColor(s.spent, s.limit), fontWeight: '700' }}>{t('{p} %', { p: pct })}</Text>
@@ -206,11 +208,11 @@ export function DayBudgetList({ ev, s, onOpen }: { ev: TripEvent; s: BudgetStatu
             style={({ pressed }) => ({ marginBottom: 12, opacity: pressed ? 0.6 : d.day > today && !d.spent ? 0.75 : 1 })}
           >
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4, gap: 8 }}>
-              <Text style={{ flex: 1, color: colors.text, fontSize: 14, fontWeight: d.day === today ? '700' : '400' }} numberOfLines={1}>
+              <Text style={{ flex: 1, color: colors.text, fontSize: fs.md, fontWeight: d.day === today ? '700' : '400' }} numberOfLines={1}>
                 {formatDay(d.day)}
                 {d.day === today ? ` · ${t('hoy')}` : ''}
               </Text>
-              <Text style={{ color: colors.text, fontSize: 14 }}>
+              <Text style={{ color: colors.text, fontSize: fs.md }}>
                 <Text style={{ fontWeight: '600' }}>{fmt(d.spent)}</Text>
                 <Text style={{ color: colors.muted }}>
                   {' '}
@@ -221,7 +223,7 @@ export function DayBudgetList({ ev, s, onOpen }: { ev: TripEvent; s: BudgetStatu
               </Text>
             </View>
             <Progress spent={d.spent} limit={d.limit} height={8} />
-            {over > 0 ? <Text style={{ color: colors.danger, fontSize: 12, marginTop: 2 }}>{t('{x} por encima', { x: fmt(over) })}</Text> : null}
+            {over > 0 ? <Text style={{ color: colors.danger, fontSize: fs.xs, marginTop: 2 }}>{t('{x} por encima', { x: fmt(over) })}</Text> : null}
           </Pressable>
         );
       })}
@@ -252,7 +254,7 @@ export function BudgetBanner() {
             onPress={() => router.push(`/event/${ev.id}`)}
             style={({ pressed }) => ({
               backgroundColor: colors.card,
-              borderRadius: 12,
+              borderRadius: radius.md,
               borderWidth: 1,
               borderColor: colors.border,
               padding: 12,
@@ -270,8 +272,8 @@ export function BudgetBanner() {
             {day ? (
               <View style={{ marginBottom: 6 }}>
                 <Row style={{ justifyContent: 'space-between', marginBottom: 3 }}>
-                  <Text style={{ color: colors.muted, fontSize: 13 }}>{t('Hoy')}</Text>
-                  <Text style={{ color: toneColor(day.spent, day.limit), fontSize: 13, fontWeight: '600' }}>
+                  <Text style={{ color: colors.muted, fontSize: fs.sm }}>{t('Hoy')}</Text>
+                  <Text style={{ color: toneColor(day.spent, day.limit), fontSize: fs.sm, fontWeight: '600' }}>
                     {fmt(day.spent)} / {fmt(day.limit)}
                   </Text>
                 </Row>
@@ -279,8 +281,8 @@ export function BudgetBanner() {
               </View>
             ) : null}
             <Row style={{ justifyContent: 'space-between', marginBottom: 3 }}>
-              <Text style={{ color: colors.muted, fontSize: 13 }}>{t('Viaje')}</Text>
-              <Text style={{ color: toneColor(s.spent, s.limit), fontSize: 13, fontWeight: '600' }}>
+              <Text style={{ color: colors.muted, fontSize: fs.sm }}>{t('Viaje')}</Text>
+              <Text style={{ color: toneColor(s.spent, s.limit), fontSize: fs.sm, fontWeight: '600' }}>
                 {fmt(s.spent)} / {fmt(s.limit)}
               </Text>
             </Row>
@@ -312,7 +314,7 @@ function PeriodBudgetCard({ title, list }: { title: string; list: CategoryBudget
     <View
       style={{
         backgroundColor: colors.card,
-        borderRadius: 12,
+        borderRadius: radius.md,
         borderWidth: 1,
         borderColor: colors.border,
         padding: 12,
@@ -324,7 +326,7 @@ function PeriodBudgetCard({ title, list }: { title: string; list: CategoryBudget
           {title}
         </Text>
         <Pressable onPress={() => router.push('/categories')} hitSlop={8} accessibilityRole="button">
-          <Text style={{ color: colors.primary, fontSize: 13 }}>{t('Editar')}</Text>
+          <Text style={{ color: colors.primary, fontSize: fs.sm }}>{t('Editar')}</Text>
         </Pressable>
       </Row>
       {list.map((s) => (
@@ -334,10 +336,10 @@ function PeriodBudgetCard({ title, list }: { title: string; list: CategoryBudget
           style={({ pressed }) => ({ marginTop: 6, opacity: pressed ? 0.7 : 1 })}
         >
           <Row style={{ justifyContent: 'space-between', marginBottom: 3 }}>
-            <Text style={{ color: s.category ? colors.muted : colors.text, fontWeight: s.category ? '400' : '600', fontSize: 13, flex: 1 }} numberOfLines={1}>
+            <Text style={{ color: s.category ? colors.muted : colors.text, fontWeight: s.category ? '400' : '600', fontSize: fs.sm, flex: 1 }} numberOfLines={1}>
               {s.category ? `${s.category.icon ? s.category.icon + ' ' : ''}${categoryName(s.category)}` : t('Todos los gastos')}
             </Text>
-            <Text style={{ color: toneColor(s.spent, s.limit), fontSize: 13, fontWeight: '600' }}>
+            <Text style={{ color: toneColor(s.spent, s.limit), fontSize: fs.sm, fontWeight: '600' }}>
               {fmt(s.spent)} / {fmt(s.limit)}
             </Text>
           </Row>
@@ -377,13 +379,13 @@ export function AlertHost() {
             backgroundColor: colors.toast,
             borderWidth: 1,
             borderColor: colors.toastBorder,
-            borderRadius: 12,
+            borderRadius: radius.md,
             paddingHorizontal: 14,
             paddingVertical: 10,
           }}
         >
-          <Text style={{ color: '#fff', fontWeight: '700', fontSize: 15 }}>🔔 {a.title}</Text>
-          <Text style={{ color: '#fff', fontSize: 14, marginTop: 2 }}>{a.body}</Text>
+          <Text style={{ color: '#fff', fontWeight: '700', fontSize: fs.md }}>🔔 {a.title}</Text>
+          <Text style={{ color: '#fff', fontSize: fs.md, marginTop: 2 }}>{a.body}</Text>
         </Pressable>
       ))}
     </View>

@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from '../components/Text';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 import { StatTile } from '../components/Analysis';
 import { BarRow, Card, Chip, ChipRow, colors, Label, Muted, Screen } from '../components/ui';
@@ -19,6 +20,7 @@ import {
   type Projection,
   type Reference,
 } from '../lib/projection';
+import { fs, radius } from '../lib/theme';
 
 type Horizon = 0 | 2 | 5 | 11;
 
@@ -68,7 +70,7 @@ export default function ProjectionScreen() {
     return (
       <Screen>
         <Card>
-          <Text style={{ fontSize: 18, fontWeight: '700', color: colors.text }}>{t('Aún no hay datos suficientes')}</Text>
+          <Text style={{ fontSize: fs.xl, fontWeight: '700', color: colors.text }}>{t('Aún no hay datos suficientes')}</Text>
           <Muted style={{ marginTop: 6 }}>
             {t('La proyección necesita al menos dos semanas de gastos registrados. Sigue anotando y vuelve en unos días.')}
           </Muted>
@@ -101,7 +103,7 @@ export default function ProjectionScreen() {
             <Chip key={h.key} label={t(h.label)} selected={horizon === h.key} onPress={() => setHorizon(h.key)} />
           ))}
         </ChipRow>
-        <Text style={{ fontSize: 13, color: colors.muted }}>{t('Según')}</Text>
+        <Text style={{ fontSize: fs.sm, color: colors.muted }}>{t('Según')}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
           {REFERENCES.map((r) => {
             const pr = projections[r];
@@ -116,7 +118,7 @@ export default function ProjectionScreen() {
                 style={{
                   flexGrow: 1,
                   flexBasis: 140,
-                  borderRadius: 12,
+                  borderRadius: radius.md,
                   borderWidth: selected ? 2 : 1,
                   borderColor: selected ? colors.primary : colors.border,
                   padding: selected ? 11 : 12,
@@ -124,11 +126,11 @@ export default function ProjectionScreen() {
                 }}
               >
                 <Text style={{ color: colors.text, fontWeight: '700' }}>{t(REF_LABELS[r].title)}</Text>
-                <Text style={{ color: colors.muted, fontSize: 12 }}>{t(REF_LABELS[r].hint)}</Text>
-                <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800', marginTop: 6 }} numberOfLines={1} adjustsFontSizeToFit>
+                <Text style={{ color: colors.muted, fontSize: fs.xs }}>{t(REF_LABELS[r].hint)}</Text>
+                <Text style={{ color: colors.text, fontSize: fs.xl, fontWeight: '800', marginTop: 6 }} numberOfLines={1} adjustsFontSizeToFit>
                   {pr ? formatMoney(pr.total, base) : '—'}
                 </Text>
-                {!pr ? <Text style={{ color: colors.muted, fontSize: 12 }}>{r === 'year' ? t('Hace falta un año de gastos') : r === 'month' ? t('Hace falta un mes completo') : t('Hacen falta dos semanas')}</Text> : null}
+                {!pr ? <Text style={{ color: colors.muted, fontSize: fs.xs }}>{r === 'year' ? t('Hace falta un año de gastos') : r === 'month' ? t('Hace falta un mes completo') : t('Hacen falta dos semanas')}</Text> : null}
               </Pressable>
             );
           })}
@@ -136,10 +138,10 @@ export default function ProjectionScreen() {
       </Card>
 
       <Card>
-        <Text style={{ fontSize: 13, color: colors.muted }}>
+        <Text style={{ fontSize: fs.sm, color: colors.muted }}>
           {t('Previsto del {from} al {to}', { from: formatDay(p.from), to: formatDay(p.to) })}
         </Text>
-        <Text style={{ fontSize: 28, fontWeight: '800', color: colors.text }}>{formatMoney(p.total, base)}</Text>
+        <Text style={{ fontSize: fs.title, fontWeight: '800', color: colors.text }}>{formatMoney(p.total, base)}</Text>
         <Muted>{basisText(p)}</Muted>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
           <StatTile basis={150} label={t('Gastado este mes')} value={formatMoney(spentThisMonth, base)} />
@@ -158,13 +160,13 @@ export default function ProjectionScreen() {
               ? t('gastado hasta hoy {x} · proyección {y}', { x: money(shown.spent), y: money(shown.projected) })
               : t('gastado {x} · proyección {y}', { x: money(shown.spent), y: money(shown.projected) })}
         </Text>
-        <Muted style={{ marginTop: 4, fontSize: 12 }}>
+        <Muted style={{ marginTop: 4, fontSize: fs.xs }}>
           {t('En los meses pasados y en el actual, la línea muestra lo que preveía el patrón al empezar cada mes.')}
         </Muted>
       </Card>
 
       <Card>
-        <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text, marginBottom: 10 }}>{t('Previsto por categoría')}</Text>
+        <Text style={{ fontSize: fs.lg, fontWeight: '700', color: colors.text, marginBottom: 10 }}>{t('Previsto por categoría')}</Text>
         {categoryRows.map((r) => (
           <BarRow
             key={r.key || '_none'}
@@ -253,14 +255,14 @@ function MonthBars({
     <View>
       <View style={{ flexDirection: 'row', gap: 14, marginBottom: 10 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: colors.primary }} />
-          <Text style={{ fontSize: 12, color: colors.text }}>{t('Gastado')}</Text>
+          <View style={{ width: 12, height: 12, borderRadius: radius.xs, backgroundColor: colors.primary }} />
+          <Text style={{ fontSize: fs.xs, color: colors.text }}>{t('Gastado')}</Text>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Svg width={22} height={12}>
             <Line x1={2} y1={6} x2={20} y2={6} stroke={line} strokeWidth={2} strokeDasharray="1 4" strokeLinecap="round" />
           </Svg>
-          <Text style={{ fontSize: 12, color: colors.text }}>{t('Proyección')}</Text>
+          <Text style={{ fontSize: fs.xs, color: colors.text }}>{t('Proyección')}</Text>
         </View>
       </View>
       <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
@@ -283,7 +285,7 @@ function MonthBars({
                     width: '100%',
                     alignItems: 'center',
                     justifyContent: 'flex-end',
-                    borderRadius: 6,
+                    borderRadius: radius.sm,
                     backgroundColor: isSel ? colors.border : 'transparent',
                   }}
                 >
@@ -301,12 +303,12 @@ function MonthBars({
                   ) : null}
                 </View>
                 <Text
-                  style={{ fontSize: 11, marginTop: 4, color: isSel ? colors.text : colors.muted, fontWeight: isSel || b.month === current ? '700' : '400' }}
+                  style={{ fontSize: fs.xs, marginTop: 4, color: isSel ? colors.text : colors.muted, fontWeight: isSel || b.month === current ? '700' : '400' }}
                   numberOfLines={1}
                 >
                   {formatShortMonth(b.month)}
                 </Text>
-                <Text style={{ fontSize: 10, color: colors.muted }}>{yearChange ? b.month.slice(0, 4) : ' '}</Text>
+                <Text style={{ fontSize: fs.xs, color: colors.muted }}>{yearChange ? b.month.slice(0, 4) : ' '}</Text>
               </Pressable>
             );
           })}

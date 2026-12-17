@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Pressable, Switch, Text, View } from 'react-native';
+import { Pressable, Switch, View } from 'react-native';
+import { Text } from './Text';
 import { eventPatch, groupBlock, groupPatch } from '../lib/assign';
 import { formatRange } from '../lib/dates';
 import { newId, store } from '../lib/db';
@@ -10,6 +11,7 @@ import { fillMissingRates } from '../lib/sync';
 import type { Expense, GroupInfo, TripEvent } from '../lib/types';
 import { Sheet } from './Sheet';
 import { Button, colors, Muted, Row } from './ui';
+import { fs } from '../lib/theme';
 
 export interface AssignResult {
   changed: number;
@@ -98,8 +100,8 @@ function Option({ label, sub, onPress }: { label: string; sub?: string; onPress:
         opacity: pressed ? 0.6 : 1,
       })}
     >
-      <Text style={{ fontSize: 16, color: colors.text }}>{label}</Text>
-      {sub ? <Text style={{ fontSize: 12, color: colors.muted, marginTop: 2 }}>{sub}</Text> : null}
+      <Text style={{ fontSize: fs.lg, color: colors.text }}>{label}</Text>
+      {sub ? <Text style={{ fontSize: fs.xs, color: colors.muted, marginTop: 2 }}>{sub}</Text> : null}
     </Pressable>
   );
 }
@@ -158,7 +160,7 @@ export function AssignSheet({
       {busy ? <Muted style={{ marginBottom: 8 }}>{t('Guardando…')}</Muted> : null}
       {mode === 'event' && pendingEvent && pendingGroup ? (
         <View>
-          <Text style={{ fontSize: 16, color: colors.text, marginBottom: 8 }}>
+          <Text style={{ fontSize: fs.lg, color: colors.text, marginBottom: 8 }}>
             {`${pendingEvent.icon ?? '🧳'} ${pendingEvent.name}`}
           </Text>
           <Row style={{ justifyContent: 'space-between', marginBottom: 6 }}>

@@ -1,6 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Platform, Pressable, Share, Text, View } from 'react-native';
+import { Platform, Pressable, Share, View } from 'react-native';
+import { Text } from '../../components/Text';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { ExpenseSections } from '../../components/ExpenseSections';
 import { Button, Card, Chip, ChipRow, colors, Field, Label, Muted, Row, Screen, SectionTitle } from '../../components/ui';
@@ -17,6 +18,7 @@ import type { GroupInfo } from '../../lib/types';
 import { t } from '../../lib/i18n';
 import { HintText, showUndo } from '../../components/Hint';
 import { restoreExpense, trashExpense } from '../../lib/trash';
+import { fs } from '../../lib/theme';
 
 /**
  * Enlace de invitación a la versión web (el código va tras "#" y no llega al servidor).
@@ -120,7 +122,7 @@ export default function GroupScreen() {
     <Screen>
       <Stack.Screen options={{ title: `👥 ${group.name}` }} />
       <Card>
-        <Text style={{ fontSize: 24, fontWeight: '800', color: colors.text }}>{formatMoney(balance.total, cur)}</Text>
+        <Text style={{ fontSize: fs.xxl, fontWeight: '800', color: colors.text }}>{formatMoney(balance.total, cur)}</Text>
         <Muted>
           {t('{n} compartidos', { n: plural(balance.count, 'gasto', 'gastos') })} · {plural(group.members.length, 'miembro', 'miembros')} · {cur}
         </Muted>
@@ -147,7 +149,7 @@ export default function GroupScreen() {
                 <Text style={{ fontWeight: '700', color: v > 0 ? colors.ok : v < 0 ? colors.danger : colors.muted }}>
                   {v > 0 ? t('le deben {x}', { x: formatMoney(v, cur) }) : v < 0 ? t('debe {x}', { x: formatMoney(-v, cur) }) : t('al día')}
                 </Text>
-                <Text style={{ fontSize: 12, color: colors.muted }}><HintText hint={t('Pagó en total {x}', { x: formatMoney(balance.paid.get(uid) ?? 0, cur) })}>
+                <Text style={{ fontSize: fs.xs, color: colors.muted }}><HintText hint={t('Pagó en total {x}', { x: formatMoney(balance.paid.get(uid) ?? 0, cur) })}>
                     {`💳 ${formatMoney(balance.paid.get(uid) ?? 0, cur)}`}
                   </HintText>
                   {' · '}
@@ -166,7 +168,7 @@ export default function GroupScreen() {
         {!transfers.length ? <Muted>{t('Nadie debe nada. 🎉')}</Muted> : null}
         {transfers.map((tr) => (
           <View key={`${tr.from}-${tr.to}`} style={{ paddingVertical: 6 }}>
-            <Text style={{ color: colors.text, fontSize: 15 }}>
+            <Text style={{ color: colors.text, fontSize: fs.md }}>
               {name(tr.from)} → {name(tr.to)}: <Text style={{ fontWeight: '700' }}>{formatMoney(tr.amount, cur)}</Text>
             </Text>
             <View style={{ alignSelf: 'flex-start', marginTop: 4 }}>
@@ -234,7 +236,7 @@ export default function GroupScreen() {
         {invite ? (
           <View>
             <Label>{t('Código de invitación')}</Label>
-            <Text selectable style={{ fontSize: 17, fontWeight: '700', color: colors.text, letterSpacing: 1, marginBottom: 8 }}>
+            <Text selectable style={{ fontSize: fs.lg, fontWeight: '700', color: colors.text, letterSpacing: 1, marginBottom: 8 }}>
               {invite}
             </Text>
             <Muted style={{ marginBottom: 8 }}>{t('Quien lo tenga puede entrar en el grupo durante 14 días. Envíalo solo a quien quieras invitar.')}</Muted>

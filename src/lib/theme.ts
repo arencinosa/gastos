@@ -50,6 +50,65 @@ export const DARK: Palette = {
   backdrop: '#000A',
 };
 
+/**
+ * Escala tipográfica: los únicos tamaños de letra de la app. Así los textos
+ * del mismo nivel se ven iguales en todas las pantallas.
+ */
+export const fs = {
+  /** Notas al pie, pestañas, etiquetas pequeñas. */
+  xs: 12,
+  /** Texto secundario (subtítulos de una fila, ayudas). */
+  sm: 13,
+  /** Texto normal. */
+  md: 15,
+  /** Campos de texto, botones y títulos de sección. */
+  lg: 17,
+  xl: 20,
+  xxl: 24,
+  /** Título de pantalla. */
+  title: 28,
+  /** Importe principal de un resumen. */
+  display: 34,
+  hero: 48,
+} as const;
+
+/** Espaciado: múltiplos de 4. */
+export const space = { xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
+
+/** Radios de las esquinas. */
+export const radius = { xs: 4, sm: 8, md: 12, lg: 16, pill: 999 } as const;
+
+/** Familias de Inter que se cargan al arrancar (ver app/_layout). */
+export const INTER = {
+  '400': 'Inter_400Regular',
+  '500': 'Inter_500Medium',
+  '600': 'Inter_600SemiBold',
+  '700': 'Inter_700Bold',
+  '800': 'Inter_800ExtraBold',
+} as const;
+
+export type FontWeight = keyof typeof INTER;
+
+/** Normaliza un fontWeight de React Native a uno de los pesos cargados. */
+export function weightOf(w: string | number | null | undefined): FontWeight | null {
+  if (w == null) return null;
+  if (w === 'bold') return '700';
+  if (w === 'normal') return '400';
+  const n = Number(w);
+  if (!Number.isFinite(n)) return null;
+  if (n <= 400) return '400';
+  if (n >= 800) return '800';
+  return String(Math.round(n / 100) * 100) as FontWeight;
+}
+
+/** Familia de Inter para un peso y estilo (cursiva) dados. */
+export function interFamily(weight: FontWeight, italic: boolean): string {
+  return italic ? `${INTER[weight]}_Italic` : INTER[weight];
+}
+
+/** Cifras de ancho fijo: los importes quedan alineados en columna. */
+export const tabularNums = { fontVariant: ['tabular-nums'] } as const;
+
 /** Colores del tema en uso (se cambian en su sitio con applyTheme). */
 export const colors: Palette = { ...LIGHT };
 

@@ -3,15 +3,14 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
   type StyleProp,
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
+import { Text, TextInput } from './Text';
 import { t } from '../lib/i18n';
-import { colors, themed, type Palette } from '../lib/theme';
+import { colors, fs, radius, space, themed, type Palette } from '../lib/theme';
 
 export { colors };
 
@@ -49,14 +48,14 @@ export function Field(props: TextInputProps & { label?: string }) {
   const [visible, setVisible] = useState(false);
   if (!secureTextEntry) {
     return (
-      <View style={{ marginBottom: 12 }}>
+      <View style={{ marginBottom: space.md }}>
         {label ? <Label>{label}</Label> : null}
         <TextInput placeholderTextColor={colors.muted} style={[styles.input, style]} {...rest} />
       </View>
     );
   }
   return (
-    <View style={{ marginBottom: 12 }}>
+    <View style={{ marginBottom: space.md }}>
       {label ? <Label>{label}</Label> : null}
       <View style={styles.passwordWrap}>
         <TextInput
@@ -113,7 +112,7 @@ export function Button({
         kind === 'secondary' && { borderWidth: 1, borderColor: colors.border },
       ]}
     >
-      <Text style={[styles.buttonText, { color: fg }, small && { fontSize: 14 }]}>{title}</Text>
+      <Text style={[styles.buttonText, { color: fg }, small && { fontSize: fs.sm }]}>{title}</Text>
     </Pressable>
   );
 }
@@ -181,18 +180,18 @@ export function BarRow({
   return (
     <Pressable onPress={onPress} disabled={!onPress} style={{ marginBottom: 12 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4, gap: 8 }}>
-        <Text style={{ flex: 1, color: colors.text, fontSize: 14 }} numberOfLines={1}>
+        <Text style={{ flex: 1, color: colors.text, fontSize: fs.md }} numberOfLines={1}>
           {label}
         </Text>
-        <Text style={{ color: colors.text, fontSize: 14, fontWeight: '600' }}>
+        <Text style={{ color: colors.text, fontSize: fs.md, fontWeight: '600' }}>
           {value}
           {onPress ? <Text style={{ color: colors.muted }}>{'  ›'}</Text> : null}
         </Text>
       </View>
-      <View style={{ height: 8, backgroundColor: colors.border, borderRadius: 4, overflow: 'hidden' }}>
-        <View style={{ width: pct, height: 8, backgroundColor: color ?? colors.primary, borderRadius: 4 }} />
+      <View style={{ height: 8, backgroundColor: colors.border, borderRadius: radius.xs, overflow: 'hidden' }}>
+        <View style={{ width: pct, height: 8, backgroundColor: color ?? colors.primary, borderRadius: radius.xs }} />
       </View>
-      {sub ? <Text style={[styles.muted, { marginTop: 2, fontSize: 12 }]}>{sub}</Text> : null}
+      {sub ? <Text style={[styles.muted, { marginTop: 2, fontSize: fs.xs }]}>{sub}</Text> : null}
     </Pressable>
   );
 }
@@ -200,53 +199,54 @@ export function BarRow({
 const makeStyles = (colors: Palette) =>
   StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  screenContent: { padding: 16, paddingBottom: 96, alignItems: 'center' },
+  screenContent: { padding: space.lg, paddingBottom: 96, alignItems: 'center' },
   maxWidth: { width: '100%', maxWidth: 720 },
   card: {
     backgroundColor: colors.card,
-    borderRadius: 12,
-    padding: 14,
-    marginBottom: 12,
+    borderRadius: radius.lg,
+    padding: space.lg,
+    marginBottom: space.md,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
   },
-  label: { fontSize: 13, color: colors.muted, marginBottom: 6, fontWeight: '600' },
-  muted: { color: colors.muted, fontSize: 13 },
+  label: { fontSize: fs.sm, color: colors.muted, marginBottom: space.xs + 2, fontWeight: '500' },
+  muted: { color: colors.muted, fontSize: fs.sm },
   input: {
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 16,
+    borderRadius: radius.md,
+    paddingHorizontal: space.md,
+    paddingVertical: space.md - 1,
+    minHeight: 44,
+    fontSize: fs.lg,
     color: colors.text,
   },
   passwordWrap: { position: 'relative', justifyContent: 'center' },
   passwordInput: { paddingRight: 48 },
   passwordToggle: { position: 'absolute', right: 0, top: 0, bottom: 0, width: 44, alignItems: 'center', justifyContent: 'center' },
-  passwordToggleIcon: { fontSize: 18 },
-  button: { paddingVertical: 12, paddingHorizontal: 16, borderRadius: 10, alignItems: 'center' },
-  buttonSmall: { paddingVertical: 8, paddingHorizontal: 12 },
-  buttonText: { fontSize: 16, fontWeight: '600' },
+  passwordToggleIcon: { fontSize: fs.xl },
+  button: { minHeight: 44, paddingVertical: space.md, paddingHorizontal: space.lg, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  buttonSmall: { minHeight: 36, paddingVertical: space.sm, paddingHorizontal: space.md },
+  buttonText: { fontSize: fs.md, fontWeight: '600' },
   chip: {
-    paddingVertical: 7,
-    paddingHorizontal: 12,
-    borderRadius: 999,
+    paddingVertical: space.sm - 1,
+    paddingHorizontal: space.md,
+    borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.card,
   },
-  chipText: { fontSize: 14, color: colors.text },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
+  chipText: { fontSize: fs.sm, fontWeight: '500', color: colors.text },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginBottom: space.md },
   sectionTitle: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 8,
-    marginBottom: 8,
+    marginTop: space.sm,
+    marginBottom: space.sm,
   },
-  sectionTitleText: { fontSize: 15, fontWeight: '700', color: colors.text },
+  sectionTitleText: { fontSize: fs.lg, fontWeight: '600', color: colors.text },
 });
 
 const currentStyles = themed(makeStyles);

@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Switch, Text, View } from 'react-native';
+import { Pressable, Switch, View } from 'react-native';
+import { Text } from './Text';
 import { formatDay, formatMonth, formatShortDay, localDay } from '../lib/dates';
 import { newId, store } from '../lib/db';
 import { t } from '../lib/i18n';
@@ -10,6 +11,7 @@ import type { SavingsGoal } from '../lib/types';
 import { CurrencyPicker } from './CurrencyPicker';
 import { DateField } from './DateField';
 import { Button, Card, Chip, ChipRow, colors, Field, Label, Muted, Row, SectionTitle } from './ui';
+import { fs } from '../lib/theme';
 
 export const GOAL_ICONS = ['🎯', '✈️', '🏠', '🚗', '🎓', '💍', '🛟', '🎁', '💻', '🏖️'];
 
@@ -75,7 +77,7 @@ export function GoalsSummary() {
                   </Text>
                 </Row>
                 <GoalProgress s={s} height={8} />
-                <Muted style={{ marginTop: 2, fontSize: 12 }}>{goalStatusText(g, s)}</Muted>
+                <Muted style={{ marginTop: 2, fontSize: fs.xs }}>{goalStatusText(g, s)}</Muted>
               </Pressable>
             );
           })
@@ -100,7 +102,7 @@ export function GoalCard({ g, onEdit }: { g: SavingsGoal; onEdit: () => void }) 
     <Card style={g.archived ? { opacity: 0.7 } : undefined}>
       <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <View style={{ flex: 1 }}>
-          <Text style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>
+          <Text style={{ fontSize: fs.lg, fontWeight: '600', color: colors.text }}>
             {g.icon ?? '🎯'} {g.name}
           </Text>
           <Muted>
@@ -108,7 +110,7 @@ export function GoalCard({ g, onEdit }: { g: SavingsGoal; onEdit: () => void }) 
           </Muted>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
-          <Text style={{ fontSize: 18, fontWeight: '700', color: toneColor(s.tone) }}>{money(s.saved)}</Text>
+          <Text style={{ fontSize: fs.xl, fontWeight: '700', color: toneColor(s.tone) }}>{money(s.saved)}</Text>
           <Muted>{Math.round(s.fraction * 100)} %</Muted>
         </View>
       </Row>

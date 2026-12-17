@@ -18,10 +18,19 @@ import { useMonthlyReport } from '../lib/reportWatch';
 import { store, useStoreVersion } from '../lib/db';
 import { applyLanguage, setDeviceLanguage, t } from '../lib/i18n';
 import { useGroupAlertOpen } from '../lib/groupWatch';
-import { applyTheme, currentScheme, notifyTheme, themed, type ThemePref } from '../lib/theme';
+import { applyTheme, currentScheme, INTER, notifyTheme, themed, type ThemePref } from '../lib/theme';
 import { SessionProvider, useSession } from '../lib/session';
 import { backFallback, NavShell } from '../components/AppNav';
 import { AppLockOverlay } from '../components/LockScreen';
+import { useFonts } from 'expo-font';
+import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
+import { Inter_400Regular_Italic } from '@expo-google-fonts/inter/400Regular_Italic';
+import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
+import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
+import { Inter_600SemiBold_Italic } from '@expo-google-fonts/inter/600SemiBold_Italic';
+import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
+import { Inter_700Bold_Italic } from '@expo-google-fonts/inter/700Bold_Italic';
+import { Inter_800ExtraBold } from '@expo-google-fonts/inter/800ExtraBold';
 
 setDeviceLanguage(getLocales()[0]?.languageCode);
 
@@ -32,13 +41,13 @@ function BudgetWatch() {
   return null;
 }
 
-function Gate() {
+function Gate({ fontsReady }: { fontsReady: boolean }) {
   useStoreVersion();
   useGroupAlertOpen();
   // el idioma se aplica antes de pintar; al cambiarlo se vuelve a montar la navegación
   const language = applyLanguage(store.settings.language);
   const { ready, session, localOnly, keyState, recoveryCode, passwordRecovery } = useSession();
-  if (!ready)
+  if (!ready || !fontsReady)
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }}>
         <ActivityIndicator />
@@ -93,6 +102,12 @@ const navTheme = themed((colors): Theme => {
   const base = currentScheme() === 'dark' ? DarkTheme : DefaultTheme;
   return {
     ...base,
+    fonts: {
+      regular: { fontFamily: INTER['400'], fontWeight: 'normal' },
+      medium: { fontFamily: INTER['500'], fontWeight: 'normal' },
+      bold: { fontFamily: INTER['700'], fontWeight: 'normal' },
+      heavy: { fontFamily: INTER['800'], fontWeight: 'normal' },
+    },
     colors: {
       ...base.colors,
       primary: colors.primary,
@@ -138,13 +153,32 @@ function useAppTheme() {
   return scheme;
 }
 
+/**
+ * La fuente de la app (Inter) va dentro del paquete: funciona sin conexión.
+ * Solo se cargan los pesos y cursivas que se usan.
+ */
+const FONTS = {
+  Inter_400Regular,
+  Inter_400Regular_Italic,
+  Inter_500Medium,
+  Inter_500Medium_Italic: Inter_500Medium,
+  Inter_600SemiBold,
+  Inter_600SemiBold_Italic,
+  Inter_700Bold,
+  Inter_700Bold_Italic,
+  Inter_800ExtraBold,
+  Inter_800ExtraBold_Italic: Inter_800ExtraBold,
+};
+
 export default function RootLayout() {
   const scheme = useAppTheme();
+  const [fontsLoaded, fontsError] = useFonts(FONTS);
   return (
     <SafeAreaProvider>
       <SessionProvider>
         <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-        <Gate />
+        {/* si la fuente no carga, se sigue con la del sistema */}
+        <Gate fontsReady={fontsLoaded || !!fontsError} />
         <KdfHost />
         <HintHost />
         <AlertHost />

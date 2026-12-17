@@ -1,11 +1,12 @@
 import { Tabs } from 'expo-router/js-tabs';
-import { Text } from 'react-native';
+import { Text } from '../../components/Text';
 import { colors } from '../../components/ui';
 import { t } from '../../lib/i18n';
+import { fs, INTER } from '../../lib/theme';
 
 const icon = (glyph: string) =>
   function TabIcon({ focused }: { focused: boolean }) {
-    return <Text style={{ fontSize: 20, opacity: focused ? 1 : 0.5 }}>{glyph}</Text>;
+    return <Text style={{ fontSize: fs.xl, opacity: focused ? 1 : 0.5 }}>{glyph}</Text>;
   };
 
 export default function TabsLayout() {
@@ -13,7 +14,7 @@ export default function TabsLayout() {
     <Tabs
       // el menú lo pinta NavShell (components/AppNav), visible también en las pantallas anidadas
       tabBar={() => null}
-      screenOptions={{ tabBarActiveTintColor: colors.primary, headerTitleStyle: { fontWeight: '700' } }}
+      screenOptions={{ tabBarActiveTintColor: colors.primary, headerTitleStyle: { fontFamily: INTER['700'], fontWeight: 'normal' } }}
     >
       <Tabs.Screen name="index" options={{ title: t('Gastos'), tabBarIcon: icon('🧾') }} />
       <Tabs.Screen name="events" options={{ title: t('Eventos'), tabBarIcon: icon('🧳') }} />

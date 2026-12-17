@@ -1,5 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '../components/Text';
 import { Analysis, StatTile } from '../components/Analysis';
 import { ExpenseRow } from '../components/ExpenseRow';
 import { Button, Card, colors, Muted, Row, Screen, SectionTitle } from '../components/ui';
@@ -12,6 +13,7 @@ import { shiftMonth } from '../lib/monthlyReport';
 import { emailReport, myMonthlyReport } from '../lib/reportWatch';
 import { useSession } from '../lib/session';
 import { useState } from 'react';
+import { fs } from '../lib/theme';
 
 /** Informe de un mes (por defecto, el anterior): tus gastos y tu parte de los compartidos. */
 export default function ReportScreen() {
@@ -32,7 +34,7 @@ export default function ReportScreen() {
       <Stack.Screen options={{ title: t('Informe de {month}', { month: formatMonth(month) }) }} />
       <Row style={{ justifyContent: 'space-between', marginBottom: 12 }}>
         <Button small kind="secondary" title="‹" accessibilityLabel={t('Mes anterior')} onPress={() => go(-1)} />
-        <Text style={{ fontSize: 18, fontWeight: '700', color: colors.text, textTransform: 'capitalize' }}>{formatMonth(month)}</Text>
+        <Text style={{ fontSize: fs.xl, fontWeight: '700', color: colors.text, textTransform: 'capitalize' }}>{formatMonth(month)}</Text>
         <Button small kind="secondary" title="›" accessibilityLabel={t('Mes siguiente')} disabled={month >= current} onPress={() => go(1)} />
       </Row>
 

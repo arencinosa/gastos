@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '../../components/Text';
 import { Button, Card, Chip, ChipRow, colors, Field, Label, Muted, Row, Screen, SectionTitle } from '../../components/ui';
 import { pickStatementFile, setPendingImport } from '../../lib/bankFiles';
 import { parseStatement } from '../../lib/bankFormats';
@@ -10,6 +11,7 @@ import { newId, store, useScreenStoreVersion } from '../../lib/db';
 import { t } from '../../lib/i18n';
 import { plural } from '../../lib/money';
 import type { BankAccount, BankInstitution } from '../../lib/types';
+import { fs } from '../../lib/theme';
 
 const institutionName = (id: BankInstitution) => (id === 'other' ? t('Otro banco') : institution(id).name);
 
@@ -77,7 +79,7 @@ function AccountCard({ a, imported, onImport }: { a: BankAccount; imported: numb
     <Card>
       <Row style={{ justifyContent: 'space-between' }}>
         <View style={{ flex: 1 }}>
-          <Text style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>
+          <Text style={{ fontSize: fs.lg, fontWeight: '600', color: colors.text }}>
             {a.kind === 'credit' ? '💳 ' : '🏦 '}
             {a.name}
             {a.last4 ? ` ··${a.last4}` : ''}

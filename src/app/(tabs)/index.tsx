@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, SectionList, Text, TextInput, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, SectionList, View } from 'react-native';
+import { Text, TextInput } from '../../components/Text';
 import { Analysis, DeltaText } from '../../components/Analysis';
 import { AssignSheet } from '../../components/AssignSheet';
 import { showHint, showUndo } from '../../components/Hint';
@@ -25,6 +26,7 @@ import { restoreExpense, trashExpenses } from '../../lib/trash';
 import { hasTag, splitTagQuery, tagKey, tagsInUse } from '../../lib/tags';
 import type { Expense } from '../../lib/types';
 import { t } from '../../lib/i18n';
+import { fs, radius } from '../../lib/theme';
 
 /** «⏳ 12,00 $ en camino»: lo que el banco aún no ha confirmado, aparte del total. */
 function PendingLine({ value, currency, onPress }: { value: number; currency: string; onPress: () => void }) {
@@ -34,7 +36,7 @@ function PendingLine({ value, currency, onPress }: { value: number; currency: st
       onPress={onPress}
       accessibilityRole="button"
       accessibilityHint={t('Muestra solo los gastos en camino')}
-      style={{ fontSize: 12, color: colors.muted, fontStyle: 'italic' }}
+      style={{ fontSize: fs.xs, color: colors.muted, fontStyle: 'italic' }}
     >
       {`⏳ ${t('{x} en camino', { x: formatMoney(value, currency) })}`}
     </Text>
@@ -208,7 +210,7 @@ export default function ExpensesScreen() {
             <View style={[styles.card, { flexDirection: 'row', justifyContent: 'space-between' }]}>
               <View>
                 <Text style={styles.muted}>{t('Hoy')}</Text>
-                <Text style={{ fontSize: 20, fontWeight: '700', color: colors.text }}>{formatMoney(todayTotal, base)}</Text>
+                <Text style={{ fontSize: fs.xl, fontWeight: '700', color: colors.text }}>{formatMoney(todayTotal, base)}</Text>
                 <PendingLine value={todayPending} currency={base} onPress={showPending} />
               </View>
               <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 }}>
@@ -216,12 +218,12 @@ export default function ExpensesScreen() {
               </View>
               <View style={{ alignItems: 'flex-end' }}>
                 <Text style={styles.muted}>{t('Este mes')}</Text>
-                <Text style={{ fontSize: 20, fontWeight: '700', color: colors.text }}>{formatMoney(monthTotal, base)}</Text>
+                <Text style={{ fontSize: fs.xl, fontWeight: '700', color: colors.text }}>{formatMoney(monthTotal, base)}</Text>
                 <PendingLine value={monthPending} currency={base} onPress={showPending} />
                 {prevTotal > 0 ? (
                   <View style={{ flexDirection: 'row', gap: 4, alignItems: 'baseline' }}>
                     <DeltaText delta={deltaOf(round2(monthTotal + monthPending), prevTotal)} />
-                    <Text style={{ fontSize: 12, color: colors.muted }}>{t('vs. {range}', { range: prevLabel })}</Text>
+                    <Text style={{ fontSize: fs.xs, color: colors.muted }}>{t('vs. {range}', { range: prevLabel })}</Text>
                   </View>
                 ) : null}
               </View>
@@ -439,7 +441,7 @@ export default function ExpensesScreen() {
             right: 96,
             bottom: 24,
             padding: 12,
-            borderRadius: 12,
+            borderRadius: radius.md,
             backgroundColor: colors.text,
           }}
         >

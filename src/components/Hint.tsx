@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from './Text';
 import { t } from '../lib/i18n';
-import { colors } from '../lib/theme';
+import { colors, fs, radius } from '../lib/theme';
 
 /**
  * Explicación breve de un ícono: tocarlo muestra el texto abajo durante unos
@@ -57,11 +58,11 @@ export function HintHost() {
           borderColor: colors.toastBorder,
           paddingHorizontal: 14,
           paddingVertical: 8,
-          borderRadius: 10,
+          borderRadius: radius.md,
           maxWidth: 480,
         }}
       >
-        <Text style={{ color: '#fff', fontSize: 14, textAlign: 'center', flexShrink: 1 }}>{hint.text}</Text>
+        <Text style={{ color: '#fff', fontSize: fs.md, textAlign: 'center', flexShrink: 1 }}>{hint.text}</Text>
         {undo ? (
           <Pressable
             accessibilityRole="button"
@@ -71,7 +72,7 @@ export function HintHost() {
               setHint(null);
             }}
           >
-            <Text style={{ color: '#8AB4FF', fontSize: 14, fontWeight: '700' }}>{t('Deshacer')}</Text>
+            <Text style={{ color: '#8AB4FF', fontSize: fs.md, fontWeight: '700' }}>{t('Deshacer')}</Text>
           </Pressable>
         ) : null}
       </View>

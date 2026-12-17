@@ -1,5 +1,5 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { Text } from 'react-native';
+import { Text } from '../components/Text';
 import { ExpenseSections } from '../components/ExpenseSections';
 import { Card, colors, Muted, Screen } from '../components/ui';
 import { dimensionKey, filterExpenses, isIncome, scopeValue, type Dimension, type Scope } from '../lib/balances';
@@ -9,6 +9,7 @@ import { store, useScreenStoreVersion } from '../lib/db';
 import { eventAmount, eventCurrency, excludedEventIds } from '../lib/events';
 import { formatMoney, plural, round2 } from '../lib/money';
 import { categoryName, t } from '../lib/i18n';
+import { fs } from '../lib/theme';
 
 /**
  * Desglose de una fila de un resumen: los gastos que la forman.
@@ -65,7 +66,7 @@ export default function BreakdownScreen() {
     <Screen>
       <Stack.Screen options={{ title: p.label || t('Desglose') }} />
       <Card>
-        <Text style={{ fontSize: 24, fontWeight: '800', color: colors.text }}>{formatMoney(total, cur)}</Text>
+        <Text style={{ fontSize: fs.xxl, fontWeight: '800', color: colors.text }}>{formatMoney(total, cur)}</Text>
         <Muted>
           {plural(list.length, 'gasto', 'gastos')}
           {context ? ` · ${context}` : ''}

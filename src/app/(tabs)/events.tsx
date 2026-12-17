@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from '../../components/Text';
 import { Fab } from '../../components/Fab';
 import { Card, colors, Muted, Screen, SectionTitle } from '../../components/ui';
 import { formatRange, localDay } from '../../lib/dates';
@@ -8,6 +9,7 @@ import { eventAmount, eventCurrency, eventStatus, type EventStatus } from '../..
 import { flagFor } from '../../lib/places';
 import { formatMoney, plural, round2 } from '../../lib/money';
 import { t } from '../../lib/i18n';
+import { fs } from '../../lib/theme';
 
 const STATUS_LABEL: Record<EventStatus, string> = { active: 'En curso', upcoming: 'Próximos', past: 'Pasados' };
 
@@ -45,12 +47,12 @@ export default function EventsScreen() {
                   <Pressable key={ev.id} onPress={() => router.push(`/event/${ev.id}`)}>
                     <Card>
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                        <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text, flex: 1 }}>
+                        <Text style={{ fontSize: fs.lg, fontWeight: '700', color: colors.text, flex: 1 }}>
                           {ev.icon ? `${ev.icon} ` : ''}
                           {ev.name}
                           {ev.group_id ? ' 👥' : ''}
                         </Text>
-                        <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text }}>
+                        <Text style={{ fontSize: fs.lg, fontWeight: '700', color: colors.text }}>
                           {formatMoney(round2(t?.total ?? 0), eventCurrency(ev, base))}
                         </Text>
                       </View>

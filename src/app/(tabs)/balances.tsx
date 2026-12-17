@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from '../../components/Text';
 import { DateField } from '../../components/DateField';
 import { Trends } from '../../components/Trends';
 import { GoalsSummary } from '../../components/Goals';
@@ -23,6 +24,7 @@ import { store, useScreenStoreVersion } from '../../lib/db';
 import { formatMoney, plural } from '../../lib/money';
 import { categoryName, t } from '../../lib/i18n';
 import { describeTrends, summarizeTrends } from '../../lib/trends';
+import { fs } from '../../lib/theme';
 
 type Period = 'month' | 'last_month' | 'last30' | 'year' | 'all' | 'custom';
 
@@ -113,7 +115,7 @@ export default function BalancesScreen() {
         accessibilityRole="button"
         style={({ pressed }) => [styles.card, { flexDirection: 'row', alignItems: 'center', gap: 10, opacity: pressed ? 0.7 : 1 }]}
       >
-        <Text style={{ fontSize: 20 }}>🗓️</Text>
+        <Text style={{ fontSize: fs.xl }}>🗓️</Text>
         <Text style={{ flex: 1, color: colors.text, fontWeight: '600' }}>{t('Informes mensuales')}</Text>
         <Text style={{ color: colors.primary }}>{t('Ver todos')} ›</Text>
       </Pressable>
@@ -181,7 +183,7 @@ export default function BalancesScreen() {
       </Card>
 
       <Card>
-        <Text style={{ fontSize: 28, fontWeight: '800', color: colors.text }}>{formatMoney(result.total, base)}</Text>
+        <Text style={{ fontSize: fs.title, fontWeight: '800', color: colors.text }}>{formatMoney(result.total, base)}</Text>
         <Muted>
           {plural(result.count, 'gasto', 'gastos')}
           {average != null ? ` · ${t('promedio {x} por día ({n})', { x: formatMoney(average, base), n: plural(periodDays, 'día', 'días') })}` : ''}
@@ -260,7 +262,7 @@ function ProjectionCard() {
   return (
     <Pressable onPress={() => router.push('/projection')} accessibilityRole="button" style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
       <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Text style={{ fontSize: 24 }}>📈</Text>
+        <Text style={{ fontSize: fs.xxl }}>📈</Text>
         <View style={{ flex: 1 }}>
           <Text style={{ fontWeight: '700', color: colors.text }}>{t('Proyección')}</Text>
           <Muted>
@@ -269,7 +271,7 @@ function ProjectionCard() {
               : t('Cuánto gastarás según tus patrones semanales, mensuales y anuales')}
           </Muted>
         </View>
-        <Text style={{ color: colors.muted, fontSize: 18 }}>›</Text>
+        <Text style={{ color: colors.muted, fontSize: fs.xl }}>›</Text>
       </Card>
     </Pressable>
   );

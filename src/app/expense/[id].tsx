@@ -1,6 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, Switch, Text, TextInput, View } from 'react-native';
+import { Pressable, Switch, View } from 'react-native';
+import { Text, TextInput } from '../../components/Text';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { DateField } from '../../components/DateField';
 import { duplicateReasonText } from '../../components/DuplicateReason';
@@ -29,6 +30,7 @@ import { frequencyLabel, generateRecurring, RECURRENCE_OPTIONS, templateFrom } f
 import { restoreExpense, trashExpense } from '../../lib/trash';
 import type { Category, Expense, ExpenseTemplate, Place, RecurringFrequency } from '../../lib/types';
 import { categoryName, t } from '../../lib/i18n';
+import { fs } from '../../lib/theme';
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
@@ -655,7 +657,7 @@ export default function ExpenseForm() {
           onBlur={() => setTimeout(() => setNameFocused(false), 200)}
           placeholder={t('Ej. Cena en Trastevere, Metro, Hotel en Roma')}
           autoFocus={isNew && !params.scan}
-          style={{ fontSize: 18 }}
+          style={{ fontSize: fs.xl }}
         />
         {nameSuggestions.length ? (
           <View style={{ marginTop: -6, marginBottom: 12 }}>
@@ -678,7 +680,7 @@ export default function ExpenseForm() {
             placeholderTextColor={colors.muted}
             keyboardType="decimal-pad"
             inputMode="decimal"
-            style={[styles.input, { fontSize: 28, fontWeight: '700', paddingVertical: 10, flex: 1, minWidth: 0, width: 0 }]}
+            style={[styles.input, { fontSize: fs.title, fontWeight: '700', paddingVertical: 10, flex: 1, minWidth: 0, width: 0 }]}
           />
           <CurrencyPicker
             value={currency}
@@ -704,7 +706,7 @@ export default function ExpenseForm() {
                 placeholderTextColor={colors.muted}
                 keyboardType="decimal-pad"
                 inputMode="decimal"
-                style={[styles.input, { paddingVertical: 6, width: 120, fontSize: 14 }]}
+                style={[styles.input, { paddingVertical: 6, width: 120, fontSize: fs.md }]}
               />
               <Text style={{ color: colors.text }}>{base}</Text>
             </Row>
@@ -995,8 +997,8 @@ export default function ExpenseForm() {
           accessibilityRole="button"
           style={[styles.input, { flexDirection: 'row', alignItems: 'center', gap: 8 }]}
         >
-          <Text style={{ fontSize: 18 }}>{flagFor(place.country_code, place.country)}</Text>
-          <Text style={{ flex: 1, fontSize: 16, color: placeText ? colors.text : colors.muted }}>
+          <Text style={{ fontSize: fs.xl }}>{flagFor(place.country_code, place.country)}</Text>
+          <Text style={{ flex: 1, fontSize: fs.lg, color: placeText ? colors.text : colors.muted }}>
             {placeText || (locStatus === 'loading' ? t('Obteniendo ubicación…') : t('Elegir lugar'))}
           </Text>
           {placeText ? (
