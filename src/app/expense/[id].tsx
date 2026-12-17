@@ -684,7 +684,12 @@ export default function ExpenseForm() {
         </Card>
       ) : null}
       <Card>
-        <Label>{t('Nombre')}</Label>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <Label>{t('Nombre')}</Label>
+          <View style={{ marginBottom: 6 }}>
+            <DateField compact value={day} onChange={changeDay} accessibilityLabel={t('Fecha')} />
+          </View>
+        </View>
         <Row style={{ marginBottom: 12 }}>
           {/* el ícono de la categoría elegida, como en la lista de gastos */}
           <IconButton
