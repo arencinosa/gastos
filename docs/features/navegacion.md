@@ -8,7 +8,7 @@
 - En **pantallas anchas** (desde 768 px, p. ej. la web en el ordenador o una tableta) el menú es una **barra lateral**.
   Con el botón de arriba (dos flechas a la izquierda y «Solo íconos», o a la derecha con la barra plegada) se alterna entre ver los nombres o solo los íconos; con solo íconos, el
   nombre aparece al pasar el ratón.
-- En el **móvil** el menú va abajo. La flecha pequeña del final (hacia abajo o hacia arriba) alterna igualmente entre nombres e íconos.
+- En el **móvil** el menú va abajo; la pestaña activa lleva una píldora de color detrás del ícono. La flecha pequeña del final (hacia abajo o hacia arriba) alterna igualmente entre nombres e íconos.
   En Android y iOS la barra se esconde mientras el teclado está abierto.
 - La preferencia (nombres o solo íconos) se guarda en cada dispositivo, porque depende del tamaño de la pantalla.
 - La **flecha de volver** aparece siempre en las pantallas anidadas. Si no hay historial (al **recargar la página**

@@ -11,6 +11,7 @@ import type { Expense } from '../lib/types';
 import { ExpenseRow } from './ExpenseRow';
 import { Chip, colors } from './ui';
 import { Glyph, Icon, InlineIcon } from './Icon';
+import { fs, tabularNums } from '../lib/theme';
 
 /** Cómo agrupar a partir del almacén local; `mine` da el importe que suma cada sección. */
 export function storeSortLookups(mine: (e: Expense) => number): SortLookups {
@@ -101,7 +102,7 @@ export function SectionHeader({
 }) {
   const selecting = checked !== undefined;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', paddingTop: 14, paddingBottom: 2 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', paddingTop: 18, paddingBottom: 8, paddingHorizontal: 2 }}>
       <Pressable
         onPress={onFold}
         hitSlop={8}
@@ -120,11 +121,13 @@ export function SectionHeader({
       >
         {prefix}
         {emoji ? <Glyph emoji={emoji} size={16} color={colors.muted} /> : null}
-        <Text style={{ fontWeight: '700', color: colors.text, flex: 1 }} numberOfLines={1}>
+        <Text style={{ fontSize: fs.xs, fontWeight: '600', letterSpacing: 0.6, textTransform: 'uppercase', color: colors.muted, flex: 1 }} numberOfLines={1}>
           {title}
-          {folded ? <Text style={{ fontWeight: '400', color: colors.muted }}> · {plural(count, 'gasto', 'gastos')}</Text> : null}
+          {folded ? (
+            <Text style={{ fontWeight: '400', letterSpacing: 0, textTransform: 'none' }}> · {plural(count, 'gasto', 'gastos')}</Text>
+          ) : null}
         </Text>
-        <Text style={{ color: colors.muted }}>
+        <Text style={[{ fontSize: fs.xs, fontWeight: '500', color: colors.muted }, tabularNums]}>
           {total}
           {pending ? (
             <Text

@@ -60,11 +60,14 @@ export function NavShell({ routes, children }: { routes: StackRoute[]; children:
         style={({ pressed }) => [
           wide ? styles.sideItem : styles.bottomItem,
           wide && !labels && styles.sideItemCompact,
-          selected && styles.itemSelected,
+          // abajo se marca con una píldora detrás del ícono; en la barra lateral, toda la fila
+          selected && wide && styles.itemSelected,
           pressed && styles.pressed,
         ]}
       >
-        <Icon name={tab.icon} size={22} color={selected ? colors.primary : colors.muted} />
+        <View style={wide ? null : [styles.pill, selected && styles.itemSelected]}>
+          <Icon name={tab.icon} size={22} color={selected ? colors.primary : colors.muted} />
+        </View>
         {labels ? (
           <Text
             numberOfLines={1}
@@ -188,8 +191,9 @@ const navStyles = themed((colors) =>
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
   },
-  bottomItem: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, minHeight: 44 },
-  bottomLabel: { fontSize: fs.xs, marginTop: 2 },
+  bottomItem: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 8, paddingBottom: 6, minHeight: 52 },
+  pill: { width: 56, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  bottomLabel: { fontSize: fs.xs, marginTop: 4 },
   bottomToggle: { width: 28, alignItems: 'center', justifyContent: 'center' },
   itemSelected: { backgroundColor: colors.primarySoft },
   pressed: { opacity: 0.6 },
