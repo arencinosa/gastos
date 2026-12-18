@@ -23,7 +23,7 @@ import { expensesToCsv } from '../../lib/csv';
 import { addDays, formatDay, formatRange, formatShortRange, isValidDay, localDay } from '../../lib/dates';
 import { newId, store, useScreenStoreVersion } from '../../lib/db';
 import { EMOJI_SUGGESTIONS } from '../../lib/defaults';
-import { durationSummary, EVENT_KIND_LABEL, PHOTO_FIT_LABEL, photoFit, eventAmount, eventKind, eventKindLabel, eventStatus, eventCurrency, placeKey, placeLabel, placesFromExpenses } from '../../lib/events';
+import { durationSummary, EVENT_KIND_LABEL, PHOTO_FIT_LABEL, photoFit, eventAmount, eventKind, eventKindLabel, eventStatus, eventCurrency, placeKey, placeLabel, placesFromExpenses, samePlace } from '../../lib/events';
 import { Sheet } from '../../components/Sheet';
 import { AutosaveNote } from '../../components/AutosaveNote';
 import { useAutosave, type SaveResult } from '../../lib/autosave';
@@ -157,7 +157,7 @@ function EventPlaces({
   const [editing, setEditing] = useState<number | null>(null);
   const add = (p: Place) => {
     // el mismo lugar puede repetirse con otras fechas (ida y vuelta), pero no dos veces para todo el evento
-    if (places.some((x) => placeKey(x) === placeKey(p) && !x.from && !x.to)) return;
+    if (places.some((x) => samePlace(x, p) && !x.from && !x.to)) return;
     onChange([...places, { ...p, from: null, to: null }]);
     onAdded?.(p);
   };
