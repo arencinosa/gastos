@@ -14,7 +14,9 @@ import {
   unwrapWithRecovery,
   type UserKeysRecord,
 } from './crypto';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { newId, store } from './db';
+import { restorePending, stashPending, unsyncedIn } from './pendingStash';
 import { seedCategoriesIfEmpty as seed, upgradeCategories } from './categories';
 import { refreshGroups } from './groups';
 import { activeKey, groupKey, setActiveKey } from './keyring';
@@ -67,18 +69,15 @@ interface SessionCtx {
   syncNow: () => Promise<void>;
   /**
    * Cierra sesión y borra los datos del dispositivo. Primero sincroniza: si quedan cambios sin subir, no cierra y
-   * devuelve cuántos (con `force` cierra igualmente y se pierden).
+   * devuelve cuántos. Con `pending: 'keep'` cierra y los guarda cifrados para cuando la misma persona vuelva a entrar
+   * (hace falta la cuenta desbloqueada); con `pending: 'discard'` cierra y se pierden.
    */
-  signOut: (opts?: { force?: boolean }) => Promise<SignOutResult>;
+  signOut: (opts?: { pending?: 'keep' | 'discard' }) => Promise<SignOutResult>;
   setBaseCurrency: (c: string) => Promise<void>;
 }
 
-export type SignOutResult = { ok: true } | { pending: number } | { error: string };
-
-/** Cambios del dispositivo que aún no están en la cuenta: filas, fotos y recibos. */
-export function unsyncedCount(): number {
-  return store.pendingCount() + (store.settings.pendingUploads?.length ?? 0);
-}
+/** `canKeep`: se pueden guardar para la próxima vez (la cuenta está desbloqueada). */
+export type SignOutResult = { ok: true } | { pending: number; canKeep: boolean } | { error: string };
 
 const Ctx = createContext<SessionCtx | null>(null);
 
@@ -217,6 +216,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       sub?.data.subscription.unsubscribe();
     };
   }, [syncNow]);
+
+  // cambios que quedaron sin subir al cerrar sesión: al desbloquear la cuenta vuelven como pendientes y se suben
+  const readyKey = keyInfo?.state === 'ready' ? keyInfo : null;
+  useEffect(() => {
+    if (!readyKey?.key) return;
+    void restorePending(store, AsyncStorage, readyKey.userId, readyKey.key)
+      .then((n) => {
+        if (n) void syncNow();
+      })
+      .catch(() => undefined);
+  }, [readyKey, syncNow]);
 
   const activateKey = useCallback(async (uid: string, mk: Uint8Array) => {
     await saveAccountKey(uid, mk);
@@ -506,18 +516,23 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(
-    async ({ force = false }: { force?: boolean } = {}): Promise<SignOutResult> => {
+    async ({ pending: mode }: { pending?: 'keep' | 'discard' } = {}): Promise<SignOutResult> => {
       if (!supabase) return { ok: true };
-      if (!force) {
+      if (!mode) {
         // antes de borrar el dispositivo se sube lo pendiente; si no se puede, no se cierra sin avisar
         await syncNow().catch(() => undefined);
-        const pending = unsyncedCount();
-        if (pending) return { pending };
+        const pending = unsyncedIn(store);
+        if (pending) return { pending, canKeep: !!activeKey() };
       }
       signingOut.current = true;
       try {
         // una sincronización en curso escribiría filas después de borrarlas
         await syncRun.current?.catch(() => undefined);
+        if (mode === 'keep') {
+          const me = activeKey();
+          if (!me) return { error: t('Desbloquea la cuenta para guardar los cambios pendientes.') };
+          await stashPending(store, AsyncStorage, me.userId, me.key);
+        }
         const { error } = await supabase.auth.signOut();
         if (error) return { error: t('No se pudo cerrar sesión: {e}', { e: translateAuthError(error.message) }) };
         if (userId) await deleteAccountKey(userId);
