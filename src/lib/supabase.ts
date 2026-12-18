@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
+import { fetchWithTimeout } from './fetchTimeout';
 
 // Proyecto de Supabase por defecto. La clave "publishable" es pública por diseño
 // (la seguridad la dan las políticas RLS); se puede sobrescribir con .env.
@@ -27,6 +28,8 @@ export const linkErrorFromUrl = hashParams.get('error_description') || hashParam
 export const supabase: SupabaseClient | null =
   url && key
     ? createClient(url, key, {
+        // sin límite, una red que no responde deja la sincronización colgada para siempre
+        global: { fetch: fetchWithTimeout(45_000) },
         auth: {
           storage: AsyncStorage,
           autoRefreshToken: true,

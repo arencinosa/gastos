@@ -1,3 +1,4 @@
+import { SignOutButton } from './SignOutButton';
 import { useEffect, useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Switch, View } from 'react-native';
 import { Text } from './Text';
@@ -213,7 +214,7 @@ export function LoginScreen() {
 
 /** Hay sesión pero este dispositivo no tiene la clave: se pide la contraseña. */
 export function UnlockScreen() {
-  const { unlock, unlockWithBiometrics, signOut, session, keyState, syncError } = useSession();
+  const { unlock, unlockWithBiometrics, session, keyState, syncError } = useSession();
   const { bio, refreshBio } = useBioLogin();
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -248,7 +249,7 @@ export function UnlockScreen() {
       <Message msg={error || syncError ? { text: (error ?? syncError)!, error: true } : null} />
       <Button title={busy ? t('Descifrando…') : t('Desbloquear')} onPress={go} disabled={busy || !password} />
       <View style={{ height: 8 }} />
-      <Button kind="secondary" title={t('Cerrar sesión')} onPress={() => void signOut()} />
+      <SignOutButton />
     </Shell>
   );
 }

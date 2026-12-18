@@ -29,6 +29,7 @@ import ChevronsLeftIcon from 'lucide-react-native/icons/chevrons-left';
 import ChevronsRightIcon from 'lucide-react-native/icons/chevrons-right';
 import CircleSlashIcon from 'lucide-react-native/icons/circle-slash';
 import CoffeeIcon from 'lucide-react-native/icons/coffee';
+import CopyIcon from 'lucide-react-native/icons/copy';
 import CreditCardIcon from 'lucide-react-native/icons/credit-card';
 import DramaIcon from 'lucide-react-native/icons/drama';
 import EyeIcon from 'lucide-react-native/icons/eye';
@@ -81,6 +82,7 @@ import UsersIcon from 'lucide-react-native/icons/users';
 import UtensilsIcon from 'lucide-react-native/icons/utensils';
 import WashingMachineIcon from 'lucide-react-native/icons/washing-machine';
 import WineIcon from 'lucide-react-native/icons/wine';
+import LogOutIcon from 'lucide-react-native/icons/log-out';
 import XIcon from 'lucide-react-native/icons/x';
 import BeerIcon from 'lucide-react-native/icons/beer';
 import CarTaxiFrontIcon from 'lucide-react-native/icons/car-taxi-front';
@@ -124,6 +126,7 @@ const ICONS = {
   eyeOff: EyeOffIcon,
   x: XIcon,
   check: CheckIcon,
+  copy: CopyIcon,
   undo: Undo2Icon,
   arrowUp: ArrowUpIcon,
   arrowDown: ArrowDownIcon,
@@ -159,6 +162,7 @@ const ICONS = {
   graduationCap: GraduationCapIcon,
   presentation: PresentationIcon,
   trophy: TrophyIcon,
+  logOut: LogOutIcon,
 } satisfies Record<string, ComponentType<LucideProps>>;
 
 export type IconName = keyof typeof ICONS;

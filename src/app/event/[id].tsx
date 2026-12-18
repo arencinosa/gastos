@@ -38,6 +38,7 @@ import { EVENT_KINDS, PHOTO_FITS, type EventKind, type PhotoFit, type Place, typ
 import { t } from '../../lib/i18n';
 import { fs, radius } from '../../lib/theme';
 import { CategoryBadge, EVENT_KIND_ICONS, iconForEmoji, InlineIcon } from '../../components/Icon';
+import { userError } from '../../lib/userError';
 
 const PHOTO_FIT_HINT: Record<PhotoFit, string> = {
   cover: 'Llena el recuadro y recorta lo que sobra.',
@@ -293,7 +294,7 @@ function EventForm({
         }
       }
     } catch (e) {
-      return fail(e instanceof Error ? e.message : String(e));
+      return fail(userError(e));
     }
     const data = {
       name: name.trim(),

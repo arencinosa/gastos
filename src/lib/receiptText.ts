@@ -249,7 +249,8 @@ function tidyCity(s: string): string | null {
   return c === c.toUpperCase() ? c.toLowerCase().replace(/(^|[\s'-])\p{L}/gu, (m) => m.toUpperCase()) : c;
 }
 
-function findCurrency(text: string, country: string | null, hints: TextHints): string {
+/** Moneda del recibo; null si nada la indica, para que el formulario la deduzca del lugar. */
+function findCurrency(text: string, country: string | null, hints: TextHints): string | null {
   const code = /\b(CAD|USD|EUR|GBP|MXN|CHF|JPY|AUD)\b/.exec(text);
   if (code) return code[1];
   if (/\b(CA\$|C\$|CDN\$?)/.test(text)) return 'CAD';
@@ -263,7 +264,7 @@ function findCurrency(text: string, country: string | null, hints: TextHints): s
   const dollar = /\d\s?\$|\$\s?\d/.test(text);
   if (euro && !dollar) return 'EUR';
   if (/£\s?\d|\d\s?£/.test(text) && !dollar) return 'GBP';
-  return currencyForCountry(hints.countryCode) ?? hints.baseCurrency;
+  return currencyForCountry(hints.countryCode);
 }
 
 /* --------------------------------- fecha ---------------------------------- */

@@ -10,6 +10,7 @@ import { t } from '../lib/i18n';
 import { fs } from '../lib/theme';
 import { Icon } from './Icon';
 import { countryName } from '../lib/placeNames';
+import { userError } from '../lib/userError';
 
 export function placeFromGeo(g: NonNullable<Awaited<ReturnType<typeof currentPlace>>>): Place {
   return {
@@ -55,7 +56,7 @@ export function PlacePicker({
         })
         .catch((e: unknown) => {
           if (cancelled) return;
-          setErrorText(e instanceof Error ? e.message : String(e));
+          setErrorText(userError(e));
           setStatus('error');
         });
     }, 500);
