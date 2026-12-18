@@ -1,5 +1,5 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Platform, Pressable, Share, View } from 'react-native';
 import { Text } from '../../components/Text';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
@@ -46,6 +46,8 @@ export default function GroupScreen() {
   const [error, setError] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  // una confirmación pendiente («Confirmar: salir del grupo») no sobrevive a salir de la pantalla
+  useFocusEffect(useCallback(() => () => setConfirm(null), []));
 
   if (!group)
     return (
@@ -79,8 +81,9 @@ export default function GroupScreen() {
 
   const markPaid = (tr: Transfer) => {
     const base = store.settings.baseCurrency;
+    const id = newId();
     store.insert('expenses', {
-      id: newId(),
+      id,
       group_id: group.id,
       name: t('Pago para saldar deudas'),
       paid_by: tr.from,
@@ -104,6 +107,8 @@ export default function GroupScreen() {
       source: 'manual',
     });
     void fillMissingRates(store).catch(() => undefined);
+    setConfirm(null);
+    showUndo(t('Pago registrado'), () => trashExpense(store, id));
   };
 
   const share = (code: string) => {
@@ -178,7 +183,17 @@ export default function GroupScreen() {
               {name(tr.from)} → {name(tr.to)}: <Text style={{ fontWeight: '700' }}>{formatMoney(tr.amount, cur)}</Text>
             </Text>
             <View style={{ alignSelf: 'flex-start', marginTop: 4 }}>
-              <Button small kind="secondary" title={t('Marcar como pagado')} onPress={() => markPaid(tr)} />
+              {/* registrar un pago cambia los saldos de todos: se confirma con un segundo toque */}
+              <Button
+                small
+                kind="secondary"
+                title={
+                  confirm === `pay:${tr.from}:${tr.to}`
+                    ? t('Confirmar: {a} pagó {x} a {b}', { a: name(tr.from), x: formatMoney(tr.amount, cur), b: name(tr.to) })
+                    : t('Marcar como pagado')
+                }
+                onPress={() => (confirm === `pay:${tr.from}:${tr.to}` ? markPaid(tr) : setConfirm(`pay:${tr.from}:${tr.to}`))}
+              />
             </View>
           </View>
         ))}
@@ -196,6 +211,8 @@ export default function GroupScreen() {
                 <Text style={{ color: colors.text, fontWeight: '600' }}>{formatMoney(p.amount, p.currency)}</Text>
                 <Pressable
                   hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={confirm === p.id ? t('Confirmar: borrar el pago') : t('Borrar el pago')}
                   onPress={() => {
                     if (confirm !== p.id) return setConfirm(p.id);
                     trashExpense(store, p.id);
@@ -342,7 +359,8 @@ export default function GroupScreen() {
           {(balance.net.get(me ?? '') ?? 0) !== 0
             ? `${t('Aún tienes saldo pendiente en este grupo.')} `
             : ''}
-          {t('Al salir dejarás de ver los gastos y eventos del grupo en tus dispositivos.')}</Muted>
+          {t('Al salir dejarás de ver los gastos y eventos del grupo en tus dispositivos.')}
+          {group.members.length <= 1 ? ` ${t('Eres el único miembro: el grupo se borrará y sus invitaciones dejarán de valer.')}` : ''}</Muted>
       ) : null}
     </Screen>
   );
