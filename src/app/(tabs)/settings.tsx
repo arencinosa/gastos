@@ -29,6 +29,7 @@ import { trashItems } from '../../lib/trash';
 import { Icon, LIST_FIELD_ICONS } from '../../components/Icon';
 import { AutosaveNote } from '../../components/AutosaveNote';
 import { useAutosave, type SaveResult } from '../../lib/autosave';
+import { userError } from '../../lib/userError';
 
 export default function SettingsScreen() {
   useScreenStoreVersion();
@@ -287,7 +288,7 @@ function DisplayName({ userId }: { userId: string | null }) {
       setError(null);
       return true;
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(userError(e));
       return false;
     }
   };

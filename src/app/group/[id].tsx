@@ -23,6 +23,7 @@ import { useAutosave, type SaveResult } from '../../lib/autosave';
 import { restoreExpense, trashExpense } from '../../lib/trash';
 import { fs } from '../../lib/theme';
 import { Icon, InlineIcon } from '../../components/Icon';
+import { userError } from '../../lib/userError';
 
 /**
  * Enlace de invitación a la versión web (el código va tras "#" y no llega al servidor).
@@ -60,7 +61,7 @@ export default function GroupScreen() {
     try {
       await fn();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(userError(e));
     } finally {
       setBusy(false);
     }
@@ -367,7 +368,7 @@ function EditGroup({ group, onDone, onSaved }: { group: GroupInfo; onDone: () =>
       setError(null);
       return true;
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(userError(e));
       return false;
     }
   };

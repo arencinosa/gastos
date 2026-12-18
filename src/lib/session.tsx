@@ -33,6 +33,7 @@ import { readBioLogin, saveBioLogin, forgetBioLogin } from './bioLogin';
 import type { BioAfterPassword } from './bioChoice';
 import { fastScrypt } from './kdf';
 import { signOutDevice } from './signOutDevice';
+import { userError } from './userError';
 
 /** scrypt de la contraseña, en la WebView en el móvil (ver kdf.ts). */
 const deriveMaster = (email: string, password: string) => deriveMasterWith(email, password, KDF_PARAMS, fastScrypt);
@@ -98,7 +99,7 @@ function translateAuthError(m: string): string {
   if (/already registered/i.test(m)) return t('Ese correo ya tiene cuenta.');
   if (/email not confirmed/i.test(m)) return t('Confirma tu correo antes de entrar.');
   if (/rate limit/i.test(m)) return t('Demasiados intentos. Espera unos minutos.');
-  return m;
+  return userError(m);
 }
 
 async function fetchKeys(userId: string): Promise<UserKeysRecord | null> {
@@ -169,7 +170,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setLastSyncAt(new Date());
     } catch (e) {
       setSyncState('error');
-      setSyncError(e instanceof Error ? e.message : String(e));
+      setSyncError(userError(e));
     } finally {
       syncing.current = false;
     }
@@ -262,7 +263,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       } else setKeyInfo({ userId, state: 'locked', key: null });
     })().catch((e) => {
       if (cancelled) return;
-      setSyncError(e instanceof Error ? e.message : String(e));
+      setSyncError(userError(e));
       setKeyInfo({ userId, state: 'locked', key: null });
     });
     return () => {
@@ -297,7 +298,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       // tras descargar las categorías de la cuenta, se actualiza el juego por defecto
       if (store.settings.userId === userId && store.all('categories').length && upgradeCategories(store, newId))
         await syncNow();
-    })().catch((e) => setSyncError(String(e)));
+    })().catch((e) => setSyncError(userError(e)));
     return () => {
       keyFor.current = () => null;
       setActiveKey(null, null);
