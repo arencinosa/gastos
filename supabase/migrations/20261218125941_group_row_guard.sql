@@ -41,6 +41,7 @@ declare
   t text;
 begin
   foreach t in array array['categories', 'merchants', 'events', 'expenses'] loop
+    execute format('drop trigger if exists %1$s_guard_group_row on public.%1$I', t);
     execute format(
       'create trigger %1$s_guard_group_row before update on public.%1$I for each row execute function public.guard_group_row()',
       t
@@ -68,6 +69,7 @@ begin
 end;
 $$;
 
+drop trigger if exists group_members_close_empty on public.group_members;
 create trigger group_members_close_empty
 after delete on public.group_members
 for each row execute function public.close_empty_group();
