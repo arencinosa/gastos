@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { SelectField } from '../../components/SelectField';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, RefreshControl, SectionList, StyleSheet, View } from 'react-native';
+import { Pressable, SectionList, StyleSheet, View } from 'react-native';
 import { Text } from '../../components/Text';
 import { Analysis, DeltaText } from '../../components/Analysis';
 import { AssignSheet } from '../../components/AssignSheet';
@@ -11,7 +11,7 @@ import { ExpenseRow } from '../../components/ExpenseRow';
 import { FoldAllButton, hiddenBySort, SectionHeader, sectionAmounts, sectionTitle, storeSortLookups, useFolded } from '../../components/ExpenseSections';
 import { Fab } from '../../components/Fab';
 import { SyncBadge } from '../../components/SyncBadge';
-import { Button, colors, EmptyState, GroupedRow, SearchField, styles } from '../../components/ui';
+import { Button, colors, EmptyState, GroupedRow, SearchField, styles, SyncRefresh } from '../../components/ui';
 import { Icon, InlineIcon } from '../../components/Icon';
 import { scopeValue, type Scope } from '../../lib/balances';
 import { previousMonthRange, deltaOf } from '../../lib/compare';
@@ -20,7 +20,6 @@ import { excludedEventIds, hiddenEventIds } from '../../lib/events';
 import { buildSections, LIST_SORTS, type ListSort } from '../../lib/listSort';
 import { setSyncedPrefs } from '../../lib/prefs';
 import { store, useScreenStoreVersion } from '../../lib/db';
-import { useSession } from '../../lib/session';
 import { formatMoney, plural, round2 } from '../../lib/money';
 import { myShareIn } from '../../lib/splits';
 import { expandSpread } from '../../lib/spread';
@@ -88,8 +87,6 @@ export default function ExpensesScreen() {
   };
   // mes que se mira: el resumen, el análisis y la lista son de ese mes
   const [month, setMonth] = useState(() => localMonth(new Date()));
-  const [refreshing, setRefreshing] = useState(false);
-  const { syncNow } = useSession();
   // selección de varios gastos para pasarlos a un evento o a un grupo
   const [selected, setSelected] = useState<Set<string> | null>(null);
   const [assignMode, setAssignMode] = useState<'event' | 'group' | null>(null);
@@ -444,16 +441,7 @@ export default function ExpensesScreen() {
           )
         }
         stickySectionHeadersEnabled={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={async () => {
-              setRefreshing(true);
-              await syncNow();
-              setRefreshing(false);
-            }}
-          />
-        }
+        refreshControl={<SyncRefresh />}
       />
       {selecting ? (
         <View
