@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { computeBalance, filterExpenses } from '../balances';
-import { expensesToCsv } from '../csv';
+import { csvCell, expensesToCsv } from '../csv';
 import { addDays, combineLocal, isValidDay, localDay } from '../dates';
 import { suggestEvent } from '../events';
 import { mergeRow } from '../merge';
@@ -110,6 +110,21 @@ describe('csv', () => {
     expect(csv.startsWith('﻿fecha,hora,nombre,importe')).toBe(true);
     expect(csv).toContain('"cena, ""rica""\nsí"');
     expect(csv.split('\r\n')[1].startsWith('2026-03-10,11:00,,10.00,CAD,1,10.00,CAD')).toBe(true);
+  });
+  it('los textos que parecen fórmulas se exportan como texto; los importes negativos, como números', () => {
+    const l = { categories: new Map(), merchants: new Map(), events: new Map() };
+    const csv = expensesToCsv(
+      [exp('x1', { name: '=HYPERLINK("http://x","clic")', note: '+1+2', merchant_name: '@SUM(A1)', amount: -12.5, amount_base: -12.5 })],
+      l,
+    );
+    const row = csv.split('\r\n')[1];
+    expect(row).toContain(`"'=HYPERLINK(""http://x"",""clic"")"`);
+    expect(row).toContain(",'+1+2,");
+    expect(row).toContain(",'@SUM(A1),");
+    expect(row).toContain(',-12.50,CAD,');
+    expect(csvCell('-cena')).toBe("'-cena");
+    expect(csvCell('-3.5')).toBe('-3.5');
+    expect(csvCell('\tx')).toBe("'\tx");
   });
 });
 
