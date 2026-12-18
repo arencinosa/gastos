@@ -258,6 +258,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (newAccount.current) {
         newAccount.current = false;
         seedCategoriesIfEmpty();
+        // una cuenta nueva empieza en su moneda principal, no en la última usada en este dispositivo
+        store.setSettings({ lastCurrency: undefined });
       }
       const { data } = await supabase.from('profiles').select('base_currency, display_name').eq('id', userId).maybeSingle();
       if (data?.base_currency) store.setSettings({ baseCurrency: data.base_currency });

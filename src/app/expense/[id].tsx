@@ -208,7 +208,7 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
   const draft = group
     ? (splitDraft ?? draftFromSplit(existing?.group_id === group.id ? existing.split : null, group))
     : null;
-  // Moneda: la elegida; si no, la del evento; si no, la última usada.
+  // Moneda: la elegida; si no, la del evento; si no, la última usada; si no, la principal.
   const currency = chosenCurrency ?? eventCur ?? store.settings.lastCurrency ?? base;
 
   // Tipo de cambio de la fecha del gasto (caché local o Frankfurter).
