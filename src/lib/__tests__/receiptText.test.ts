@@ -214,6 +214,10 @@ describe('moneda, fecha y dirección del recibo', () => {
     expect(parseReceiptText('SHOP\nCalle Mayor 12\n28013 Madrid\nNIF B12345678\nTotal 12,00 €', ca).currency).toBe('EUR');
   });
 
+  it('sin nada que indique la moneda ni lugar conocido, no la decide el recibo', () => {
+    expect(parseReceiptText('X\nTotal 9.99', { today: '2026-12-15', baseCurrency: 'CAD' }).currency).toBeNull();
+  });
+
   it('con «$» junto a los importes y sin país, la moneda del usuario', () => {
     expect(parseReceiptText('X\nTotal 9,99 €\nVisa $9.99', ca).currency).toBe('CAD');
   });
