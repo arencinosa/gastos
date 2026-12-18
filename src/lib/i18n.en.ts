@@ -88,6 +88,7 @@ export const EN: Record<string, string> = {
   "Conéctate a internet y vuelve a intentarlo. Para guardarlos hasta la próxima vez, primero desbloquea la cuenta.": "Connect to the internet and try again. To keep them until next time, unlock your account first.",
   "Cerrar sesión de todas formas": "Sign out anyway",
   "Desbloquea la cuenta para guardar los cambios pendientes.": "Unlock your account to keep the pending changes.",
+  "No se pudieron guardar los cambios pendientes: {e}": "Could not keep the pending changes: {e}",
   "Cerrar sesión y perder los cambios": "Sign out and lose the changes",
   "1 cambio pendiente": "1 pending change",
   "Sin conexión. 1 cambio se subirá al reconectar": "Offline. 1 change will upload when you reconnect",

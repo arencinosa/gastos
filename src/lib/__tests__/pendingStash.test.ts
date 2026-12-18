@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { randomBytes } from '@noble/hashes/utils.js';
-import { restorePending, stashPending, unsyncedIn } from '../pendingStash';
+import { restorePending, stashPending, unsyncedIn, type PhotoVault } from '../pendingStash';
 import { LocalStore } from '../store';
 import { exp, MemoryKV } from './helpers';
 
@@ -66,5 +66,36 @@ describe('cerrar sesión de todas formas', () => {
     expect(await restorePending(s, kv, U1, key)).toBe(1);
     expect(s.get('expenses', 'a')?.name).toBe('del servidor');
     expect(s.pending('expenses').map((e) => e.id)).toEqual(['b']);
+  });
+
+  it('las fotos sin subir se guardan cifradas y vuelven a su sitio', async () => {
+    const kv = new MemoryKV();
+    const key = randomBytes(32);
+    const copies = new Map<string, string>();
+    const photos: PhotoVault = {
+      read: async (id) => copies.get(id) ?? null,
+      write: async (id, b64) => void copies.set(id, b64),
+      sealed: new MemoryKV(),
+    };
+    const foto = btoa('recibo de la panadería');
+    copies.set('foto-1', foto);
+    const s = await signedIn(kv, U1);
+    s.setSettings({ pendingUploads: [{ id: 'foto-1', groupId: null }] });
+
+    await stashPending(s, kv, U1, key, photos);
+    await s.reset();
+    copies.clear(); // al cerrar sesión se borran las copias descifradas
+    const sealed = [...(photos.sealed as MemoryKV).data.values()];
+    expect(sealed).toHaveLength(1);
+    expect(sealed[0]).not.toContain(foto);
+
+    // otra clave no la recupera
+    s.setSettings({ userId: U1 });
+    expect(await restorePending(s, kv, U1, randomBytes(32), photos)).toBe(0);
+    expect(copies.size).toBe(0);
+
+    expect(await restorePending(s, kv, U1, key, photos)).toBe(1);
+    expect(copies.get('foto-1')).toBe(foto);
+    expect((photos.sealed as MemoryKV).data.size).toBe(0);
   });
 });

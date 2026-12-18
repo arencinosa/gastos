@@ -88,6 +88,7 @@ export const FR: Record<string, string> = {
   "Conéctate a internet y vuelve a intentarlo. Para guardarlos hasta la próxima vez, primero desbloquea la cuenta.": "Connectez-vous à internet et réessayez. Pour les conserver jusqu'à la prochaine fois, déverrouillez d'abord votre compte.",
   "Cerrar sesión de todas formas": "Se déconnecter quand même",
   "Desbloquea la cuenta para guardar los cambios pendientes.": "Déverrouillez votre compte pour conserver les modifications en attente.",
+  "No se pudieron guardar los cambios pendientes: {e}": "Impossible de conserver les modifications en attente : {e}",
   "Cerrar sesión y perder los cambios": "Se déconnecter et perdre les modifications",
   "1 cambio pendiente": "1 modification en attente",
   "Sin conexión. 1 cambio se subirá al reconectar": "Hors ligne. 1 modification sera envoyée à la reconnexion",

@@ -22,7 +22,7 @@ import { refreshGroups } from './groups';
 import { activeKey, groupKey, setActiveKey } from './keyring';
 import { deleteAccountKey, loadAccountKey, saveAccountKey } from './keystore';
 import { recoveryFromUrl, supabase } from './supabase';
-import { deletePhoto, flushPendingUploads } from './photos';
+import { clearLocalPhotos, deletePhoto, flushPendingUploads, localPhotos } from './photos';
 import { expireTrash } from './trash';
 import { syncPrefs } from './prefs';
 import { generateRecurring } from './recurring';
@@ -218,17 +218,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, [syncNow]);
 
-  // cambios que quedaron sin subir al cerrar sesión: al desbloquear la cuenta vuelven como pendientes y se suben
-  const readyKey = keyInfo?.state === 'ready' ? keyInfo : null;
-  useEffect(() => {
-    if (!readyKey?.key) return;
-    void restorePending(store, AsyncStorage, readyKey.userId, readyKey.key)
-      .then((n) => {
-        if (n) void syncNow();
-      })
-      .catch(() => undefined);
-  }, [readyKey, syncNow]);
-
   const activateKey = useCallback(async (uid: string, mk: Uint8Array) => {
     await saveAccountKey(uid, mk);
     setKeyInfo({ userId: uid, state: 'ready', key: mk });
@@ -289,13 +278,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     keyFor.current = (row) => (row.group_id ? groupKey(row.group_id) : dataKey);
     setActiveKey(userId, dataKey);
     (async () => {
-      if (store.settings.userId && store.settings.userId !== userId) await store.reset();
+      if (store.settings.userId && store.settings.userId !== userId) {
+        await store.reset();
+        await clearLocalPhotos();
+      }
       if (store.settings.userId !== userId || store.all('categories', true).some((c) => !c.owner_id))
         store.adoptLocalData(userId);
       if (newAccount.current) {
         newAccount.current = false;
         seedCategoriesIfEmpty();
       }
+      // cambios que quedaron sin subir al cerrar sesión: vuelven como pendientes y se suben ahora
+      await restorePending(store, AsyncStorage, userId, dataKey, localPhotos).catch(() => 0);
       const { data } = await supabase.from('profiles').select('base_currency, display_name').eq('id', userId).maybeSingle();
       if (data?.base_currency) store.setSettings({ baseCurrency: data.base_currency });
       if (data) store.setSettings({ displayName: data.display_name ?? null });
@@ -532,7 +526,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         if (mode === 'keep') {
           const me = activeKey();
           if (!me) return { error: t('Desbloquea la cuenta para guardar los cambios pendientes.') };
-          await stashPending(store, AsyncStorage, me.userId, me.key);
+          try {
+            await stashPending(store, AsyncStorage, me.userId, me.key, localPhotos);
+          } catch (e) {
+            return { error: t('No se pudieron guardar los cambios pendientes: {e}', { e: String(e) }) };
+          }
         }
         // solo en este dispositivo: sin conexión también se puede cerrar sesión
         const { error } = await signOutDevice(supabase.auth);
@@ -540,6 +538,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         if (userId) await deleteAccountKey(userId);
         setKeyInfo(null);
         await store.reset();
+        // las copias descifradas de fotos y recibos no se quedan en el dispositivo
+        await clearLocalPhotos();
         return { ok: true };
       } finally {
         signingOut.current = false;
