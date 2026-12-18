@@ -38,6 +38,7 @@ import { IconButton } from '../../components/IconPicker';
 import { NewCategoryForm } from '../../components/NewCategory';
 import { AutosaveNote } from '../../components/AutosaveNote';
 import { useAutosave, type SaveResult } from '../../lib/autosave';
+import { localExpensePlace } from '../../lib/placeNames';
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
@@ -705,9 +706,7 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
       onPress={() => pickCat(categoryId === c.id ? null : c.id)}
     />
   );
-  const placeText = [place.city, place.region && !place.city ? place.region : null, place.country]
-    .filter(Boolean)
-    .join(', ');
+  const placeText = localExpensePlace(place);
   const badgeCat = (categoryId ? store.get('categories', categoryId) : null) ?? (categoryId === existing?.category_id ? existing?.category_snapshot : null);
 
   return (

@@ -88,7 +88,7 @@ describe('el mismo lugar en otro idioma', () => {
       exp('y1', { event_id: 'e3', city: 'Valence', country: 'Espagne', country_code: 'ES', latitude: 39.47, longitude: -0.376 }),
       exp('y2', { event_id: 'e3', city: 'Valencia', country: 'España', country_code: 'ES', latitude: null, longitude: null }),
     ];
-    expect(placesFromExpenses(viaje, gastos).map(placeLabel)).toEqual(['Espagne']);
+    expect(placesFromExpenses(viaje, gastos).map(placeLabel)).toEqual(['España']);
   });
 });
 
@@ -103,6 +103,6 @@ describe('balances por ciudad', () => {
     ];
     const l = { categories: new Map(), merchants: new Map(), events: new Map(), cities: cityGroups(gastos, [viaje]) };
     const rows = computeBalance(gastos, 'city', l).rows.map((r) => [r.label, r.total]);
-    expect(rows).toEqual([['Valencia, España', 35], ['Valence, France', 7]]);
+    expect(rows).toEqual([['Valencia, España', 35], ['Valence, Francia', 7]]);
   });
 });

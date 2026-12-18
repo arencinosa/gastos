@@ -6,6 +6,7 @@ import { placeKey, placeLabel, placeOf, samePlace } from './events';
 import { expandSpread } from './spread';
 import type { Category, Expense, Merchant, Place, TripEvent } from './types';
 import { categoryName, t } from './i18n';
+import { countryName, localExpensePlace } from './placeNames';
 
 export type Dimension =
   | 'day'
@@ -178,14 +179,14 @@ export function dimensionKey(e: Expense, dim: Dimension, l: Lookups): { key: str
     }
     case 'country': {
       const code = resolveCountryCode(e.country_code, e.country);
-      return e.country ? { key: code ?? e.country, label: e.country } : { key: '', label: t('Sin país') };
+      return e.country || code ? { key: code ?? e.country!, label: countryName(code, e.country) ?? code! } : { key: '', label: t('Sin país') };
     }
     case 'city': {
       const same = l.cities?.(e);
       if (same) return { key: same.key, label: same.label };
       const code = resolveCountryCode(e.country_code, e.country);
       return e.city
-        ? { key: `${e.city}|${code ?? e.country ?? ''}`, label: e.country ? `${e.city}, ${e.country}` : e.city }
+        ? { key: `${e.city}|${code ?? e.country ?? ''}`, label: localExpensePlace(e) }
         : { key: '', label: t('Sin ciudad') };
     }
     case 'merchant': {

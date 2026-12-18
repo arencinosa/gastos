@@ -1,4 +1,5 @@
 import { resolveCountryCode } from './countries';
+import { localPlaceLabel, placeId, plainName } from './placeNames';
 import { EVENT_KINDS, PHOTO_FITS, type EventKind, type PhotoFit, type Expense, type Place, type TripEvent } from './types';
 import { t } from './i18n';
 import { plural } from './money';
@@ -145,16 +146,6 @@ export function placeKey(p: Place): string {
   return `${p.kind}|${p.name.toLowerCase()}|${country.toLowerCase()}`;
 }
 
-/** Nombre sin acentos, mayúsculas ni signos, para comparar lugares escritos de distinta forma. */
-function plainName(s: string | null | undefined): string {
-  return (s ?? '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim();
-}
-
 function distanceKm(a: Place, b: Place): number | null {
   if (a.latitude == null || a.longitude == null || b.latitude == null || b.longitude == null) return null;
   const rad = Math.PI / 180;
@@ -180,8 +171,9 @@ const SAME_PLACE_KM: Record<Place['kind'], number> = { city: 25, region: 150, co
 /**
  * Si dos lugares son el mismo aunque se escribieran en otro idioma o con otra
  * grafía («Valencia, España» y «Valence, Espagne»): mismo tipo y país (por su
- * código) y, además, el mismo nombre sin acentos, centros a pocos kilómetros o,
- * si a alguno le faltan coordenadas, nombres casi iguales.
+ * código) y, además, el mismo lugar de OpenStreetMap si ya se conocen los dos,
+ * o el mismo nombre sin acentos, centros a pocos kilómetros o, si a alguno le
+ * faltan coordenadas, nombres casi iguales.
  */
 export function samePlace(a: Place, b: Place): boolean {
   if (a.kind !== b.kind) return false;
@@ -189,6 +181,10 @@ export function samePlace(a: Place, b: Place): boolean {
   const cb = resolveCountryCode(b.country_code, b.country);
   if (ca && cb ? ca !== cb : plainName(a.country) !== plainName(b.country)) return false;
   if (a.kind === 'country') return !!(ca && cb) || plainName(a.name) === plainName(b.name);
+  // ya se sabe qué lugar es cada uno (por sus nombres en OpenStreetMap)
+  const ia = placeId(a);
+  const ib = placeId(b);
+  if (ia && ib) return ia === ib;
   const na = plainName(a.name);
   const nb = plainName(b.name);
   if (na === nb) return true;
@@ -197,9 +193,9 @@ export function samePlace(a: Place, b: Place): boolean {
   return Math.min(na.length, nb.length) >= 5 && editDistance(na, nb) <= 2;
 }
 
+/** «Ciudad, País» en el idioma de la app, se escribiera como se escribiera. */
 export function placeLabel(p: Place): string {
-  if (p.kind === 'country') return p.name;
-  return [p.name, p.country].filter(Boolean).join(', ');
+  return localPlaceLabel(p);
 }
 
 /** Días en que se está en un lugar del evento: los suyos o, si no tiene, los del evento. */

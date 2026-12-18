@@ -9,6 +9,7 @@ import { colors, Muted, styles } from './ui';
 import { t } from '../lib/i18n';
 import { fs } from '../lib/theme';
 import { Icon } from './Icon';
+import { countryName } from '../lib/placeNames';
 
 export function placeFromGeo(g: NonNullable<Awaited<ReturnType<typeof currentPlace>>>): Place {
   return {
@@ -127,7 +128,7 @@ export function PlacePicker({
                 {p.name}
                 <Text style={{ color: colors.muted, fontSize: fs.sm }}>
                   {'  '}
-                  {[t(PLACE_KIND_LABEL[p.kind]), p.kind !== 'region' ? p.region : null, p.kind !== 'country' ? p.country : null]
+                  {[t(PLACE_KIND_LABEL[p.kind]), p.kind !== 'region' ? p.region : null, p.kind !== 'country' ? countryName(p.country_code, p.country) : null]
                     .filter(Boolean)
                     .join(' · ')}
                 </Text>

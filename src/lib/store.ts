@@ -132,6 +132,11 @@ export class LocalStore {
   };
   getVersion = (): number => this.version;
 
+  /** Vuelve a pintar todo sin cambiar datos (p. ej. al llegar nombres de lugares traducidos). */
+  refresh(): void {
+    this.emit();
+  }
+
   private emit() {
     this.version++;
     for (const l of this.listeners) l();
