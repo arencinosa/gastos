@@ -1,3 +1,4 @@
+import { SignOutButton } from '../../components/SignOutButton';
 import { router } from 'expo-router';
 import { SelectField } from '../../components/SelectField';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
@@ -31,7 +32,7 @@ import { useAutosave, type SaveResult } from '../../lib/autosave';
 
 export default function SettingsScreen() {
   useScreenStoreVersion();
-  const { session, localOnly, syncState, lastSyncAt, syncError, syncNow, signOut, setBaseCurrency } = useSession();
+  const { session, localOnly, syncState, lastSyncAt, syncError, syncNow, setBaseCurrency } = useSession();
   const base = store.settings.baseCurrency;
   const pending = store.pendingCount();
   const fields = effectiveListFields(store.settings.listFields, store.settings.listFieldsVersion);
@@ -61,13 +62,15 @@ export default function SettingsScreen() {
                     : lastSyncAt
                       ? t('Sincronizado a las {time}', { time: localTime(lastSyncAt) })
                       : t('Pendiente de sincronizar')}
-              {pending ? ` · ${t('{n} cambios pendientes', { n: pending })}` : ''}
+              {pending ? ` · ${pending === 1 ? t('1 cambio pendiente') : t('{n} cambios pendientes', { n: pending })}` : ''}
             </Muted>
             <DisplayName userId={session?.user.id ?? null} />
             <Row style={{ marginTop: 12 }}>
               <Button small kind="secondary" title={t('Sincronizar ahora')} onPress={() => void syncNow()} />
-              <Button small kind="secondary" title={t('Cerrar sesión')} onPress={() => void signOut()} />
             </Row>
+            <View style={{ marginTop: 8, alignSelf: 'flex-start' }}>
+              <SignOutButton small />
+            </View>
           </>
         )}
       </Card>

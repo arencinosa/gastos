@@ -356,7 +356,9 @@ export class LocalStore {
       this.tables[t] = new Map() as never;
       this.dirty[t] = new Set();
     }
-    this.settings = { ...DEFAULT_SETTINGS, baseCurrency: this.settings.baseCurrency };
+    // se conservan las preferencias del dispositivo: la pantalla de inicio de sesión sigue en el idioma elegido
+    const { baseCurrency, language, theme, navLabels, autoLocation } = this.settings;
+    this.settings = { ...DEFAULT_SETTINGS, baseCurrency, language, theme, navLabels, autoLocation };
     if (this.persistTimer) clearTimeout(this.persistTimer);
     this.persistTimer = null;
     this.changed.clear();

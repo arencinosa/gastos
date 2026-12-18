@@ -4,6 +4,7 @@ import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { Platform } from 'react-native';
 import { fromB64, openBytes, sealBytes, toB64 } from './crypto';
+import { fetchWithTimeout } from './fetchTimeout';
 import { store } from './db';
 import { activeKey, groupKey } from './keyring';
 import { supabase } from './supabase';
@@ -133,7 +134,7 @@ export async function loadPhoto(
   if (!supabase || !key) return null;
   const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(pathFor(ownerId, id, groupId), 60);
   if (error || !data) return null;
-  const res = await fetch(data.signedUrl);
+  const res = await fetchWithTimeout(45_000)(data.signedUrl);
   if (!res.ok) return null;
   const sealed = new Uint8Array(await res.arrayBuffer());
   try {
