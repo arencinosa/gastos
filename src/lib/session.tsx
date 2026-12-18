@@ -288,6 +288,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (newAccount.current) {
         newAccount.current = false;
         seedCategoriesIfEmpty();
+        // una cuenta nueva empieza en su moneda principal, no en la última usada en este dispositivo
+        store.setSettings({ lastCurrency: undefined });
       }
       // cambios que quedaron sin subir al cerrar sesión: vuelven como pendientes y se suben ahora
       await restorePending(store, AsyncStorage, userId, dataKey, localPhotos).catch(() => 0);

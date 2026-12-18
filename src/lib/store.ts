@@ -11,7 +11,12 @@ export type { KV } from './rowStore';
 
 export interface Settings {
   baseCurrency: string;
-  lastCurrency: string;
+  /**
+   * Moneda del último gasto guardado, para proponerla en el siguiente. Se
+   * olvida al cambiar la moneda principal y en una cuenta nueva, para que
+   * un gasto nuevo salga en la moneda principal.
+   */
+  lastCurrency?: string;
   autoLocation: boolean;
   /** Menú de navegación con nombres (true) o solo con íconos; propio de cada dispositivo. */
   navLabels?: boolean;
@@ -77,7 +82,6 @@ export interface Settings {
 
 const DEFAULT_SETTINGS: Settings = {
   baseCurrency: 'CAD',
-  lastCurrency: 'CAD',
   autoLocation: true,
   cursors: {},
   userId: null,
@@ -232,7 +236,11 @@ export class LocalStore {
   }
 
   setSettings(patch: Partial<Settings>): void {
-    this.settings = { ...this.settings, ...patch };
+    const next = { ...this.settings, ...patch };
+    // con otra moneda principal, la última usada ya no sirve de propuesta
+    if (patch.baseCurrency && patch.baseCurrency !== this.settings.baseCurrency && !('lastCurrency' in patch))
+      delete next.lastCurrency;
+    this.settings = next;
     this.schedulePersist('settings');
     this.emit();
   }

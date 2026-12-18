@@ -25,6 +25,7 @@ import { amountInput, formatMoney, parseAmount, toBase } from '../../lib/money';
 import { flagFor, geocodeAddress } from '../../lib/places';
 import { parentHref } from '../../lib/nav';
 import { resolveCountryCode } from '../../lib/countries';
+import { currencyForCountry, proposedCurrency } from '../../lib/currencies';
 import { validateSplit } from '../../lib/splits';
 import { fillMissingRates } from '../../lib/sync';
 import { findTemplate, markTemplateUsed, saveTemplate, sortTemplates, templateShare } from '../../lib/templates';
@@ -209,8 +210,16 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
   const draft = group
     ? (splitDraft ?? draftFromSplit(existing?.group_id === group.id ? existing.split : null, group))
     : null;
-  // Moneda: la elegida; si no, la del evento; si no, la última usada.
-  const currency = chosenCurrency ?? eventCur ?? store.settings.lastCurrency ?? base;
+  // Moneda: la elegida o leída del recibo; si no, la del lugar; si no, la del evento, la última o la principal.
+  // En un gasto ya guardado, la suya (chosenCurrency empieza con ella).
+  const placeCountry = isNew ? resolveCountryCode(place.country_code, place.country) : null;
+  const currency = proposedCurrency({
+    chosen: chosenCurrency,
+    placeCountry,
+    eventCurrency: eventCur,
+    last: store.settings.lastCurrency,
+    base,
+  });
 
   // Tipo de cambio de la fecha del gasto (caché local o Frankfurter).
   const rateKey = currency !== base && isValidDay(day) ? fxKey(day, currency, base) : null;
@@ -855,7 +864,7 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
               setChosenCurrency(c);
               setManualRate(null);
             }}
-            suggested={[eventCur, base, store.settings.lastCurrency, 'USD']}
+            suggested={[currencyForCountry(placeCountry), eventCur, base, store.settings.lastCurrency, 'USD']}
           />
         </Row>
         <Row style={{ marginTop: 10 }}>
