@@ -17,3 +17,19 @@ jobs:
       - run: npx eslint src
       - run: npm test
       - run: npm run build:web
+
+  # Supabase identifica las migraciones solo por su versión: que no se repitan, que las de un PR vayan después de
+  # las de la rama de destino y que ninguna ya fusionada cambie de nombre (scripts/migraciones.mjs, CLAUDE.md)
+  migraciones:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Traer la rama de destino
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.base_ref }}
+        run: git fetch --depth=1 origin "$BASE"
+      - name: Comprobar
+        env:
+          BASE: ${{ github.base_ref }}
+        run: node scripts/migraciones.mjs comprobar ${BASE:+--base "origin/$BASE"}
