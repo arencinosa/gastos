@@ -105,7 +105,7 @@ export default function BalancesScreen() {
 
   const max = Math.max(0, ...result.rows.map((r) => Math.abs(r.total)));
   // gráfico circular de las mismas filas; cada barra lleva el color de su porción
-  const slices = slicesOf(result.rows, result.total, dim);
+  const slices = slicesOf(result.rows, dim);
   const colorOf = sliceColors(slices);
   const openRow = (key: string, label: string) => {
     const range = eventId ? {} : periodRange(period, from, to);
