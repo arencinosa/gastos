@@ -1216,7 +1216,8 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
           />
         </View>
       ) : null}
-      {existing ? (
+      {/* un gasto creado en este formulario ya se quita con «Descartar gasto»: no se repite el botón */}
+      {existing && original ? (
         <View style={{ marginTop: 12 }}>
           <Button kind="danger" title={t('Eliminar gasto')} onPress={remove} />
         </View>
