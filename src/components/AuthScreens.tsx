@@ -1,6 +1,6 @@
 import { SignOutButton } from './SignOutButton';
 import { useEffect, useState, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, Switch, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, Switch, View } from 'react-native';
 import { Text } from './Text';
 import { useSession } from '../lib/session';
 import { Button, Card, Chip, Field, Muted, Row, colors } from './ui';
@@ -67,7 +67,10 @@ function Shell({
       style={{ flex: 1, backgroundColor: colors.bg, justifyContent: 'center', padding: 20, alignItems: 'center' }}
     >
       <View style={{ width: '100%', maxWidth: 440 }}>
-        <Text style={{ fontSize: fs.title, fontWeight: '800', color: colors.text, marginBottom: 4 }}>{title}</Text>
+        <Row style={{ gap: 12, marginBottom: 8 }}>
+          <Image source={require('../../assets/icon.png')} style={{ width: 48, height: 48, borderRadius: 11 }} accessibilityLabel="Gastos" />
+          <Text style={{ flex: 1, fontSize: fs.title, fontWeight: '800', color: colors.text }}>{title}</Text>
+        </Row>
         {subtitle ? <Muted style={{ marginBottom: 20 }}>{subtitle}</Muted> : null}
         <Card>{children}</Card>
         {languages ? <LanguagePicker /> : null}
