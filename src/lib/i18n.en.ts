@@ -642,6 +642,7 @@ export const EN: Record<string, string> = {
   "movimientos": "transactions",
   "por una regla": "from a rule",
   "reembolso": "refund",
+  "reembolsos": "refunds",
   "usada {n} veces": "used {n} times",
   "{n} ya importados antes": "{n} already imported",
   "{n} · último movimiento: {day}": "{n} · latest transaction: {day}",

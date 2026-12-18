@@ -39,10 +39,13 @@ export interface Slice {
 
 /**
  * Porciones del gráfico: las mayores con su color y, si hay muchas, el resto junto
- * en «Otros». Con `all`, todas por separado.
+ * en «Otros». Con `all`, todas por separado. Las filas en negativo (con más
+ * reembolsos que gastos) no tienen porción, y cada porción es su parte de lo
+ * que suman las positivas: así el círculo nunca pasa del 100 %.
  */
-export function slicesOf(rows: BalanceRow[], total: number, dim: Dimension, all = false): Slice[] {
+export function slicesOf(rows: BalanceRow[], dim: Dimension, all = false): Slice[] {
   const positive = rows.filter((r) => r.total > 0);
+  const total = positive.reduce((s, r) => s + r.total, 0);
   // los periodos se leen en orden cronológico
   if (dim === 'day' || dim === 'week' || dim === 'month') positive.sort((a, b) => a.key.localeCompare(b.key));
   const max = all ? positive.length : positive.length > MAX_SLICES + 1 ? MAX_SLICES : MAX_SLICES + 1;
@@ -181,7 +184,9 @@ export function Analysis({
   // «Otros» se despliega en sus porciones al tocarlo
   const [expanded, setExpanded] = useState(false);
   const result = computeBalance(expenses, dim, lookups, filter, valueOf);
-  const slices = slicesOf(result.rows, result.total, dim, expanded);
+  const slices = slicesOf(result.rows, dim, expanded);
+  // filas con más reembolsos que gastos: sin porción, pero en la leyenda para que cuadre el total
+  const negative = result.rows.filter((r) => r.total < 0);
   // tocar una porción o su fila: abrir su desglose, o desplegar «Otros»
   const act = (s: Slice) => (s.other ? setExpanded(true) : onOpen?.(dim, s.row.key, s.row.label));
   const prev = compare ? computeBalance(expenses, dim, lookups, compare.filter, valueOf) : null;
@@ -239,6 +244,28 @@ export function Analysis({
                       ) : onOpen ? (
                         <Text style={{ color: colors.muted }}>{' ›'}</Text>
                       ) : null}
+                    </Text>
+                  </Pressable>
+                ))}
+                {negative.map((r) => (
+                  <Pressable
+                    key={r.key}
+                    disabled={!onOpen}
+                    onPress={() => onOpen?.(dim, r.key, r.label)}
+                    style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', paddingVertical: 6, gap: 8, opacity: pressed ? 0.6 : 1 })}
+                  >
+                    {r.icon && dim !== 'country' ? (
+                      <Glyph emoji={r.icon} size={16} color={colors.muted} />
+                    ) : (
+                      <View style={{ width: 12, height: 12, margin: 2, borderRadius: radius.xs, borderWidth: 1, borderColor: colors.muted }} />
+                    )}
+                    <Text style={{ flex: 1, color: colors.text, fontSize: fs.md }} numberOfLines={1}>
+                      {dim === 'country' ? `${flagOf(r.key.length === 2 ? r.key : null)} ${r.label}` : r.label}
+                    </Text>
+                    <Text style={{ color: colors.muted, fontSize: fs.sm }}>{t('reembolsos')}</Text>
+                    <Text style={{ color: colors.text, fontSize: fs.md, fontWeight: '600', minWidth: 80, textAlign: 'right' }}>
+                      {formatMoney(r.total, currency)}
+                      {onOpen ? <Text style={{ color: colors.muted }}>{' ›'}</Text> : null}
                     </Text>
                   </Pressable>
                 ))}

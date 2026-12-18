@@ -642,6 +642,7 @@ export const FR: Record<string, string> = {
   "movimientos": "opérations",
   "por una regla": "par une règle",
   "reembolso": "remboursement",
+  "reembolsos": "remboursements",
   "usada {n} veces": "utilisée {n} fois",
   "{n} ya importados antes": "{n} déjà importées",
   "{n} · último movimiento: {day}": "{n} · dernière opération : {day}",
