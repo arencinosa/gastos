@@ -1,3 +1,4 @@
+import { createClient } from '@supabase/supabase-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FetchTimeoutError, fetchWithTimeout } from '../fetchTimeout';
 import { LocalStore } from '../store';
@@ -24,6 +25,21 @@ describe('fetch con tiempo límite', () => {
     const ok = (async () => new Response('hola')) as typeof fetch;
     const r = await fetchWithTimeout(1000, ok)('https://x');
     expect(await r.text()).toBe('hola');
+  });
+
+  it('supabase no reintenta una consulta que se quedó sin respuesta', async () => {
+    let calls = 0;
+    const hang = (() => {
+      calls++;
+      return new Promise<Response>(() => undefined);
+    }) as typeof fetch;
+    const sb = createClient('https://ejemplo.supabase.co', 'clave', {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { fetch: fetchWithTimeout(50, hang) },
+    });
+    const { error } = await sb.from('expenses').select('id');
+    expect(error).toBeTruthy();
+    expect(calls).toBe(1);
   });
 
   it('respeta la cancelación de quien llama', async () => {

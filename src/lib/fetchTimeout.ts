@@ -7,6 +7,12 @@
 import { t } from './i18n';
 
 export class FetchTimeoutError extends Error {
+  /**
+   * Es una cancelación: supabase-js reintenta hasta 3 veces las lecturas que fallan, pero no las canceladas. Sin
+   * esto, cada consulta sin respuesta esperaba 4 × 45 s y una sincronización sin red tardaba más de 3 minutos (y
+   * cerrar sesión, que la espera, también).
+   */
+  readonly code = 'ABORT_ERR';
   constructor(ms: number) {
     super(t('Sin respuesta del servidor en {n} s', { n: Math.round(ms / 1000) }));
     this.name = 'FetchTimeoutError';
