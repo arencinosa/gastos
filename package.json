@@ -58,7 +58,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "build:web": "expo export --platform web",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "migracion": "node scripts/migraciones.mjs nueva",
+    "migraciones:comprobar": "node scripts/migraciones.mjs comprobar"
   },
   "private": true
 }
