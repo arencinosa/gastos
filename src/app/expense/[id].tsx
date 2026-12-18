@@ -35,6 +35,8 @@ import { fs } from '../../lib/theme';
 import { Icon, InlineIcon } from '../../components/Icon';
 import { IconButton } from '../../components/IconPicker';
 import { NewCategoryForm } from '../../components/NewCategory';
+import { AutosaveNote } from '../../components/AutosaveNote';
+import { useAutosave, type SaveResult } from '../../lib/autosave';
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
@@ -66,7 +68,11 @@ export default function ExpenseForm() {
   const version = useScreenStoreVersion();
   const params = useLocalSearchParams<{ id: string; event?: string; group?: string; scan?: string; template?: string }>();
   const isNew = params.id === 'new';
-  const existing = isNew ? undefined : store.get('expenses', params.id);
+  // un gasto nuevo se crea solo en cuanto tiene importe; desde ahí los cambios lo actualizan
+  const createdId = useRef<string | null>(null);
+  const [created, setCreated] = useState<string | null>(null);
+  const shownId = created ?? (isNew ? null : params.id);
+  const existing = shownId ? store.get('expenses', shownId) : undefined;
   const base = existing?.base_currency ?? store.settings.baseCurrency;
 
   const now = new Date();
@@ -131,7 +137,10 @@ export default function ExpenseForm() {
   const [pendingReceipt, setPendingReceipt] = useState<PendingReceipt | null>(null);
   const [source, setSource] = useState<Expense['source']>(existing?.source ?? 'manual');
   const [scanned, setScanned] = useState(false);
-  const [busy, setBusy] = useState(false);
+  // recibo ya cifrado y subido en un guardado anterior (para no subirlo dos veces)
+  const uploaded = useRef<{ from: PendingReceipt; id: string } | null>(null);
+  // serie creada desde este formulario: los cambios siguientes también van a sus próximas repeticiones
+  const seriesHere = useRef(false);
   // Plantilla usada para rellenar el gasto (se anota al guardarlo) y aviso al guardar una.
   const [templateId, setTemplateId] = useState<string | null>(null);
   const [templateMsg, setTemplateMsg] = useState<string | null>(null);
@@ -411,32 +420,43 @@ export default function ExpenseForm() {
 
   const spreadN = Math.min(Math.max(Math.floor(Number(spreadText)) || 1, 1), 366);
   const spreadEnd = isValidDay(day) ? addDays(day, spreadN - 1) : null;
-  const save = async () => {
-    if (busy) return;
-    if (signed == null || signed === 0) return setError(t('Escribe un importe válido.'));
-    if (!/^[A-Z]{3}$/.test(currency)) return setError(t('Elige una moneda.'));
-    if (!isValidDay(day)) return setError(t('Elige una fecha.'));
-    if (!isValidTime(time)) return setError(t('Elige una hora.'));
-    if (spread && spreadN < 2) return setError(t('Para repartir el gasto, indica al menos 2 días.'));
+  /** Guarda el gasto (lo crea la primera vez). Se llama solo, un momento después de cada cambio. */
+  const save = async (): Promise<SaveResult> => {
+    const id = createdId.current ?? (isNew ? null : params.id);
+    const existing = id ? store.get('expenses', id) : undefined;
+    if (existing?.deleted_at) return null;
+    const fail = (msg: string) => {
+      setError(msg);
+      return false;
+    };
+    // un gasto nuevo sin importe todavía no se crea
+    if (!existing && (signed == null || signed === 0)) return null;
+    if (signed == null || signed === 0) return fail(t('Escribe un importe válido.'));
+    if (!/^[A-Z]{3}$/.test(currency)) return fail(t('Elige una moneda.'));
+    if (!isValidDay(day)) return fail(t('Elige una fecha.'));
+    if (!isValidTime(time)) return fail(t('Elige una hora.'));
+    if (spread && spreadN < 2) return fail(t('Para repartir el gasto, indica al menos 2 días.'));
     if (existing?.group_id && !group && existing.owner_id && existing.owner_id !== me)
-      return setError(t('Solo quien creó el gasto puede sacarlo del grupo.'));
-    if (groupId && !group) return setError(t('Ese grupo aún no está disponible en este dispositivo. Sincroniza e inténtalo de nuevo.'));
+      return fail(t('Solo quien creó el gasto puede sacarlo del grupo.'));
+    if (groupId && !group) return fail(t('Ese grupo aún no está disponible en este dispositivo. Sincroniza e inténtalo de nuevo.'));
     const split = group && draft ? splitFromDraft(draft, group) : null;
     if (split) {
       const splitError = validateSplit(split, signed);
-      if (splitError) return setError(splitError);
-      if (!paidBy) return setError(t('Indica quién pagó.'));
+      if (splitError) return fail(splitError);
+      if (!paidBy) return fail(t('Indica quién pagó.'));
     }
 
     // Recibo: se cifra con la clave del gasto (la del grupo si es compartido).
     const newGroupId = group ? group.id : null;
     const oldGroupId = existing?.group_id ?? null;
     let finalReceiptId = receiptId;
-    setBusy(true);
     try {
-      if (pendingReceipt) {
+      if (pendingReceipt && uploaded.current?.from === pendingReceipt && newGroupId === oldGroupId) {
+        finalReceiptId = uploaded.current.id;
+      } else if (pendingReceipt) {
         finalReceiptId = newId();
         await savePhoto(finalReceiptId, pendingReceipt.base64, newGroupId);
+        uploaded.current = { from: pendingReceipt, id: finalReceiptId };
         if (existing?.receipt_id && existing.owner_id)
           void deletePhoto(existing.receipt_id, existing.owner_id, oldGroupId).catch(() => undefined);
       } else if (!receiptId && existing?.receipt_id && existing.owner_id) {
@@ -450,10 +470,8 @@ export default function ExpenseForm() {
         }
       }
     } catch (e) {
-      setBusy(false);
-      return setError(e instanceof Error ? e.message : String(e));
+      return fail(e instanceof Error ? e.message : String(e));
     }
-    setBusy(false);
 
     let merchantId: string | null = null;
     const mName = merchant.trim();
@@ -531,6 +549,8 @@ export default function ExpenseForm() {
       exclude_from_average: noAverage || null,
       ...sharedFields,
     };
+    const series = store.get('recurring', existing?.recurring_id);
+    const activeSeries = series && !series.deleted_at ? series : undefined;
     const newSeriesId = repeat && !activeSeries ? newId() : null;
     const recurring_id = newSeriesId ?? existing?.recurring_id ?? null;
     const saved = existing
@@ -550,13 +570,33 @@ export default function ExpenseForm() {
         template: templateFrom(saved),
       });
     // si empieza en el pasado, se anotan ya las repeticiones que faltan hasta hoy
-    if (newSeriesId) generateRecurring(store, new Date(), newSeriesId);
-    else if (activeSeries && applyToSeries) store.update('recurring', activeSeries.id, { template: templateFrom(saved), time });
-    if (templateId) markTemplateUsed(store, templateId);
+    if (newSeriesId) {
+      generateRecurring(store, new Date(), newSeriesId);
+      seriesHere.current = true;
+      setApplyToSeries(true);
+    } else if (activeSeries && (applyToSeries || seriesHere.current))
+      store.update('recurring', activeSeries.id, { template: templateFrom(saved), time });
+    if (!existing) {
+      createdId.current = saved.id;
+      setCreated(saved.id);
+      if (templateId) markTemplateUsed(store, templateId);
+    }
+    // el recibo ya está guardado con el gasto
+    if (finalReceiptId !== receiptId) setReceiptId(finalReceiptId);
+    if (pendingReceipt) setPendingReceipt(null);
     store.setSettings({ lastCurrency: currency });
     void fillMissingRates(store).catch(() => undefined);
-    close(params);
+    setError(null);
+    return true;
   };
+
+  // Todo lo que se guarda: al cambiar algo, se guarda solo tras un momento.
+  const formKey = JSON.stringify([
+    name, amount, isRefund, currency, rateText, categoryId, merchant, day, time, eventId, note, tagsText,
+    spread, spreadText, noAverage, place, groupId, paidBy, draft, receiptId, !!pendingReceipt, receiptMime, source, repeat, applyToSeries,
+  ]);
+  // mientras se escribe el comercio no se guarda (se crearía un comercio por cada letra)
+  const autosave = useAutosave(formKey, save, { hold: merchantFocused });
 
   /** Guarda los datos actuales como plantilla (o actualiza la del mismo nombre). */
   const saveAsTemplate = () => {
@@ -591,6 +631,7 @@ export default function ExpenseForm() {
     if (!existing) return;
     // va a la papelera con su recibo: se puede deshacer aquí mismo o recuperar desde Ajustes
     const id = existing.id;
+    autosave.cancel();
     trashExpense(store, id);
     showUndo(t('Gasto movido a la papelera'), () => restoreExpense(store, id));
     close(params);
@@ -680,8 +721,8 @@ export default function ExpenseForm() {
           <Text style={{ color: colors.text }}>
             <InlineIcon name="receipt" size={14} color={colors.text} />{' '}
             {isNew
-              ? t('Datos leídos del recibo. Revísalos y pulsa Guardar.')
-              : t('Recibo adjuntado; completé los datos que faltaban. Pulsa Guardar.')}
+              ? t('Datos leídos del recibo. Revísalos: los cambios se guardan solos.')
+              : t('Recibo adjuntado; completé los datos que faltaban.')}
           </Text>
         </Card>
       ) : null}
@@ -1108,11 +1149,21 @@ export default function ExpenseForm() {
               <Muted>{duplicateReasonText(reason)}</Muted>
             </Pressable>
           ))}
-          <Muted>{t('Si es otro gasto distinto, guárdalo igualmente.')}</Muted>
+          <Muted>{t('Si es el mismo gasto, elimina este; si es otro distinto, no hace falta hacer nada.')}</Muted>
         </Card>
       ) : null}
       {error ? <Text style={{ color: colors.danger, marginBottom: 12 }}>{error}</Text> : null}
-      <Button title={busy ? t('Guardando…') : t('Guardar')} onPress={() => void save()} disabled={signed == null || busy} />
+      <AutosaveNote
+        status={autosave.status}
+        waiting={!existing ? t('El gasto se guarda solo en cuanto escribas el importe.') : null}
+      />
+      <Button
+        title={t('Listo')}
+        onPress={async () => {
+          // se guarda lo último antes de cerrar; si algo no es válido, se queda abierto para corregirlo
+          if ((await autosave.flush()) !== 'invalid') close(params);
+        }}
+      />
       <View style={{ marginTop: 12 }}>
         <Button kind="secondary" title={t('Guardar como plantilla')} onPress={saveAsTemplate} />
         {templateMsg ? <Muted style={{ marginTop: 6 }}>{templateMsg}</Muted> : null}

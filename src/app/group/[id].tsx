@@ -18,6 +18,8 @@ import { fillMissingRates } from '../../lib/sync';
 import type { GroupInfo } from '../../lib/types';
 import { t } from '../../lib/i18n';
 import { HintText, showUndo } from '../../components/Hint';
+import { AutosaveNote } from '../../components/AutosaveNote';
+import { useAutosave, type SaveResult } from '../../lib/autosave';
 import { restoreExpense, trashExpense } from '../../lib/trash';
 import { fs } from '../../lib/theme';
 import { Icon, InlineIcon } from '../../components/Icon';
@@ -346,11 +348,28 @@ export default function GroupScreen() {
   );
 }
 
+/** Nombre y moneda del grupo: se guardan solos (en el servidor) un momento después de cada cambio. */
 function EditGroup({ group, onDone, onSaved }: { group: GroupInfo; onDone: () => void; onSaved: () => Promise<void> }) {
   const [name, setName] = useState(group.name);
   const [currency, setCurrency] = useState<string | null>(group.base_currency);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const save = async (): Promise<SaveResult> => {
+    if (!name.trim()) {
+      setError(t('Ponle un nombre al grupo.'));
+      return false;
+    }
+    try {
+      await updateGroup(supabase!, group, { name, base_currency: currency ?? group.base_currency });
+      await onSaved();
+      void fillMissingRates(store).catch(() => undefined);
+      setError(null);
+      return true;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      return false;
+    }
+  };
+  const autosave = useAutosave(JSON.stringify([name, currency]), save, { delay: 1000 });
   return (
     <Card>
       <Field label={t('Nombre')} value={name} onChangeText={setName} />
@@ -358,26 +377,15 @@ function EditGroup({ group, onDone, onSaved }: { group: GroupInfo; onDone: () =>
       <CurrencyPicker value={currency} onChange={setCurrency} suggested={[group.base_currency, 'CAD', 'USD', 'EUR']} />
       <Muted style={{ marginVertical: 8 }}>{t('Los saldos se recalculan en la nueva moneda.')}</Muted>
       {error ? <Text style={{ color: colors.danger, marginBottom: 8 }}>{error}</Text> : null}
+      <AutosaveNote status={autosave.status} />
       <Row>
         <Button
           small
-          title={busy ? t('Guardando…') : t('Guardar')}
-          disabled={busy || !name.trim()}
+          title={t('Listo')}
           onPress={async () => {
-            setBusy(true);
-            try {
-              await updateGroup(supabase!, group, { name, base_currency: currency ?? group.base_currency });
-              await onSaved();
-              void fillMissingRates(store).catch(() => undefined);
-              onDone();
-            } catch (e) {
-              setError(e instanceof Error ? e.message : String(e));
-            } finally {
-              setBusy(false);
-            }
+            if ((await autosave.flush()) !== 'invalid') onDone();
           }}
         />
-        <Button small kind="secondary" title={t('Cancelar')} onPress={onDone} />
       </Row>
     </Card>
   );

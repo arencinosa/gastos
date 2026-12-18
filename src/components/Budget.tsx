@@ -15,6 +15,8 @@ import { Sheet } from './Sheet';
 import { Button, colors, Field, Muted, Row, SectionTitle } from './ui';
 import { fs, radius } from '../lib/theme';
 import { Icon, InlineIcon } from './Icon';
+import { AutosaveNote } from './AutosaveNote';
+import { useAutosave, type SaveResult } from '../lib/autosave';
 
 export const toneColor = (spent: number, limit: number): string => {
   const t = levelTone(spent, limit);
@@ -33,18 +35,31 @@ export function Progress({ spent, limit, height = 10 }: { spent: number; limit: 
 
 const amountText = (n: number | undefined) => (n == null ? '' : String(n).replace('.', ','));
 
-/** Pide el límite total del evento. */
+/** Pide el límite total del evento. Se guarda solo al escribirlo. */
 export function LimitSheet({ ev, visible, onClose }: { ev: TripEvent; visible: boolean; onClose: () => void }) {
   const cur = eventCurrency(ev, store.settings.baseCurrency);
   const [text, setText] = useState(amountText(ev.budget?.total));
   const [error, setError] = useState<string | null>(null);
   const save = (budget: EventBudget | null) => {
+    const current = store.get('events', ev.id);
     store.update('events', ev.id, { budget });
-    if (budget && !ev.budget) void requestNotifyPermission();
-    onClose();
+    if (budget && !current?.budget) void requestNotifyPermission();
+  };
+  const autosave = useAutosave(text, (): SaveResult => {
+    if (!text.trim()) return null;
+    const n = parseAmount(text);
+    if (n == null || n <= 0) {
+      setError(t('Escribe un importe mayor que cero.'));
+      return false;
+    }
+    save({ ...(store.get('events', ev.id)?.budget ?? {}), total: n });
+    return true;
+  });
+  const done = async () => {
+    if ((await autosave.flush()) !== 'invalid') onClose();
   };
   return (
-    <Sheet visible={visible} title={t('Límite del evento')} onClose={onClose}>
+    <Sheet visible={visible} title={t('Límite del evento')} onClose={() => void done()}>
       <Field
         label={t('Límite total ({c})', { c: cur })}
         value={text}
@@ -60,18 +75,20 @@ export function LimitSheet({ ev, visible, onClose }: { ev: TripEvent; visible: b
         {t('Cuenta todo lo del evento, también reservas y pagos posteriores. Lo que queda tras las reservas y los gastos excluidos del promedio se reparte por igual entre los días; luego puedes ajustar cada día.')}
       </Muted>
       {error ? <Text style={{ color: colors.danger, marginBottom: 12 }}>{error}</Text> : null}
-      <Button
-        title={t('Guardar')}
-        onPress={() => {
-          const n = parseAmount(text);
-          if (n == null || n <= 0) return setError(t('Escribe un importe mayor que cero.'));
-          save({ ...(ev.budget ?? {}), total: n });
-        }}
-      />
+      <AutosaveNote status={autosave.status} />
+      <Button title={t('Listo')} onPress={() => void done()} />
       {ev.budget ? (
         <>
           <View style={{ height: 8 }} />
-          <Button kind="secondary" title={t('Quitar límite')} onPress={() => save(null)} />
+          <Button
+            kind="secondary"
+            title={t('Quitar límite')}
+            onPress={() => {
+              autosave.cancel();
+              save(null);
+              onClose();
+            }}
+          />
         </>
       ) : null}
     </Sheet>
@@ -80,23 +97,36 @@ export function LimitSheet({ ev, visible, onClose }: { ev: TripEvent; visible: b
 
 /** Ajusta a mano el límite de un día, o lo devuelve al reparto automático. */
 function DayLimitSheet({ ev, day, onClose }: { ev: TripEvent; day: DayBudget | null; onClose: () => void }) {
-  const cur = eventCurrency(ev, store.settings.baseCurrency);
-  const [text, setText] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [shown, setShown] = useState<string | null>(null);
-  if (day && shown !== day.day) {
-    setShown(day.day);
-    setText(amountText(day.limit));
-    setError(null);
-  }
   if (!day) return null;
+  // uno nuevo por día, para que el guardado automático empiece desde el límite de ese día
+  return <DayLimitEditor key={day.day} ev={ev} day={day} onClose={onClose} />;
+}
+
+function DayLimitEditor({ ev, day, onClose }: { ev: TripEvent; day: DayBudget; onClose: () => void }) {
+  const cur = eventCurrency(ev, store.settings.baseCurrency);
+  const [text, setText] = useState(amountText(day.limit));
+  const [error, setError] = useState<string | null>(null);
+  const others = () => Object.fromEntries(Object.entries(store.get('events', ev.id)?.budget?.days ?? {}).filter(([d]) => d !== day.day));
   const setDays = (days: Record<string, number>) => {
-    store.update('events', ev.id, { budget: { total: ev.budget!.total, days } });
-    onClose();
+    const budget = store.get('events', ev.id)?.budget;
+    if (budget) store.update('events', ev.id, { budget: { total: budget.total, days } });
   };
-  const others = Object.fromEntries(Object.entries(ev.budget?.days ?? {}).filter(([d]) => d !== day.day));
+  const autosave = useAutosave(text, (): SaveResult => {
+    if (!text.trim()) return null;
+    const n = parseAmount(text);
+    if (n == null || n < 0) {
+      setError(t('Escribe un importe (0 o más).'));
+      return false;
+    }
+    setDays({ ...others(), [day.day]: n });
+    return true;
+  });
+  const done = async () => {
+    if ((await autosave.flush()) !== 'invalid') onClose();
+  };
+  const manual = day.manual || autosave.status === 'saved';
   return (
-    <Sheet visible title={t('Límite del {d}', { d: formatDay(day.day) })} onClose={onClose}>
+    <Sheet visible title={t('Límite del {d}', { d: formatDay(day.day) })} onClose={() => void done()}>
       <Field
         label={t('Límite del día ({c})', { c: cur })}
         value={text}
@@ -111,18 +141,20 @@ function DayLimitSheet({ ev, day, onClose }: { ev: TripEvent; day: DayBudget | n
         {t('Los días que no ajustes se reparten lo que quede, a partes iguales. Gastado ese día: {x}.', { x: formatMoney(day.spent, cur) })}
       </Muted>
       {error ? <Text style={{ color: colors.danger, marginBottom: 12 }}>{error}</Text> : null}
-      <Button
-        title={t('Guardar')}
-        onPress={() => {
-          const n = parseAmount(text);
-          if (n == null || n < 0) return setError(t('Escribe un importe (0 o más).'));
-          setDays({ ...others, [day.day]: n });
-        }}
-      />
-      {day.manual ? (
+      <AutosaveNote status={autosave.status} />
+      <Button title={t('Listo')} onPress={() => void done()} />
+      {manual ? (
         <>
           <View style={{ height: 8 }} />
-          <Button kind="secondary" title={t('Volver al reparto automático')} onPress={() => setDays(others)} />
+          <Button
+            kind="secondary"
+            title={t('Volver al reparto automático')}
+            onPress={() => {
+              autosave.cancel();
+              setDays(others());
+              onClose();
+            }}
+          />
         </>
       ) : null}
     </Sheet>
