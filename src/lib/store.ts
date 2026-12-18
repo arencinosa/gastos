@@ -350,13 +350,35 @@ export class LocalStore {
     return id ? this.settings.groups?.find((g) => g.id === id) : undefined;
   }
 
+  /**
+   * Vuelve a poner como pendientes de subir unas filas guardadas al cerrar sesión sin conexión (ver pendingStash).
+   * Si el dispositivo ya tiene una versión más reciente de alguna, se queda esa.
+   */
+  restorePending<K extends TableName>(t: K, rows: Tables[K][]): number {
+    const ids: string[] = [];
+    for (const r of rows) {
+      const cur = this.tables[t].get(r.id);
+      if (cur && cur.updated_at > r.updated_at) continue;
+      this.tables[t].set(r.id, r as never);
+      this.dirty[t].add(r.id);
+      ids.push(r.id);
+    }
+    if (ids.length) {
+      this.schedulePersist(t, ids);
+      this.emit();
+    }
+    return ids.length;
+  }
+
   /** Borra todos los datos locales (al cerrar sesión). */
   async reset(): Promise<void> {
     for (const t of TABLES) {
       this.tables[t] = new Map() as never;
       this.dirty[t] = new Set();
     }
-    this.settings = { ...DEFAULT_SETTINGS, baseCurrency: this.settings.baseCurrency };
+    // se conservan las preferencias del dispositivo: la pantalla de inicio de sesión sigue en el idioma elegido
+    const { baseCurrency, language, theme, navLabels, autoLocation } = this.settings;
+    this.settings = { ...DEFAULT_SETTINGS, baseCurrency, language, theme, navLabels, autoLocation };
     if (this.persistTimer) clearTimeout(this.persistTimer);
     this.persistTimer = null;
     this.changed.clear();

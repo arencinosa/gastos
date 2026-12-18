@@ -8,6 +8,7 @@ import { activeKey } from '../lib/keyring';
 import { useSession } from '../lib/session';
 import { supabase } from '../lib/supabase';
 import { t } from '../lib/i18n';
+import { userError } from '../lib/userError';
 
 /**
  * Enlace de invitación: /join?code=… (app) o /join#… (web: el código no llega
@@ -31,7 +32,7 @@ export default function JoinScreen() {
       if (Platform.OS === 'web' && typeof window !== 'undefined') window.history.replaceState(null, '', '/join');
       await syncNow();
       router.replace(`/group/${id}`);
-    })().catch((e) => setError(e instanceof Error ? e.message : String(e)));
+    })().catch((e) => setError(userError(e)));
   }, [code, syncNow]);
 
   return (
