@@ -1,3 +1,4 @@
+import { hasAutoRate } from './currencies';
 import { localDay } from './dates';
 import { t } from './i18n';
 
@@ -19,6 +20,8 @@ export async function fetchRate(
   fetchFn: typeof fetch = fetch,
 ): Promise<number> {
   if (from === to) return 1;
+  // el BCE no publica esas monedas: no se pregunta a la red (se escriben a mano)
+  for (const c of [from, to]) if (!hasAutoRate(c)) throw new Error(t('Sin conversión automática para {c}', { c }));
   const today = localDay(new Date());
   const path = day >= today ? 'latest' : day;
   const res = await fetchFn(`${API}/${path}?base=${from}&symbols=${to}`);

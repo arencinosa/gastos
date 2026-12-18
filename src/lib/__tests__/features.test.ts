@@ -180,6 +180,24 @@ describe('tipos de cambio pendientes', () => {
     expect(s.get('expenses', 'y')?.amount_event).toBeUndefined();
     expect(calls.some((u) => u.includes('base=CHF&symbols=EUR'))).toBe(true);
   });
+
+  it('no pide a la red las monedas sin conversión automática, y no repite enseguida un fallo', async () => {
+    const calls: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      calls.push(url);
+      return new Response('error', { status: 500 });
+    });
+    const s = await newStore();
+    for (let i = 0; i < 5; i++)
+      s.insert('expenses', exp(`c${i}`, { currency: 'CUP', amount: 1000, fx_rate: null, amount_base: null }) as never);
+    s.insert('expenses', exp('u1', { currency: 'USD', amount: 10, fx_rate: null, amount_base: null, spent_at: '2026-03-11T15:00:00.000Z' }) as never);
+    await fillMissingRates(s);
+    await fillMissingRates(s);
+    expect(calls.filter((u) => u.includes('CUP'))).toEqual([]);
+    // el USD falló una vez: la segunda pasada no lo vuelve a pedir
+    expect(calls.filter((u) => u.includes('base=USD'))).toHaveLength(1);
+    expect(s.get('expenses', 'c0')?.amount_base).toBeNull();
+  });
 });
 
 describe('búsqueda de lugares', () => {

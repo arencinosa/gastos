@@ -57,6 +57,11 @@ export function currencyInfo(code: string): CurrencyInfo {
   return BY_CODE.get(code) ?? { code, name: code, flag: '🏳️', auto: false };
 }
 
+/** Hay conversión automática (el BCE publica su tipo de cambio); si no, se escribe a mano. */
+export function hasAutoRate(code: string): boolean {
+  return currencyInfo(code).auto;
+}
+
 export function currencyLabel(code: string): string {
   return `${currencyInfo(code).flag} ${code}`;
 }
