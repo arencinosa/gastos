@@ -788,7 +788,6 @@ export const EN: Record<string, string> = {
   "{n} usos": "{n} uses",
   "Hay un gasto parecido:": "There is a similar expense:",
   "Hay gastos parecidos:": "There are similar expenses:",
-  "mismo importe y fecha cercana": "same amount, nearby date",
   "mismo comercio a la misma hora": "same merchant, same time",
   "mismo trayecto el mismo día": "same route, same day",
   "1 movimiento nuevo podría estar duplicado. Revísalo abajo.": "1 new transaction may be a duplicate. Check it below.",
@@ -1022,4 +1021,6 @@ export const EN: Record<string, string> = {
   "Descartar regla": "Discard rule",
   "Descartar objetivo": "Discard goal",
   "Descartar cuenta": "Discard account",
+  "mismo comercio, importe y hora": "same merchant, amount and time",
+  "mismo importe y comercio, fecha cercana": "same amount and merchant, close date",
 };

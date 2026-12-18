@@ -788,7 +788,6 @@ export const FR: Record<string, string> = {
   "{n} usos": "{n} utilisations",
   "Hay un gasto parecido:": "Il y a une dépense semblable :",
   "Hay gastos parecidos:": "Il y a des dépenses semblables :",
-  "mismo importe y fecha cercana": "même montant, date proche",
   "mismo comercio a la misma hora": "même commerçant, même heure",
   "mismo trayecto el mismo día": "même trajet, même jour",
   "1 movimiento nuevo podría estar duplicado. Revísalo abajo.": "1 nouvelle opération pourrait être un doublon. Vérifiez-la ci-dessous.",
@@ -1022,4 +1021,6 @@ export const FR: Record<string, string> = {
   "Descartar regla": "Supprimer cette règle",
   "Descartar objetivo": "Supprimer cet objectif",
   "Descartar cuenta": "Supprimer ce compte",
+  "mismo comercio, importe y hora": "même commerce, montant et heure",
+  "mismo importe y comercio, fecha cercana": "même montant et commerce, date proche",
 };

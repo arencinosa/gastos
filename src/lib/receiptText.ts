@@ -210,7 +210,9 @@ export function findStreet(lines: string[]): string | null {
       .trim()
       .replace(/^[^\p{L}\p{N}]+/u, '')
       .replace(/^\p{L}\s+(?=\d)/u, '') // letra suelta del OCR delante: "o 5685 CHEMIN…"
-      .replace(/[^\p{L}\p{N}.)]+$/u, '');
+      .replace(/[^\p{L}\p{N}.)]+$/u, '')
+      // el OCR lee «St» como «Si» o «5t» al final de la calle ("2022 Stanley Si")
+      .replace(/^(\d.*?\s)(?:S[il1|]|5t)\.?(?=,|$)/, '$1St');
     if (LINK.test(l) || amountsIn(l).length || /\d{3}[\s.-]\d{3}[\s.-]\d{4}/.test(l)) continue;
     if ((l.match(/\d/g) ?? []).length > 6) continue;
     // la línea de la ciudad ("4 MONTREAL, QC H3T 1Y8"), sin palabra de calle, no es la calle
@@ -368,13 +370,17 @@ function findMerchant(lines: string[], hints: TextHints): string | null {
       .trim();
     if (name.length >= 2 && !/@/.test(name)) return name;
   }
-  for (const l of lines.slice(0, 8)) {
+  const candidates = lines.slice(0, 8).filter((l) => {
     const letters = (l.match(/\p{L}/gu) ?? []).length;
-    if (letters < 3 || letters < l.replace(/\s/g, '').length * 0.5) continue;
-    if (NOT_MERCHANT.test(l) || LINK.test(l) || amountsIn(l).length || ADDRESS.test(l) || TOTAL_WORDS.test(l) || CA_POSTAL.test(l) || US_ZIP.test(l)) continue;
-    return l.replace(/[*=_~]+/g, ' ').replace(/\s+/g, ' ').trim();
-  }
-  return null;
+    if (letters < 3 || letters < l.replace(/\s/g, '').length * 0.5) return false;
+    return !(NOT_MERCHANT.test(l) || LINK.test(l) || amountsIn(l).length || ADDRESS.test(l) || TOTAL_WORDS.test(l) || CA_POSTAL.test(l) || US_ZIP.test(l));
+  });
+  // El OCR de una foto lee a veces el logo o una mancha como palabras sueltas cortas («Vof LT»). Se prefiere la
+  // primera línea con una palabra de verdad (4 letras o más, con vocal); si no hay, la primera (p. ej. «IGA»).
+  const tidy = (l: string) => l.replace(/[*=_~]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const real = candidates.find((l) => (l.match(/\p{L}{4,}/gu) ?? []).some((w) => /[aeiouyàâäéèêëíïîóôöúùûü]/i.test(w)));
+  const pick = real ?? candidates[0];
+  return pick ? tidy(pick) : null;
 }
 
 /* ------------------------------- reembolso -------------------------------- */

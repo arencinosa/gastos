@@ -1,7 +1,7 @@
 import '../lib/polyfills';
 import { Stack } from 'expo-router/stack';
 import { StatusBar } from 'expo-status-bar';
-import { useLayoutEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import { ActivityIndicator, Appearance, Platform, useColorScheme, View } from 'react-native';
 import { setBackgroundColorAsync } from 'expo-system-ui';
 import { DarkTheme, DefaultTheme, ThemeProvider, type Theme } from 'expo-router';
@@ -31,6 +31,7 @@ import { Inter_600SemiBold_Italic } from '@expo-google-fonts/inter/600SemiBold_I
 import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
 import { Inter_700Bold_Italic } from '@expo-google-fonts/inter/700Bold_Italic';
 import { Inter_800ExtraBold } from '@expo-google-fonts/inter/800ExtraBold';
+import { clearOpenedReceipts } from '../lib/receiptFiles';
 
 setDeviceLanguage(getLocales()[0]?.languageCode);
 
@@ -172,6 +173,8 @@ const FONTS = {
 
 export default function RootLayout() {
   const scheme = useAppTheme();
+  // copias descifradas de recibos en PDF que quedaron de la última vez
+  useEffect(() => clearOpenedReceipts(), []);
   const [fontsLoaded, fontsError] = useFonts(FONTS);
   return (
     <SafeAreaProvider>
