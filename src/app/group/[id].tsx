@@ -1,5 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import * as Clipboard from 'expo-clipboard';
+import { useEffect, useState } from 'react';
 import { Platform, Pressable, Share, View } from 'react-native';
 import { Text } from '../../components/Text';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
@@ -46,6 +47,14 @@ export default function GroupScreen() {
   const [error, setError] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  // «Copiado» se queda un momento en el botón y luego vuelve a «Copiar código»
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
 
   if (!group)
     return (
@@ -121,6 +130,11 @@ export default function GroupScreen() {
       else void nav?.clipboard?.writeText(message).catch(() => undefined);
     } else void Share.share({ message });
   };
+
+  const copyCode = (code: string) =>
+    void Clipboard.setStringAsync(code)
+      .then(() => setCopied(true))
+      .catch(() => setError(t('No se pudo copiar el código.')));
 
   return (
     <Screen>
@@ -242,9 +256,18 @@ export default function GroupScreen() {
         {invite ? (
           <View>
             <Label>{t('Código de invitación')}</Label>
-            <Text selectable style={{ fontSize: fs.lg, fontWeight: '700', color: colors.text, letterSpacing: 1, marginBottom: 8 }}>
-              {invite}
-            </Text>
+            <Row style={{ flexWrap: 'wrap', marginBottom: 8 }}>
+              <Text selectable style={{ fontSize: fs.lg, fontWeight: '700', color: colors.text, letterSpacing: 1 }}>
+                {invite}
+              </Text>
+              <Button
+                small
+                kind="secondary"
+                icon={copied ? 'check' : 'copy'}
+                title={copied ? t('Copiado') : t('Copiar código')}
+                onPress={() => copyCode(invite)}
+              />
+            </Row>
             <Muted style={{ marginBottom: 8 }}>{t('Quien lo tenga puede entrar en el grupo durante 14 días. Envíalo solo a quien quieras invitar.')}</Muted>
             <Row style={{ flexWrap: 'wrap' }}>
               <Button small title={t('Compartir invitación')} onPress={() => share(invite)} />

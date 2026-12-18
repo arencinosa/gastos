@@ -29,6 +29,7 @@ import ChevronsLeftIcon from 'lucide-react-native/icons/chevrons-left';
 import ChevronsRightIcon from 'lucide-react-native/icons/chevrons-right';
 import CircleSlashIcon from 'lucide-react-native/icons/circle-slash';
 import CoffeeIcon from 'lucide-react-native/icons/coffee';
+import CopyIcon from 'lucide-react-native/icons/copy';
 import CreditCardIcon from 'lucide-react-native/icons/credit-card';
 import DramaIcon from 'lucide-react-native/icons/drama';
 import EyeIcon from 'lucide-react-native/icons/eye';
@@ -124,6 +125,7 @@ const ICONS = {
   eyeOff: EyeOffIcon,
   x: XIcon,
   check: CheckIcon,
+  copy: CopyIcon,
   undo: Undo2Icon,
   arrowUp: ArrowUpIcon,
   arrowDown: ArrowDownIcon,
