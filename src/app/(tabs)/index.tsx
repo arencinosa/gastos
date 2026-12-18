@@ -9,7 +9,7 @@ import { showHint, showUndo } from '../../components/Hint';
 import { BudgetBanner, CategoryBudgetBanner } from '../../components/Budget';
 import { ExpenseRow } from '../../components/ExpenseRow';
 import { FoldAllButton, hiddenBySort, SectionHeader, sectionAmounts, sectionTitle, storeSortLookups, useFolded } from '../../components/ExpenseSections';
-import { Fab } from '../../components/Fab';
+import { Fab, useHideOnScroll } from '../../components/Fab';
 import { SyncBadge } from '../../components/SyncBadge';
 import { Button, colors, EmptyState, GroupedRow, SearchField, styles } from '../../components/ui';
 import { Icon, InlineIcon } from '../../components/Icon';
@@ -30,7 +30,7 @@ import type { Expense } from '../../lib/types';
 import { categoryName, t } from '../../lib/i18n';
 import { fs, radius, tabularNums } from '../../lib/theme';
 
-/** «12,00 $ en camino»: lo que el banco aún no ha confirmado, aparte del total. */
+/** «incluye 12,00 $ en camino»: la parte del total que el banco aún no ha confirmado. */
 function PendingLine({ value, currency, onPress }: { value: number; currency: string; onPress: () => void }) {
   if (!value) return null;
   return (
@@ -41,7 +41,7 @@ function PendingLine({ value, currency, onPress }: { value: number; currency: st
       style={{ fontSize: fs.xs, color: colors.muted, fontStyle: 'italic' }}
     >
       <InlineIcon name="pending" size={12} />
-      {` ${t('{x} en camino', { x: formatMoney(value, currency) })}`}
+      {` ${t('incluye {x} en camino', { x: formatMoney(value, currency) })}`}
     </Text>
   );
 }
@@ -191,7 +191,7 @@ export default function ExpensesScreen() {
       return hay.includes(term);
     };
     const today = localDay(new Date());
-    // lo pendiente en el banco («en camino») se cuenta aparte
+    // lo pendiente en el banco («en camino») se incluye en el total, como en el análisis, y se dice cuánto es
     let monthTotal = 0;
     let monthPending = 0;
     let todayTotal = 0;
@@ -244,6 +244,7 @@ export default function ExpensesScreen() {
   const visibleIds = sections.flatMap((s) => s.data.map((e) => e.id));
   // secciones plegadas, por criterio de orden: tocar la cabecera las pliega o despliega
   const fold = useFolded(sort, sections);
+  const fab = useHideOnScroll();
   // una sección plegada se queda sin filas, pero conserva sus gastos para la cabecera
   const shownSections = sections.map((s) => ({ ...s, data: fold.isFolded(s.key) ? [] : s.data, all: s.data }));
 
@@ -251,6 +252,8 @@ export default function ExpensesScreen() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <SectionList
         sections={shownSections}
+        onScroll={fab.onScroll}
+        scrollEventThrottle={32}
         keyExtractor={(e) => e.id}
         // abajo queda sitio para los dos botones flotantes: la última fila se puede subir por encima
         contentContainerStyle={{ padding: 16, paddingBottom: 168, width: '100%', maxWidth: 720, alignSelf: 'center' }}
@@ -268,7 +271,7 @@ export default function ExpensesScreen() {
                 <SyncBadge />
               </View>
               <Text style={[{ fontSize: fs.display, fontWeight: '700', letterSpacing: -0.5, color: colors.text, marginTop: 2 }, tabularNums]}>
-                {formatMoney(monthTotal, base)}
+                {formatMoney(round2(monthTotal + monthPending), base)}
               </Text>
               <PendingLine value={monthPending} currency={base} onPress={showPending} />
               {prevTotal > 0 ? (
@@ -280,7 +283,7 @@ export default function ExpensesScreen() {
               {isCurrent ? (
                 <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }}>
                   <Text style={{ fontSize: fs.xs, color: colors.muted }}>{t('Hoy')}</Text>
-                  <Text style={[{ fontSize: fs.md, fontWeight: '600', color: colors.text }, tabularNums]}>{formatMoney(todayTotal, base)}</Text>
+                  <Text style={[{ fontSize: fs.md, fontWeight: '600', color: colors.text }, tabularNums]}>{formatMoney(round2(todayTotal + todayPending), base)}</Text>
                   <PendingLine value={todayPending} currency={base} onPress={showPending} />
                 </View>
               ) : null}
@@ -485,8 +488,8 @@ export default function ExpensesScreen() {
         </View>
       ) : (
         <>
-          <Fab secondary icon="camera" a11y={t('Escanear recibo')} onPress={() => router.push('/expense/new?scan=camera')} />
-          <Fab a11y={t('Nuevo gasto')} onPress={() => router.push('/expense/new')} />
+          <Fab secondary hidden={fab.hidden} icon="camera" a11y={t('Escanear recibo')} onPress={() => router.push('/expense/new?scan=camera')} />
+          <Fab hidden={fab.hidden} a11y={t('Nuevo gasto')} onPress={() => router.push('/expense/new')} />
         </>
       )}
       {notice && !selecting ? (
