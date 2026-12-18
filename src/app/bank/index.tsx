@@ -192,7 +192,8 @@ function NewAccount({ onDone }: { onDone: () => void }) {
         />
         <Button
           kind="secondary"
-          title={t('Cancelar')}
+          icon="undo"
+          title={t('Descartar cuenta')}
           onPress={() => {
             // no se crea la cuenta (o se quita si ya se había creado)
             autosave.cancel();

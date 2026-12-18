@@ -1015,4 +1015,10 @@ export const EN: Record<string, string> = {
   "Los cambios se guardan solos.": "Changes save automatically.",
   "Escribe un nombre y una meta mayor que cero.": "Enter a name and a target greater than zero.",
   "El objetivo se guarda solo en cuanto tenga nombre y meta.": "The goal saves automatically as soon as it has a name and a target.",
+  "Deshacer cambios": "Undo changes",
+  "Descartar gasto": "Discard expense",
+  "Descartar evento": "Discard event",
+  "Descartar regla": "Discard rule",
+  "Descartar objetivo": "Discard goal",
+  "Descartar cuenta": "Discard account",
 };

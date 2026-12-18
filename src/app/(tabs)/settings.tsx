@@ -273,6 +273,7 @@ function trashTitle(): string {
 function DisplayName({ userId }: { userId: string | null }) {
   const current = store.settings.displayName ?? '';
   const [name, setName] = useState(current);
+  const [original] = useState(current);
   const [error, setError] = useState<string | null>(null);
   const save = async (): Promise<SaveResult> => {
     if (!supabase || !userId) return null;
@@ -299,6 +300,11 @@ function DisplayName({ userId }: { userId: string | null }) {
       />
       {error ? <Text style={{ color: colors.danger, marginBottom: 8 }}>{error}</Text> : null}
       {autosave.status !== 'idle' ? <AutosaveNote status={autosave.status} /> : null}
+      {autosave.changed && name.trim() !== original ? (
+        <View style={{ marginBottom: 8, alignSelf: 'flex-start' }}>
+          <Button small kind="secondary" icon="undo" title={t('Deshacer cambios')} onPress={() => setName(original)} />
+        </View>
+      ) : null}
       <Muted>{t('Este nombre no se cifra: lo ve el servidor, igual que tu correo.')}</Muted>
     </View>
   );

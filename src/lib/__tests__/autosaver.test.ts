@@ -107,3 +107,19 @@ describe('guardado automático', () => {
     expect(save).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('deshacer', () => {
+  it('reset deja todo como guardado y sin pendientes', async () => {
+    const { a, save } = make();
+    a.change('b');
+    await a.flush();
+    a.change('c');
+    a.reset('a');
+    await vi.runAllTimersAsync();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(a.status).toBe('idle');
+    a.change('a');
+    await vi.runAllTimersAsync();
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+});

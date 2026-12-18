@@ -16,6 +16,7 @@ export function useAutosave(
 ) {
   const [status, setStatus] = useState<AutosaveStatus>('idle');
   const [saver] = useState(() => new Autosaver(key, save, delay));
+  const [initialKey] = useState(key);
 
   // la función de guardado de la última renderización, con los valores actuales
   useEffect(() => {
@@ -39,5 +40,9 @@ export function useAutosave(
 
   const flush = useCallback(() => saver.flush(), [saver]);
   const cancel = useCallback(() => saver.cancel(), [saver]);
-  return { status, flush, cancel };
+  /** Ya se volvió a dejar todo como al abrir el formulario (sin guardar nada más). */
+  const reset = useCallback(() => saver.reset(initialKey), [saver, initialKey]);
+  // hay algo que deshacer: el formulario ya no está como al abrirlo
+  const changed = key !== initialKey || status === 'saved';
+  return { status, flush, cancel, reset, changed };
 }

@@ -1015,4 +1015,10 @@ export const FR: Record<string, string> = {
   "Los cambios se guardan solos.": "Les modifications s'enregistrent toutes seules.",
   "Escribe un nombre y una meta mayor que cero.": "Saisis un nom et un objectif supérieur à zéro.",
   "El objetivo se guarda solo en cuanto tenga nombre y meta.": "L'objectif s'enregistre tout seul dès qu'il a un nom et un montant.",
+  "Deshacer cambios": "Annuler les modifications",
+  "Descartar gasto": "Supprimer cette dépense",
+  "Descartar evento": "Supprimer cet événement",
+  "Descartar regla": "Supprimer cette règle",
+  "Descartar objetivo": "Supprimer cet objectif",
+  "Descartar cuenta": "Supprimer ce compte",
 };

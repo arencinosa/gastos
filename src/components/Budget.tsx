@@ -39,6 +39,8 @@ const amountText = (n: number | undefined) => (n == null ? '' : String(n).replac
 export function LimitSheet({ ev, visible, onClose }: { ev: TripEvent; visible: boolean; onClose: () => void }) {
   const cur = eventCurrency(ev, store.settings.baseCurrency);
   const [text, setText] = useState(amountText(ev.budget?.total));
+  // el límite al abrir, para deshacer los cambios
+  const [original] = useState(() => ev.budget ?? null);
   const [error, setError] = useState<string | null>(null);
   const save = (budget: EventBudget | null) => {
     const current = store.get('events', ev.id);
@@ -77,6 +79,21 @@ export function LimitSheet({ ev, visible, onClose }: { ev: TripEvent; visible: b
       {error ? <Text style={{ color: colors.danger, marginBottom: 12 }}>{error}</Text> : null}
       <AutosaveNote status={autosave.status} />
       <Button title={t('Listo')} onPress={() => void done()} />
+      {autosave.changed ? (
+        <>
+          <View style={{ height: 8 }} />
+          <Button
+            kind="secondary"
+            icon="undo"
+            title={t('Deshacer cambios')}
+            onPress={() => {
+              autosave.cancel();
+              store.update('events', ev.id, { budget: original });
+              onClose();
+            }}
+          />
+        </>
+      ) : null}
       {ev.budget ? (
         <>
           <View style={{ height: 8 }} />
@@ -106,6 +123,8 @@ function DayLimitEditor({ ev, day, onClose }: { ev: TripEvent; day: DayBudget; o
   const cur = eventCurrency(ev, store.settings.baseCurrency);
   const [text, setText] = useState(amountText(day.limit));
   const [error, setError] = useState<string | null>(null);
+  // los límites al abrir, para deshacer los cambios
+  const [original] = useState(() => store.get('events', ev.id)?.budget ?? null);
   const others = () => Object.fromEntries(Object.entries(store.get('events', ev.id)?.budget?.days ?? {}).filter(([d]) => d !== day.day));
   const setDays = (days: Record<string, number>) => {
     const budget = store.get('events', ev.id)?.budget;
@@ -143,6 +162,21 @@ function DayLimitEditor({ ev, day, onClose }: { ev: TripEvent; day: DayBudget; o
       {error ? <Text style={{ color: colors.danger, marginBottom: 12 }}>{error}</Text> : null}
       <AutosaveNote status={autosave.status} />
       <Button title={t('Listo')} onPress={() => void done()} />
+      {autosave.changed ? (
+        <>
+          <View style={{ height: 8 }} />
+          <Button
+            kind="secondary"
+            icon="undo"
+            title={t('Deshacer cambios')}
+            onPress={() => {
+              autosave.cancel();
+              store.update('events', ev.id, { budget: original });
+              onClose();
+            }}
+          />
+        </>
+      ) : null}
       {manual ? (
         <>
           <View style={{ height: 8 }} />

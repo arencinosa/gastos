@@ -103,6 +103,15 @@ export class Autosaver {
     return run;
   }
 
+  /** Los datos ya están guardados tal como `key` (p. ej. al deshacer los cambios a mano): nada pendiente. */
+  reset(key: string) {
+    this.clearTimer();
+    this.key = key;
+    this.savedKey = key;
+    this.lastSaved = false;
+    this.set('idle');
+  }
+
   /** Olvida lo pendiente (p. ej. al borrar el registro). */
   cancel() {
     this.cancelled = true;

@@ -204,6 +204,7 @@ function ContributionForm({ g, withdraw, onDone }: { g: SavingsGoal; withdraw: b
 /** Crear o editar un objetivo. Cada cambio se guarda solo; uno nuevo se crea en cuanto tiene nombre y meta. */
 export function GoalForm({ goal, onDone }: { goal?: SavingsGoal; onDone: () => void }) {
   const createdId = useRef<string | null>(null);
+  const [original] = useState(() => (goal ? { ...goal } : null));
   const [created, setCreated] = useState<string | null>(null);
   const [name, setName] = useState(goal?.name ?? '');
   const [icon, setIcon] = useState(goal?.icon ?? GOAL_ICONS[0]);
@@ -269,6 +270,19 @@ export function GoalForm({ goal, onDone }: { goal?: SavingsGoal; onDone: () => v
             if ((await autosave.flush()) !== 'invalid') onDone();
           }}
         />
+        {autosave.changed && exists ? (
+          <Button
+            kind="secondary"
+            icon="undo"
+            title={original ? t('Deshacer cambios') : t('Descartar objetivo')}
+            onPress={() => {
+              autosave.cancel();
+              if (original) store.update('savings_goals', original.id, original);
+              else if (createdId.current) store.remove('savings_goals', createdId.current);
+              onDone();
+            }}
+          />
+        ) : null}
       </Row>
       {goal ? (
         <Row style={{ marginTop: 12, flexWrap: 'wrap' }}>

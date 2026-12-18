@@ -78,6 +78,8 @@ function RecurringRow({ r, onEdit }: { r: RecurringExpense; onEdit: () => void }
 }
 
 function RecurringForm({ r, onDone }: { r: RecurringExpense; onDone: () => void }) {
+  // cómo estaba la serie al abrir el formulario, para deshacer los cambios
+  const [original] = useState(() => ({ ...r }));
   const [name, setName] = useState(r.template.name ?? '');
   const [amount, setAmount] = useState(amountInput(Math.abs(r.template.amount)));
   const [freq, setFreq] = useState({ frequency: r.frequency, interval: r.interval });
@@ -178,6 +180,23 @@ function RecurringForm({ r, onDone }: { r: RecurringExpense; onDone: () => void 
             if ((await autosave.flush()) !== 'invalid') onDone();
           }}
         />
+        {autosave.changed ? (
+          <Button
+            kind="secondary"
+            icon="undo"
+            title={t('Deshacer cambios')}
+            onPress={() => {
+              store.update('recurring', original.id, original);
+              setName(original.template.name ?? '');
+              setAmount(amountInput(Math.abs(original.template.amount)));
+              setFreq({ frequency: original.frequency, interval: original.interval });
+              setHasEnd(!!original.end_date);
+              setEnd(original.end_date ?? localDay(new Date()));
+              setPaused(original.paused);
+              autosave.reset();
+            }}
+          />
+        ) : null}
         <Button
           kind="danger"
           title={t('Terminar serie')}

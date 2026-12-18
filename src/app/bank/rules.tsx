@@ -71,6 +71,7 @@ function RuleForm({ rule, onDone }: { rule?: BankRule; onDone: () => void }) {
 
   // la regla se crea en cuanto es válida; desde ahí cada cambio la actualiza
   const createdId = useRef<string | null>(null);
+  const [original] = useState(() => (rule ? { ...rule } : null));
   const [created, setCreated] = useState<string | null>(null);
   const save = (): SaveResult => {
     const id = createdId.current ?? rule?.id;
@@ -122,6 +123,19 @@ function RuleForm({ rule, onDone }: { rule?: BankRule; onDone: () => void }) {
             if ((await autosave.flush()) !== 'invalid') onDone();
           }}
         />
+        {autosave.changed && ruleId ? (
+          <Button
+            kind="secondary"
+            icon="undo"
+            title={original ? t('Deshacer cambios') : t('Descartar regla')}
+            onPress={() => {
+              autosave.cancel();
+              if (original) store.update('bank_rules', original.id, original);
+              else if (createdId.current) store.remove('bank_rules', createdId.current);
+              onDone();
+            }}
+          />
+        ) : null}
         {ruleId ? (
           <Button
             kind="danger"

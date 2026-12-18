@@ -20,6 +20,7 @@ import CameraIcon from 'lucide-react-native/icons/camera';
 import CarIcon from 'lucide-react-native/icons/car';
 import ChartColumnIcon from 'lucide-react-native/icons/chart-column';
 import CheckIcon from 'lucide-react-native/icons/check';
+import Undo2Icon from 'lucide-react-native/icons/undo-2';
 import ChevronDownIcon from 'lucide-react-native/icons/chevron-down';
 import ChevronLeftIcon from 'lucide-react-native/icons/chevron-left';
 import ChevronRightIcon from 'lucide-react-native/icons/chevron-right';
@@ -123,6 +124,7 @@ const ICONS = {
   eyeOff: EyeOffIcon,
   x: XIcon,
   check: CheckIcon,
+  undo: Undo2Icon,
   arrowUp: ArrowUpIcon,
   arrowDown: ArrowDownIcon,
   pencil: PencilIcon,

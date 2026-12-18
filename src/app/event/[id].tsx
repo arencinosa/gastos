@@ -30,7 +30,8 @@ import { useAutosave, type SaveResult } from '../../lib/autosave';
 import { shareTextFile } from '../../lib/exportFile';
 import { formatMoney, parseAmount, plural, round2 } from '../../lib/money';
 import { shareFraction } from '../../lib/splits';
-import { deletePhoto, photoBase64, pickPhoto, savePhoto } from '../../lib/photos';
+import { photoBase64, pickPhoto, savePhoto } from '../../lib/photos';
+import { usePhotoCleanup } from '../../lib/photoCleanup';
 import { flagFor } from '../../lib/places';
 import { fillMissingRates } from '../../lib/sync';
 import { EVENT_KINDS, PHOTO_FITS, type EventKind, type PhotoFit, type Place, type TripEvent } from '../../lib/types';
@@ -198,8 +199,22 @@ function EventPlaces({
 }
 
 /** Formulario del evento: cada cambio se guarda solo; un evento nuevo se crea en cuanto tiene nombre. */
-function EventForm({ ev, onDone, onRemove }: { ev?: TripEvent; onDone: (id: string | null) => void; onRemove?: () => void }) {
+function EventForm({
+  ev,
+  onDone,
+  onRemove,
+  onReverted,
+}: {
+  ev?: TripEvent;
+  onDone: (id: string | null) => void;
+  onRemove?: () => void;
+  /** Se deshicieron los cambios: hay que volver a abrir el formulario con el evento como estaba. */
+  onReverted: () => void;
+}) {
   const createdId = useRef<string | null>(null);
+  const photos = usePhotoCleanup();
+  // cómo estaba el evento al abrir el formulario, para deshacer los cambios
+  const [original] = useState(() => (ev ? { ...ev } : null));
   const [created, setCreated] = useState<string | null>(null);
   const today = localDay(new Date());
   const [name, setName] = useState(ev?.name ?? '');
@@ -262,16 +277,19 @@ function EventForm({ ev, onDone, onRemove }: { ev?: TripEvent; onDone: (id: stri
         photoId = newId();
         await savePhoto(photoId, photo.b64, groupId);
         uploaded.current = { from: photo.b64, id: photoId, group: groupId };
-        if (ev?.photo_id && ev.owner_id) void deletePhoto(ev.photo_id, ev.owner_id, oldGroup).catch(() => undefined);
+        const me = ev?.owner_id ?? store.settings.userId;
+        if (me) photos.add({ id: photoId, owner: me, group: groupId });
+        if (ev?.photo_id && ev.owner_id) photos.drop({ id: ev.photo_id, owner: ev.owner_id, group: oldGroup });
       } else if (!photo.id && ev?.photo_id && ev.owner_id) {
-        void deletePhoto(ev.photo_id, ev.owner_id, oldGroup).catch(() => undefined);
+        photos.drop({ id: ev.photo_id, owner: ev.owner_id, group: oldGroup });
       } else if (photo.id && ev?.owner_id && groupId !== oldGroup) {
         // al compartir (o dejar de compartir) el evento, la foto se cifra con la nueva clave
         const b64 = await photoBase64(photo.id, ev.owner_id, oldGroup);
         if (b64) {
           photoId = newId();
           await savePhoto(photoId, b64, groupId);
-          void deletePhoto(photo.id, ev.owner_id, oldGroup).catch(() => undefined);
+          photos.add({ id: photoId, owner: ev.owner_id, group: groupId });
+          photos.drop({ id: photo.id, owner: ev.owner_id, group: oldGroup });
         }
       }
     } catch (e) {
@@ -312,6 +330,19 @@ function EventForm({ ev, onDone, onRemove }: { ev?: TripEvent; onDone: (id: stri
     save,
   );
   const exists = !!(created ?? ev);
+
+  /** Vuelve a como estaba al abrir el formulario; un evento creado aquí se descarta. */
+  const revert = () => {
+    autosave.cancel();
+    photos.revert(original?.photo_id ?? null);
+    if (original) {
+      store.update('events', original.id, original);
+      onReverted();
+    } else {
+      if (createdId.current) store.remove('events', createdId.current);
+      onDone(null);
+    }
+  };
 
   return (
     <>
@@ -501,6 +532,12 @@ function EventForm({ ev, onDone, onRemove }: { ev?: TripEvent; onDone: (id: stri
           }}
         />
       </Card>
+      {autosave.changed && exists ? (
+        <>
+          <Button kind="secondary" icon="undo" title={original ? t('Deshacer cambios') : t('Descartar evento')} onPress={revert} />
+          <View style={{ height: 12 }} />
+        </>
+      ) : null}
       {onRemove && ev ? (
         <Button
           kind="danger"
@@ -525,6 +562,7 @@ export default function EventScreen() {
   const isNew = id === 'new';
   const ev = isNew ? undefined : store.get('events', id);
   const [editing, setEditing] = useState(isNew);
+  const [round, setRound] = useState(0);
   const [limitOpen, setLimitOpen] = useState(false);
   const [discoverOpen, setDiscoverOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -541,7 +579,9 @@ export default function EventScreen() {
       <Screen>
         <Stack.Screen options={{ title: ev ? t('Editar evento') : t('Nuevo evento') }} />
         <EventForm
+          key={round}
           ev={ev}
+          onReverted={() => setRound((r) => r + 1)}
           onDone={(newId) => {
             if (ev) setEditing(false);
             else if (newId) router.replace(`/event/${newId}`);

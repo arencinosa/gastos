@@ -17,7 +17,8 @@ import { placeFields, placeKey, placeLabel, placeOf, placesOnDay, suggestEvent, 
 import { fetchRate, fxKey } from '../../lib/fx';
 import { currentPlace } from '../../lib/location';
 import { normalizeMerchant } from '../../lib/merchants';
-import { deletePhoto, photoBase64, savePhoto } from '../../lib/photos';
+import { photoBase64, savePhoto } from '../../lib/photos';
+import { usePhotoCleanup } from '../../lib/photoCleanup';
 import { formatTags, parseTags, tagKey, tagsInUse, toggleTagText } from '../../lib/tags';
 import { findDuplicates } from '../../lib/receipts';
 import { amountInput, formatMoney, parseAmount, toBase } from '../../lib/money';
@@ -64,7 +65,13 @@ const NO_PLACE: ExpensePlace = {
 };
 
 
-export default function ExpenseForm() {
+/** Al deshacer los cambios, el formulario se vuelve a abrir desde cero con el gasto como estaba. */
+export default function ExpenseScreen() {
+  const [round, setRound] = useState(0);
+  return <ExpenseForm key={round} onReverted={() => setRound((r) => r + 1)} />;
+}
+
+function ExpenseForm({ onReverted }: { onReverted: () => void }) {
   const version = useScreenStoreVersion();
   const params = useLocalSearchParams<{ id: string; event?: string; group?: string; scan?: string; template?: string }>();
   const isNew = params.id === 'new';
@@ -139,6 +146,9 @@ export default function ExpenseForm() {
   const [scanned, setScanned] = useState(false);
   // recibo ya cifrado y subido en un guardado anterior (para no subirlo dos veces)
   const uploaded = useRef<{ from: PendingReceipt; id: string } | null>(null);
+  const photos = usePhotoCleanup();
+  // cómo estaba el gasto al abrir el formulario, para deshacer los cambios
+  const [original] = useState(() => (existing ? { ...existing } : null));
   // serie creada desde este formulario: los cambios siguientes también van a sus próximas repeticiones
   const seriesHere = useRef(false);
   // Plantilla usada para rellenar el gasto (se anota al guardarlo) y aviso al guardar una.
@@ -149,6 +159,7 @@ export default function ExpenseForm() {
   const activeSeries = series && !series.deleted_at ? series : undefined;
   const [repeat, setRepeat] = useState<{ frequency: RecurringFrequency; interval: number } | null>(null);
   const [applyToSeries, setApplyToSeries] = useState(false);
+  const [seriesBefore] = useState(() => (activeSeries ? { ...activeSeries } : null));
   const changeDay = (d: string) => {
     setDay(d);
     setManualRate(null);
@@ -457,16 +468,18 @@ export default function ExpenseForm() {
         finalReceiptId = newId();
         await savePhoto(finalReceiptId, pendingReceipt.base64, newGroupId);
         uploaded.current = { from: pendingReceipt, id: finalReceiptId };
+        if (me) photos.add({ id: finalReceiptId, owner: existing?.owner_id ?? me, group: newGroupId });
         if (existing?.receipt_id && existing.owner_id)
-          void deletePhoto(existing.receipt_id, existing.owner_id, oldGroupId).catch(() => undefined);
+          photos.drop({ id: existing.receipt_id, owner: existing.owner_id, group: oldGroupId });
       } else if (!receiptId && existing?.receipt_id && existing.owner_id) {
-        void deletePhoto(existing.receipt_id, existing.owner_id, oldGroupId).catch(() => undefined);
+        photos.drop({ id: existing.receipt_id, owner: existing.owner_id, group: oldGroupId });
       } else if (receiptId && existing?.owner_id && newGroupId !== oldGroupId) {
         const b64 = await photoBase64(receiptId, existing.owner_id, oldGroupId);
         if (b64) {
           finalReceiptId = newId();
           await savePhoto(finalReceiptId, b64, newGroupId);
-          void deletePhoto(receiptId, existing.owner_id, oldGroupId).catch(() => undefined);
+          photos.add({ id: finalReceiptId, owner: existing.owner_id, group: newGroupId });
+          photos.drop({ id: receiptId, owner: existing.owner_id, group: oldGroupId });
         }
       }
     } catch (e) {
@@ -625,6 +638,30 @@ export default function ExpenseForm() {
     setTemplateMsg(
       existed ? t('Plantilla «{name}» actualizada.', { name: tpl.name }) : t('Plantilla «{name}» guardada.', { name: tpl.name }),
     );
+  };
+
+  /** Vuelve a como estaba al abrir el formulario; un gasto creado aquí se descarta. */
+  const revert = () => {
+    autosave.cancel();
+    const id = createdId.current;
+    photos.revert(original?.receipt_id ?? null);
+    if (original) {
+      // la serie creada desde aquí se quita; si se aplicaron cambios a una que ya existía, vuelve a su plantilla
+      const cur = store.get('expenses', original.id);
+      if (cur?.recurring_id && cur.recurring_id !== original.recurring_id) store.remove('recurring', cur.recurring_id);
+      const seriesNow = seriesBefore && store.get('recurring', seriesBefore.id);
+      if (seriesBefore && seriesNow && JSON.stringify([seriesNow.template, seriesNow.time]) !== JSON.stringify([seriesBefore.template, seriesBefore.time]))
+        store.update('recurring', seriesBefore.id, { template: seriesBefore.template, time: seriesBefore.time });
+      store.update('expenses', original.id, original);
+      onReverted();
+    } else {
+      if (id) {
+        const cur = store.get('expenses', id);
+        if (cur?.recurring_id) store.remove('recurring', cur.recurring_id);
+        store.remove('expenses', id);
+      }
+      close(params);
+    }
   };
 
   const remove = () => {
@@ -1168,6 +1205,16 @@ export default function ExpenseForm() {
         <Button kind="secondary" title={t('Guardar como plantilla')} onPress={saveAsTemplate} />
         {templateMsg ? <Muted style={{ marginTop: 6 }}>{templateMsg}</Muted> : null}
       </View>
+      {autosave.changed && (original || existing) ? (
+        <View style={{ marginTop: 12 }}>
+          <Button
+            kind="secondary"
+            icon="undo"
+            title={original ? t('Deshacer cambios') : t('Descartar gasto')}
+            onPress={revert}
+          />
+        </View>
+      ) : null}
       {existing ? (
         <View style={{ marginTop: 12 }}>
           <Button kind="danger" title={t('Eliminar gasto')} onPress={remove} />

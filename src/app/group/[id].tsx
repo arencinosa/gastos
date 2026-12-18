@@ -352,6 +352,8 @@ export default function GroupScreen() {
 function EditGroup({ group, onDone, onSaved }: { group: GroupInfo; onDone: () => void; onSaved: () => Promise<void> }) {
   const [name, setName] = useState(group.name);
   const [currency, setCurrency] = useState<string | null>(group.base_currency);
+  // el nombre y la moneda al abrir, para deshacer los cambios
+  const [original] = useState(() => ({ name: group.name, currency: group.base_currency }));
   const [error, setError] = useState<string | null>(null);
   const save = async (): Promise<SaveResult> => {
     if (!name.trim()) {
@@ -386,6 +388,20 @@ function EditGroup({ group, onDone, onSaved }: { group: GroupInfo; onDone: () =>
             if ((await autosave.flush()) !== 'invalid') onDone();
           }}
         />
+        {autosave.changed ? (
+          <Button
+            small
+            kind="secondary"
+            icon="undo"
+            title={t('Deshacer cambios')}
+            onPress={() => {
+              // se vuelve a lo de antes, y se guarda solo
+              setName(original.name);
+              setCurrency(original.currency);
+              setError(null);
+            }}
+          />
+        ) : null}
       </Row>
     </Card>
   );
