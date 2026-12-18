@@ -447,8 +447,8 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
     if (!isValidDay(day)) return fail(t('Elige una fecha.'));
     if (!isValidTime(time)) return fail(t('Elige una hora.'));
     if (spread && spreadN < 2) return fail(t('Para repartir el gasto, indica al menos 2 días.'));
-    if (existing?.group_id && !group && existing.owner_id && existing.owner_id !== me)
-      return fail(t('Solo quien creó el gasto puede sacarlo del grupo.'));
+    if (existing?.group_id && (group?.id ?? null) !== existing.group_id && existing.owner_id && existing.owner_id !== me)
+      return fail(t('Solo quien creó el gasto puede cambiarlo de grupo.'));
     if (groupId && !group) return fail(t('Ese grupo aún no está disponible en este dispositivo. Sincroniza e inténtalo de nuevo.'));
     const split = group && draft ? splitFromDraft(draft, group) : null;
     if (split) {
