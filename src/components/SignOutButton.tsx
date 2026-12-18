@@ -31,6 +31,7 @@ export function SignOutButton({ small }: { small?: boolean }) {
       <Button
         small={small}
         kind="secondary"
+        icon="logOut"
         title={busy ? t('Cerrando sesión…') : t('Cerrar sesión')}
         disabled={busy}
         onPress={() => void run()}

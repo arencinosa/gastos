@@ -82,6 +82,7 @@ import UsersIcon from 'lucide-react-native/icons/users';
 import UtensilsIcon from 'lucide-react-native/icons/utensils';
 import WashingMachineIcon from 'lucide-react-native/icons/washing-machine';
 import WineIcon from 'lucide-react-native/icons/wine';
+import LogOutIcon from 'lucide-react-native/icons/log-out';
 import XIcon from 'lucide-react-native/icons/x';
 import BeerIcon from 'lucide-react-native/icons/beer';
 import CarTaxiFrontIcon from 'lucide-react-native/icons/car-taxi-front';
@@ -161,6 +162,7 @@ const ICONS = {
   graduationCap: GraduationCapIcon,
   presentation: PresentationIcon,
   trophy: TrophyIcon,
+  logOut: LogOutIcon,
 } satisfies Record<string, ComponentType<LucideProps>>;
 
 export type IconName = keyof typeof ICONS;
