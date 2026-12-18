@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { eventPatch } from '../assign';
+import { cityGroups, computeBalance } from '../balances';
 import { placeLabel, placeOf, placesFromExpenses, placesOnDay, samePlace, suggestPlace } from '../events';
 import type { Place } from '../types';
 import { ev, exp } from './helpers';
@@ -88,5 +89,20 @@ describe('el mismo lugar en otro idioma', () => {
       exp('y2', { event_id: 'e3', city: 'Valencia', country: 'España', country_code: 'ES', latitude: null, longitude: null }),
     ];
     expect(placesFromExpenses(viaje, gastos).map(placeLabel)).toEqual(['Espagne']);
+  });
+});
+
+describe('balances por ciudad', () => {
+  it('une la misma ciudad en otro idioma y la muestra con el nombre del evento', () => {
+    const viaje = { ...ev('e4', 'Fallas', '2026-03-15', '2026-03-19'), places: [city('Valencia', 'España', 'ES')] };
+    const gastos = [
+      exp('z1', { city: 'Valence', country: 'Espagne', country_code: 'ES', amount_base: 10 }),
+      exp('z2', { city: 'Valence', country: 'Espagne', country_code: 'ES', amount_base: 5 }),
+      exp('z3', { city: 'Valencia', country: 'España', country_code: 'ES', amount_base: 20 }),
+      exp('z4', { city: 'Valence', country: 'France', country_code: 'FR', amount_base: 7 }),
+    ];
+    const l = { categories: new Map(), merchants: new Map(), events: new Map(), cities: cityGroups(gastos, [viaje]) };
+    const rows = computeBalance(gastos, 'city', l).rows.map((r) => [r.label, r.total]);
+    expect(rows).toEqual([['Valencia, España', 35], ['Valence, France', 7]]);
   });
 });

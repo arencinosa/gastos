@@ -12,7 +12,7 @@ import { ExpenseSections } from '../../components/ExpenseSections';
 import { PlacePicker } from '../../components/PlacePicker';
 import { BarRow, Button, Card, Chip, ChipRow, colors, Field, Label, Muted, Row, Screen, SectionTitle, styles } from '../../components/ui';
 import { goBack } from '../../lib/nav';
-import { computeBalance, dailyAverage } from '../../lib/balances';
+import { cityGroups, computeBalance, dailyAverage } from '../../lib/balances';
 import { daysBetween } from '../../lib/spread';
 import { Analysis, StatTile } from '../../components/Analysis';
 import { BudgetCard, DayBudgetList, LimitSheet } from '../../components/Budget';
@@ -608,7 +608,7 @@ export default function EventScreen() {
   const evGroup = store.group(ev.group_id);
   const me = store.settings.userId;
   const myPart = round2(expenses.filter((e) => store.get('categories', e.category_id)?.kind !== 'income').reduce((s, e) => s + (value(e) ?? 0) * shareFraction(e, me), 0));
-  const lookups = { categories: store.map('categories'), merchants: store.map('merchants'), events: store.map('events') };
+  const lookups = { categories: store.map('categories'), merchants: store.map('merchants'), events: store.map('events'), cities: cityGroups(store.all('expenses'), store.all('events')) };
   const all = computeBalance(expenses, 'event_phase', lookups, {}, value);
   const today = localDay(new Date());
   const status = eventStatus(ev, today);
