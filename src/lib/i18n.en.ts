@@ -849,6 +849,8 @@ export const EN: Record<string, string> = {
   "¿Borrar {n} para siempre?": "Delete {n} forever?",
   "Vaciar papelera": "Empty trash",
   "La papelera está vacía.": "The trash is empty.",
+  "incluye {x} en camino": "includes {x} on the way",
+  "Repartido en varios días: {x} en este mes": "Spread over several days: {x} this month",
   "se borra en {n}": "deleted in {n}",
   "¿Borrar para siempre?": "Delete forever?",
   "Borrar para siempre": "Delete forever",

@@ -849,6 +849,8 @@ export const FR: Record<string, string> = {
   "¿Borrar {n} para siempre?": "Supprimer {n} définitivement ?",
   "Vaciar papelera": "Vider la corbeille",
   "La papelera está vacía.": "La corbeille est vide.",
+  "incluye {x} en camino": "dont {x} en route",
+  "Repartido en varios días: {x} en este mes": "Réparti sur plusieurs jours : {x} ce mois-ci",
   "se borra en {n}": "supprimée dans {n}",
   "¿Borrar para siempre?": "Supprimer définitivement ?",
   "Borrar para siempre": "Supprimer définitivement",

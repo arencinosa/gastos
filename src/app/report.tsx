@@ -10,6 +10,7 @@ import { store, useScreenStoreVersion } from '../lib/db';
 import { lang, t } from '../lib/i18n';
 import { formatMoney, plural } from '../lib/money';
 import { shiftMonth } from '../lib/monthlyReport';
+import { spreadDays } from '../lib/spread';
 import { emailReport, myMonthlyReport } from '../lib/reportWatch';
 import { useSession } from '../lib/session';
 import { useState } from 'react';
@@ -83,6 +84,9 @@ export default function ReportScreen() {
             <Card>
               <SectionTitle>{t('Gasto más grande')}</SectionTitle>
               <ExpenseRow e={r.biggest.expense} showDate showEvent />
+              {spreadDays(r.biggest.expense) > 1 ? (
+                <Muted>{t('Repartido en varios días: {x} en este mes', { x: formatMoney(r.biggest.value, base) })}</Muted>
+              ) : null}
             </Card>
           ) : null}
 
