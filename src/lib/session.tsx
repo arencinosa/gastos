@@ -14,13 +14,15 @@ import {
   unwrapWithRecovery,
   type UserKeysRecord,
 } from './crypto';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { newId, store } from './db';
+import { restorePending, stashPending, unsyncedIn } from './pendingStash';
 import { seedCategoriesIfEmpty as seed, upgradeCategories } from './categories';
 import { refreshGroups } from './groups';
 import { activeKey, groupKey, setActiveKey } from './keyring';
 import { deleteAccountKey, loadAccountKey, saveAccountKey } from './keystore';
 import { recoveryFromUrl, supabase } from './supabase';
-import { deletePhoto, flushPendingUploads } from './photos';
+import { clearLocalPhotos, deletePhoto, flushPendingUploads, localPhotos } from './photos';
 import { expireTrash } from './trash';
 import { syncPrefs } from './prefs';
 import { generateRecurring } from './recurring';
@@ -30,6 +32,8 @@ import { t } from './i18n';
 import { readBioLogin, saveBioLogin, forgetBioLogin } from './bioLogin';
 import type { BioAfterPassword } from './bioChoice';
 import { fastScrypt } from './kdf';
+import { signOutDevice } from './signOutDevice';
+import { userError } from './userError';
 
 /** scrypt de la contraseña, en la WebView en el móvil (ver kdf.ts). */
 const deriveMaster = (email: string, password: string) => deriveMasterWith(email, password, KDF_PARAMS, fastScrypt);
@@ -65,9 +69,17 @@ interface SessionCtx {
   requestPasswordReset: (email: string) => Promise<string | null>;
   completeRecovery: (code: string, newPassword: string) => Promise<string | null>;
   syncNow: () => Promise<void>;
-  signOut: () => Promise<void>;
+  /**
+   * Cierra sesión y borra los datos del dispositivo. Primero sincroniza: si quedan cambios sin subir, no cierra y
+   * devuelve cuántos. Con `pending: 'keep'` cierra y los guarda cifrados para cuando la misma persona vuelva a entrar
+   * (hace falta la cuenta desbloqueada); con `pending: 'discard'` cierra y se pierden.
+   */
+  signOut: (opts?: { pending?: 'keep' | 'discard' }) => Promise<SignOutResult>;
   setBaseCurrency: (c: string) => Promise<void>;
 }
+
+/** `canKeep`: se pueden guardar para la próxima vez (la cuenta está desbloqueada). */
+export type SignOutResult = { ok: true } | { pending: number; canKeep: boolean } | { error: string };
 
 const Ctx = createContext<SessionCtx | null>(null);
 
@@ -87,7 +99,7 @@ function translateAuthError(m: string): string {
   if (/already registered/i.test(m)) return t('Ese correo ya tiene cuenta.');
   if (/email not confirmed/i.test(m)) return t('Confirma tu correo antes de entrar.');
   if (/rate limit/i.test(m)) return t('Demasiados intentos. Espera unos minutos.');
-  return m;
+  return userError(m);
 }
 
 async function fetchKeys(userId: string): Promise<UserKeysRecord | null> {
@@ -108,6 +120,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [syncError, setSyncError] = useState<string | null>(null);
   const syncing = useRef(false);
   const again = useRef(false);
+  /** Sincronización en curso, para poder esperarla (p. ej. antes de cerrar sesión). */
+  const syncRun = useRef<Promise<void> | null>(null);
+  /** Cerrando sesión: no se empiezan más sincronizaciones. */
+  const signingOut = useRef(false);
   const online = useRef(true);
   const keyFor = useRef<KeyFor>(() => null);
   /** KEK derivada durante el inicio de sesión, a la espera de la sesión. */
@@ -118,7 +134,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const accountKey = current?.key ?? null;
   const keyState: KeyState = !userId ? 'none' : (current?.state ?? 'loading');
 
-  const syncNow = useCallback(async () => {
+  const runSync = useCallback(async () => {
     if (!supabase) {
       // modo local: se crean los gastos recurrentes y se completan los tipos de cambio pendientes
       generateRecurring(store);
@@ -126,10 +142,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       return;
     }
     if (!store.settings.userId) return;
-    if (syncing.current) {
-      again.current = true;
-      return;
-    }
     if (!online.current) {
       setSyncState('offline');
       return;
@@ -158,11 +170,26 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setLastSyncAt(new Date());
     } catch (e) {
       setSyncState('error');
-      setSyncError(e instanceof Error ? e.message : String(e));
+      setSyncError(userError(e));
     } finally {
       syncing.current = false;
     }
   }, []);
+
+  const syncNow = useCallback((): Promise<void> => {
+    // mientras se cierra sesión no se empieza otra: escribiría datos tras borrarlos
+    if (signingOut.current) return Promise.resolve();
+    // si ya hay una en curso, se repite al terminar y se espera a las dos
+    if (syncing.current) {
+      again.current = true;
+      return syncRun.current ?? Promise.resolve();
+    }
+    const run = runSync();
+    syncRun.current = run;
+    return run.finally(() => {
+      if (syncRun.current === run) syncRun.current = null;
+    });
+  }, [runSync]);
 
   // Carga inicial de datos locales y sesión.
   useEffect(() => {
@@ -236,7 +263,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       } else setKeyInfo({ userId, state: 'locked', key: null });
     })().catch((e) => {
       if (cancelled) return;
-      setSyncError(e instanceof Error ? e.message : String(e));
+      setSyncError(userError(e));
       setKeyInfo({ userId, state: 'locked', key: null });
     });
     return () => {
@@ -252,13 +279,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     keyFor.current = (row) => (row.group_id ? groupKey(row.group_id) : dataKey);
     setActiveKey(userId, dataKey);
     (async () => {
-      if (store.settings.userId && store.settings.userId !== userId) await store.reset();
+      if (store.settings.userId && store.settings.userId !== userId) {
+        await store.reset();
+        await clearLocalPhotos();
+      }
       if (store.settings.userId !== userId || store.all('categories', true).some((c) => !c.owner_id))
         store.adoptLocalData(userId);
       if (newAccount.current) {
         newAccount.current = false;
         seedCategoriesIfEmpty();
       }
+      // cambios que quedaron sin subir al cerrar sesión: vuelven como pendientes y se suben ahora
+      await restorePending(store, AsyncStorage, userId, dataKey, localPhotos).catch(() => 0);
       const { data } = await supabase.from('profiles').select('base_currency, display_name').eq('id', userId).maybeSingle();
       if (data?.base_currency) store.setSettings({ baseCurrency: data.base_currency });
       if (data) store.setSettings({ displayName: data.display_name ?? null });
@@ -266,7 +298,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       // tras descargar las categorías de la cuenta, se actualiza el juego por defecto
       if (store.settings.userId === userId && store.all('categories').length && upgradeCategories(store, newId))
         await syncNow();
-    })().catch((e) => setSyncError(String(e)));
+    })().catch((e) => setSyncError(userError(e)));
     return () => {
       keyFor.current = () => null;
       setActiveKey(null, null);
@@ -455,8 +487,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           .update({ wrapped_master_key: rewrapForKek(uid, mk, kekFrom(master)), updated_at: new Date().toISOString() })
           .eq('user_id', uid);
         if (kErr) return kErr.message;
-        const { error } = await supabase.auth.updateUser({ password: authPasswordFrom(master) });
-        if (error) return translateAuthError(error.message);
+        // Si no se puede cambiar la contraseña, la clave vuelve a la de la contraseña de antes: si no, ninguna de las
+        // dos descifraría los datos hasta usar otra vez el código de recuperación.
+        const restore = () =>
+          supabase!.from('user_keys').update({ wrapped_master_key: rec.wrapped_master_key, updated_at: new Date().toISOString() }).eq('user_id', uid);
+        let error: { message: string } | null;
+        try {
+          ({ error } = await supabase.auth.updateUser({ password: authPasswordFrom(master) }));
+        } catch (e) {
+          error = { message: e instanceof Error ? e.message : String(e) };
+        }
+        if (error) {
+          await restore();
+          return translateAuthError(error.message);
+        }
         await activateKey(uid, mk);
         setPasswordRecovery(false);
         return null;
@@ -467,14 +511,43 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [session, activateKey, loadOrCreateKeys],
   );
 
-  const signOut = useCallback(async () => {
-    if (!supabase) return;
-    await syncNow().catch(() => undefined);
-    if (userId) await deleteAccountKey(userId);
-    await supabase.auth.signOut();
-    setKeyInfo(null);
-    await store.reset();
-  }, [syncNow, userId]);
+  const signOut = useCallback(
+    async ({ pending: mode }: { pending?: 'keep' | 'discard' } = {}): Promise<SignOutResult> => {
+      if (!supabase) return { ok: true };
+      if (!mode) {
+        // antes de borrar el dispositivo se sube lo pendiente; si no se puede, no se cierra sin avisar
+        await syncNow().catch(() => undefined);
+        const pending = unsyncedIn(store);
+        if (pending) return { pending, canKeep: !!activeKey() };
+      }
+      signingOut.current = true;
+      try {
+        // una sincronización en curso escribiría filas después de borrarlas
+        await syncRun.current?.catch(() => undefined);
+        if (mode === 'keep') {
+          const me = activeKey();
+          if (!me) return { error: t('Desbloquea la cuenta para guardar los cambios pendientes.') };
+          try {
+            await stashPending(store, AsyncStorage, me.userId, me.key, localPhotos);
+          } catch (e) {
+            return { error: t('No se pudieron guardar los cambios pendientes: {e}', { e: String(e) }) };
+          }
+        }
+        // solo en este dispositivo: sin conexión también se puede cerrar sesión
+        const { error } = await signOutDevice(supabase.auth);
+        if (error) return { error: t('No se pudo cerrar sesión: {e}', { e: translateAuthError(error) }) };
+        if (userId) await deleteAccountKey(userId);
+        setKeyInfo(null);
+        await store.reset();
+        // las copias descifradas de fotos y recibos no se quedan en el dispositivo
+        await clearLocalPhotos();
+        return { ok: true };
+      } finally {
+        signingOut.current = false;
+      }
+    },
+    [syncNow, userId],
+  );
 
   const setBaseCurrency = useCallback(
     async (c: string) => {

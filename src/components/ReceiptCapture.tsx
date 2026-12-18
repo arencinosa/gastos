@@ -13,6 +13,7 @@ import { decodeText, toReceiptFields, type ReadingDoubt, type ReceiptFields, typ
 import { parseReceiptText } from '../lib/receiptText';
 import { Button, Card, colors, Label, MODAL_ORIENTATIONS, Muted, Row } from './ui';
 import { radius } from '../lib/theme';
+import { userError } from '../lib/userError';
 
 /** Archivo de recibo aún sin guardar (se cifra y sube al guardar el gasto). */
 export interface PendingReceipt {
@@ -106,7 +107,7 @@ export function ReceiptCapture({
       picked = await pick();
     } catch (e) {
       setStatus('error');
-      setMessage(e instanceof Error ? e.message : String(e));
+      setMessage(userError(e));
       return;
     }
     if (!picked) return;
@@ -139,7 +140,7 @@ export function ReceiptCapture({
     } catch (e) {
       onRead({ fields: null, file, source, note });
       setStatus('error');
-      const msg = e instanceof Error ? e.message : String(e);
+      const msg = userError(e);
       setMessage(t('No se pudo leer el recibo ({e}). Quedó adjuntado; completa los datos a mano.', { e: msg }));
     }
   };
@@ -281,7 +282,7 @@ export function ReceiptViewer({
       try {
         await openPdf(data);
       } catch (e) {
-        setError(e instanceof Error ? e.message : String(e));
+        setError(userError(e));
       }
       return;
     }

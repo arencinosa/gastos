@@ -38,6 +38,7 @@ import { IconButton } from '../../components/IconPicker';
 import { NewCategoryForm } from '../../components/NewCategory';
 import { AutosaveNote } from '../../components/AutosaveNote';
 import { useAutosave, type SaveResult } from '../../lib/autosave';
+import { userError } from '../../lib/userError';
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
@@ -483,7 +484,7 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
         }
       }
     } catch (e) {
-      return fail(e instanceof Error ? e.message : String(e));
+      return fail(userError(e));
     }
 
     let merchantId: string | null = null;
