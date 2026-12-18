@@ -12,6 +12,8 @@ import { amountInput, formatMoney, parseAmount } from '../lib/money';
 import { frequencyLabel, nextDate, RECURRENCE_OPTIONS } from '../lib/recurring';
 import type { RecurringExpense } from '../lib/types';
 import { Glyph } from '../components/Icon';
+import { AutosaveNote } from '../components/AutosaveNote';
+import { useAutosave, type SaveResult } from '../lib/autosave';
 
 /** Gastos recurrentes: alquiler, suscripciones, cuotas... */
 export default function RecurringScreen() {
@@ -76,6 +78,8 @@ function RecurringRow({ r, onEdit }: { r: RecurringExpense; onEdit: () => void }
 }
 
 function RecurringForm({ r, onDone }: { r: RecurringExpense; onDone: () => void }) {
+  // cómo estaba la serie al abrir el formulario, para deshacer los cambios
+  const [original] = useState(() => ({ ...r }));
   const [name, setName] = useState(r.template.name ?? '');
   const [amount, setAmount] = useState(amountInput(Math.abs(r.template.amount)));
   const [freq, setFreq] = useState({ frequency: r.frequency, interval: r.interval });
@@ -85,8 +89,9 @@ function RecurringForm({ r, onDone }: { r: RecurringExpense; onDone: () => void 
   const parsed = parseAmount(amount);
   const changesSchedule = freq.frequency !== r.frequency || freq.interval !== r.interval;
 
-  const save = () => {
-    if (parsed == null || parsed === 0) return;
+  const save = (): SaveResult => {
+    if (parsed == null || parsed === 0) return false;
+    if (!store.get('recurring', r.id) || store.get('recurring', r.id)?.deleted_at) return null;
     const old = r.template.amount;
     const signed = old < 0 ? -Math.abs(parsed) : Math.abs(parsed);
     // reparto por importes exactos: se escala al nuevo importe
@@ -112,8 +117,10 @@ function RecurringForm({ r, onDone }: { r: RecurringExpense; onDone: () => void 
       Object.assign(patch, { frequency: freq.frequency, interval: freq.interval, start_date: from, last_date: null });
     }
     store.update('recurring', r.id, patch);
-    onDone();
+    return true;
   };
+  // cada cambio se guarda solo
+  const autosave = useAutosave(JSON.stringify([name, amount, freq, hasEnd, end, paused]), save);
 
   return (
     <Card>
@@ -162,13 +169,39 @@ function RecurringForm({ r, onDone }: { r: RecurringExpense; onDone: () => void 
       <Muted style={{ marginBottom: 12 }}>
         {t('Para cambiar la categoría, el lugar o el reparto, edita uno de sus gastos y marca «Aplicar los cambios también a las próximas repeticiones».')}
       </Muted>
+      {parsed == null || parsed === 0 ? (
+        <Text style={{ color: colors.danger, marginBottom: 8 }}>{t('Escribe un importe válido.')}</Text>
+      ) : null}
+      <AutosaveNote status={autosave.status} />
       <Row style={{ flexWrap: 'wrap' }}>
-        <Button title={t('Guardar')} onPress={save} disabled={parsed == null || parsed === 0} />
-        <Button kind="secondary" title={t('Cancelar')} onPress={onDone} />
+        <Button
+          title={t('Listo')}
+          onPress={async () => {
+            if ((await autosave.flush()) !== 'invalid') onDone();
+          }}
+        />
+        {autosave.changed ? (
+          <Button
+            kind="secondary"
+            icon="undo"
+            title={t('Deshacer cambios')}
+            onPress={() => {
+              store.update('recurring', original.id, original);
+              setName(original.template.name ?? '');
+              setAmount(amountInput(Math.abs(original.template.amount)));
+              setFreq({ frequency: original.frequency, interval: original.interval });
+              setHasEnd(!!original.end_date);
+              setEnd(original.end_date ?? localDay(new Date()));
+              setPaused(original.paused);
+              autosave.reset();
+            }}
+          />
+        ) : null}
         <Button
           kind="danger"
           title={t('Terminar serie')}
           onPress={() => {
+            autosave.cancel();
             store.remove('recurring', r.id);
             onDone();
           }}

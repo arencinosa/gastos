@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { SelectField } from '../../components/SelectField';
 import { View } from 'react-native';
 import { Text } from '../../components/Text';
@@ -7,6 +7,8 @@ import { newId, store, useScreenStoreVersion } from '../../lib/db';
 import { categoryName, t } from '../../lib/i18n';
 import { normalizeMerchant } from '../../lib/merchants';
 import type { BankRule } from '../../lib/types';
+import { AutosaveNote } from '../../components/AutosaveNote';
+import { useAutosave, type SaveResult } from '../../lib/autosave';
 
 export default function BankRulesScreen() {
   useScreenStoreVersion();
@@ -67,12 +69,25 @@ function RuleForm({ rule, onDone }: { rule?: BankRule; onDone: () => void }) {
   const clean = normalizeMerchant(pattern);
   const valid = !!clean && (action === 'ignore' || !!categoryId);
 
-  const save = () => {
+  // la regla se crea en cuanto es válida; desde ahí cada cambio la actualiza
+  const createdId = useRef<string | null>(null);
+  const [original] = useState(() => (rule ? { ...rule } : null));
+  const [created, setCreated] = useState<string | null>(null);
+  const save = (): SaveResult => {
+    const id = createdId.current ?? rule?.id;
+    if (!valid) return id ? false : null;
     const patch = { pattern: clean, action, category_id: action === 'ignore' ? null : categoryId, name: name.trim() || null, learned: false };
-    if (rule) store.update('bank_rules', rule.id, patch);
-    else store.insert('bank_rules', { id: newId(), hits: 0, ...patch });
-    onDone();
+    if (id) {
+      if (!store.get('bank_rules', id) || store.get('bank_rules', id)?.deleted_at) return null;
+      store.update('bank_rules', id, patch);
+    } else {
+      createdId.current = store.insert('bank_rules', { id: newId(), hits: 0, ...patch }).id;
+      setCreated(createdId.current);
+    }
+    return true;
   };
+  const autosave = useAutosave(JSON.stringify([pattern, name, action, categoryId]), save);
+  const ruleId = created ?? rule?.id;
 
   return (
     <Card>
@@ -97,15 +112,37 @@ function RuleForm({ rule, onDone }: { rule?: BankRule; onDone: () => void }) {
           <Field label={t('Nombre del gasto (opcional)')} value={name} onChangeText={setName} placeholder={t('Se deriva de la descripción')} />
         </>
       ) : null}
+      <AutosaveNote
+        status={autosave.status}
+        waiting={!ruleId ? t('La regla se guarda sola en cuanto tenga texto y categoría.') : null}
+      />
       <Row>
-        <Button title={t('Guardar')} onPress={save} disabled={!valid} />
-        <Button kind="secondary" title={t('Cancelar')} onPress={onDone} />
-        {rule ? (
+        <Button
+          title={t('Listo')}
+          onPress={async () => {
+            if ((await autosave.flush()) !== 'invalid') onDone();
+          }}
+        />
+        {autosave.changed && ruleId ? (
+          <Button
+            kind="secondary"
+            icon="undo"
+            title={original ? t('Deshacer cambios') : t('Descartar regla')}
+            onPress={() => {
+              autosave.cancel();
+              if (original) store.update('bank_rules', original.id, original);
+              else if (createdId.current) store.remove('bank_rules', createdId.current);
+              onDone();
+            }}
+          />
+        ) : null}
+        {ruleId ? (
           <Button
             kind="danger"
             title={t('Borrar')}
             onPress={() => {
-              store.remove('bank_rules', rule.id);
+              autosave.cancel();
+              store.remove('bank_rules', ruleId);
               onDone();
             }}
           />

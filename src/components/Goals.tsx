@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, Switch, View } from 'react-native';
 import { Text } from './Text';
 import { formatDay, formatMonth, formatShortDay, localDay } from '../lib/dates';
@@ -13,6 +13,8 @@ import { DateField } from './DateField';
 import { Button, Card, Chip, ChipRow, colors, Field, Label, Muted, Row, SectionTitle } from './ui';
 import { fs } from '../lib/theme';
 import { Glyph } from './Icon';
+import { AutosaveNote } from './AutosaveNote';
+import { useAutosave, type SaveResult } from '../lib/autosave';
 
 export const GOAL_ICONS = ['🎯', '✈️', '🏠', '🚗', '🎓', '💍', '🛟', '🎁', '💻', '🏖️'];
 
@@ -199,8 +201,11 @@ function ContributionForm({ g, withdraw, onDone }: { g: SavingsGoal; withdraw: b
   );
 }
 
-/** Crear o editar un objetivo. */
+/** Crear o editar un objetivo. Cada cambio se guarda solo; uno nuevo se crea en cuanto tiene nombre y meta. */
 export function GoalForm({ goal, onDone }: { goal?: SavingsGoal; onDone: () => void }) {
+  const createdId = useRef<string | null>(null);
+  const [original] = useState(() => (goal ? { ...goal } : null));
+  const [created, setCreated] = useState<string | null>(null);
   const [name, setName] = useState(goal?.name ?? '');
   const [icon, setIcon] = useState(goal?.icon ?? GOAL_ICONS[0]);
   const [target, setTarget] = useState(goal ? amountInput(goal.target) : '');
@@ -213,8 +218,9 @@ export function GoalForm({ goal, onDone }: { goal?: SavingsGoal; onDone: () => v
   const amount = parseAmount(target);
   const valid = !!name.trim() && amount != null && amount > 0;
 
-  const save = () => {
-    if (!valid) return;
+  const save = (): SaveResult => {
+    const id = createdId.current ?? goal?.id;
+    if (!valid) return id ? false : null;
     const fields = {
       name: name.trim(),
       icon,
@@ -222,10 +228,17 @@ export function GoalForm({ goal, onDone }: { goal?: SavingsGoal; onDone: () => v
       currency,
       deadline: hasDeadline ? deadline : null,
     };
-    if (goal) store.update('savings_goals', goal.id, fields);
-    else store.insert('savings_goals', { id: newId(), ...fields, contributions: [], archived: false });
-    onDone();
+    if (id) {
+      if (!store.get('savings_goals', id) || store.get('savings_goals', id)?.deleted_at) return null;
+      store.update('savings_goals', id, fields);
+    } else {
+      createdId.current = store.insert('savings_goals', { id: newId(), ...fields, contributions: [], archived: false }).id;
+      setCreated(createdId.current);
+    }
+    return true;
   };
+  const autosave = useAutosave(JSON.stringify([name, icon, target, currency, hasDeadline, deadline]), save);
+  const exists = !!(created ?? goal);
 
   return (
     <Card>
@@ -246,9 +259,30 @@ export function GoalForm({ goal, onDone }: { goal?: SavingsGoal; onDone: () => v
         <Text style={{ flex: 1, color: colors.text }}>{t('Con fecha límite')}</Text>
       </Row>
       {hasDeadline ? <DateField label={t('Fecha límite')} value={deadline} onChange={setDeadline} min={localDay(new Date())} /> : null}
+      {exists && !valid ? (
+        <Text style={{ color: colors.danger, marginBottom: 8 }}>{t('Escribe un nombre y una meta mayor que cero.')}</Text>
+      ) : null}
+      <AutosaveNote status={autosave.status} waiting={!exists ? t('El objetivo se guarda solo en cuanto tenga nombre y meta.') : null} />
       <Row style={{ marginTop: 4, flexWrap: 'wrap' }}>
-        <Button title={t('Guardar')} onPress={save} disabled={!valid} />
-        <Button kind="secondary" title={t('Cancelar')} onPress={onDone} />
+        <Button
+          title={t('Listo')}
+          onPress={async () => {
+            if ((await autosave.flush()) !== 'invalid') onDone();
+          }}
+        />
+        {autosave.changed && exists ? (
+          <Button
+            kind="secondary"
+            icon="undo"
+            title={original ? t('Deshacer cambios') : t('Descartar objetivo')}
+            onPress={() => {
+              autosave.cancel();
+              if (original) store.update('savings_goals', original.id, original);
+              else if (createdId.current) store.remove('savings_goals', createdId.current);
+              onDone();
+            }}
+          />
+        ) : null}
       </Row>
       {goal ? (
         <Row style={{ marginTop: 12, flexWrap: 'wrap' }}>
@@ -268,6 +302,7 @@ export function GoalForm({ goal, onDone }: { goal?: SavingsGoal; onDone: () => v
                 kind="danger"
                 title={t('Borrar objetivo')}
                 onPress={() => {
+                  autosave.cancel();
                   store.remove('savings_goals', goal.id);
                   onDone();
                 }}

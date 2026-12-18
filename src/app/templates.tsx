@@ -16,7 +16,7 @@ export default function TemplatesScreen() {
   return (
     <Screen>
       <Muted style={{ marginBottom: 12 }}>
-        {t('Para crear una plantilla, rellena un gasto y pulsa «Guardar como plantilla». Para cambiarla, guarda otra con el mismo nombre. Al añadir un gasto, tócala arriba del formulario y solo tendrás que revisar y guardar.')}
+        {t('Para crear una plantilla, rellena un gasto y pulsa «Guardar como plantilla». Para cambiarla, guarda otra con el mismo nombre. Al añadir un gasto, tócala arriba del formulario y solo tendrás que revisarlo: se guarda solo.')}
       </Muted>
       {!templates.length ? <Muted>{t('Aún no tienes plantillas.')}</Muted> : null}
       {templates.map((tpl) => (

@@ -1,5 +1,5 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Image, Pressable, Switch, View } from 'react-native';
 import { Text, TextInput } from '../../components/Text';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
@@ -25,10 +25,13 @@ import { newId, store, useScreenStoreVersion } from '../../lib/db';
 import { EMOJI_SUGGESTIONS } from '../../lib/defaults';
 import { durationSummary, EVENT_KIND_LABEL, PHOTO_FIT_LABEL, photoFit, eventAmount, eventKind, eventKindLabel, eventStatus, eventCurrency, placeKey, placeLabel, placesFromExpenses } from '../../lib/events';
 import { Sheet } from '../../components/Sheet';
+import { AutosaveNote } from '../../components/AutosaveNote';
+import { useAutosave, type SaveResult } from '../../lib/autosave';
 import { shareTextFile } from '../../lib/exportFile';
 import { formatMoney, parseAmount, plural, round2 } from '../../lib/money';
 import { shareFraction } from '../../lib/splits';
-import { deletePhoto, photoBase64, pickPhoto, savePhoto } from '../../lib/photos';
+import { photoBase64, pickPhoto, savePhoto } from '../../lib/photos';
+import { usePhotoCleanup } from '../../lib/photoCleanup';
 import { flagFor } from '../../lib/places';
 import { fillMissingRates } from '../../lib/sync';
 import { EVENT_KINDS, PHOTO_FITS, type EventKind, type PhotoFit, type Place, type TripEvent } from '../../lib/types';
@@ -195,7 +198,24 @@ function EventPlaces({
   );
 }
 
-function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => void }) {
+/** Formulario del evento: cada cambio se guarda solo; un evento nuevo se crea en cuanto tiene nombre. */
+function EventForm({
+  ev,
+  onDone,
+  onRemove,
+  onReverted,
+}: {
+  ev?: TripEvent;
+  onDone: (id: string | null) => void;
+  onRemove?: () => void;
+  /** Se deshicieron los cambios: hay que volver a abrir el formulario con el evento como estaba. */
+  onReverted: () => void;
+}) {
+  const createdId = useRef<string | null>(null);
+  const photos = usePhotoCleanup();
+  // cómo estaba el evento al abrir el formulario, para deshacer los cambios
+  const [original] = useState(() => (ev ? { ...ev } : null));
+  const [created, setCreated] = useState<string | null>(null);
   const today = localDay(new Date());
   const [name, setName] = useState(ev?.name ?? '');
   const [icon, setIcon] = useState(ev?.icon ?? '');
@@ -211,8 +231,9 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
   const [limit, setLimit] = useState(ev?.budget?.total != null ? String(ev.budget.total).replace('.', ',') : '');
   const [photo, setPhoto] = useState<{ id: string | null; b64: string | null }>({ id: ev?.photo_id ?? null, b64: null });
   const [fit, setFit] = useState<PhotoFit>(ev ? photoFit(ev) : 'cover');
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // foto ya cifrada y subida en un guardado anterior (para no subirla dos veces)
+  const uploaded = useRef<{ from: string; id: string; group: string | null } | null>(null);
   const groups = store.settings.groups ?? [];
   const [groupId, setGroupId] = useState<string | null>(ev?.group_id ?? null);
   const base = store.settings.baseCurrency;
@@ -226,36 +247,53 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
     }
   };
 
-  const save = async () => {
-    if (!name.trim()) return setError(t('Ponle un nombre al evento.'));
-    if (!isValidDay(start) || !isValidDay(end)) return setError(t('Elige las fechas.'));
-    if (end < start) return setError(t('La fecha de fin no puede ser anterior a la de inicio.'));
+  const save = async (): Promise<SaveResult> => {
+    const id = createdId.current ?? ev?.id;
+    const ev2 = id ? store.get('events', id) : undefined;
+    if (id && (!ev2 || ev2.deleted_at)) return null;
+    const fail = (msg: string): false => {
+      setError(msg);
+      return false;
+    };
+    // un evento nuevo sin nombre todavía no se crea
+    if (!ev2 && !name.trim()) return null;
+    if (!name.trim()) return fail(t('Ponle un nombre al evento.'));
+    if (!isValidDay(start) || !isValidDay(end)) return fail(t('Elige las fechas.'));
+    if (end < start) return fail(t('La fecha de fin no puede ser anterior a la de inicio.'));
     const limitValue = limit.trim() ? parseAmount(limit) : null;
-    if (limit.trim() && (limitValue == null || limitValue <= 0)) return setError(t('El límite debe ser un importe mayor que cero.'));
-    if (ev?.group_id && groupId !== ev.group_id && ev.owner_id && ev.owner_id !== store.settings.userId)
-      return setError(t('Solo quien creó el evento puede cambiar con quién se comparte.'));
-    setBusy(true);
+    if (limit.trim() && (limitValue == null || limitValue <= 0)) return fail(t('El límite debe ser un importe mayor que cero.'));
+    if (ev2?.group_id && groupId !== ev2.group_id && ev2.owner_id && ev2.owner_id !== store.settings.userId)
+      return fail(t('Solo quien creó el evento puede cambiar con quién se comparte.'));
+    return saveEvent(ev2, limitValue, fail);
+  };
+
+  const saveEvent = async (ev: TripEvent | undefined, limitValue: number | null, fail: (msg: string) => false): Promise<SaveResult> => {
     let photoId = photo.id;
     const oldGroup = ev?.group_id ?? null;
     try {
-      if (photo.b64) {
+      if (photo.b64 && uploaded.current?.from === photo.b64 && uploaded.current.group === groupId) {
+        photoId = uploaded.current.id;
+      } else if (photo.b64) {
         photoId = newId();
         await savePhoto(photoId, photo.b64, groupId);
-        if (ev?.photo_id && ev.owner_id) void deletePhoto(ev.photo_id, ev.owner_id, oldGroup).catch(() => undefined);
+        uploaded.current = { from: photo.b64, id: photoId, group: groupId };
+        const me = ev?.owner_id ?? store.settings.userId;
+        if (me) photos.add({ id: photoId, owner: me, group: groupId });
+        if (ev?.photo_id && ev.owner_id) photos.drop({ id: ev.photo_id, owner: ev.owner_id, group: oldGroup });
       } else if (!photo.id && ev?.photo_id && ev.owner_id) {
-        void deletePhoto(ev.photo_id, ev.owner_id, oldGroup).catch(() => undefined);
+        photos.drop({ id: ev.photo_id, owner: ev.owner_id, group: oldGroup });
       } else if (photo.id && ev?.owner_id && groupId !== oldGroup) {
         // al compartir (o dejar de compartir) el evento, la foto se cifra con la nueva clave
         const b64 = await photoBase64(photo.id, ev.owner_id, oldGroup);
         if (b64) {
           photoId = newId();
           await savePhoto(photoId, b64, groupId);
-          void deletePhoto(photo.id, ev.owner_id, oldGroup).catch(() => undefined);
+          photos.add({ id: photoId, owner: ev.owner_id, group: groupId });
+          photos.drop({ id: photo.id, owner: ev.owner_id, group: oldGroup });
         }
       }
     } catch (e) {
-      setBusy(false);
-      return setError(e instanceof Error ? e.message : String(e));
+      return fail(e instanceof Error ? e.message : String(e));
     }
     const data = {
       name: name.trim(),
@@ -278,9 +316,32 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
       store.update('events', ev.id, { ...data, group_id: groupId });
       id = ev.id;
     } else id = store.insert('events', { id: newId(), ...data, group_id: groupId }).id;
+    createdId.current = id;
+    setCreated(id);
+    // la foto ya está guardada con el evento
+    if (photo.b64) setPhoto({ id: photoId, b64: null });
     void fillMissingRates(store).catch(() => undefined);
-    setBusy(false);
-    onDone(id);
+    setError(null);
+    return true;
+  };
+
+  const autosave = useAutosave(
+    JSON.stringify([name, icon, kind, start, end, currency, places, note, outsideGlobal, hideFromList, limit, photo.id, !!photo.b64, fit, groupId]),
+    save,
+  );
+  const exists = !!(created ?? ev);
+
+  /** Vuelve a como estaba al abrir el formulario; un evento creado aquí se descarta. */
+  const revert = () => {
+    autosave.cancel();
+    photos.revert(original?.photo_id ?? null);
+    if (original) {
+      store.update('events', original.id, original);
+      onReverted();
+    } else {
+      if (createdId.current) store.remove('events', createdId.current);
+      onDone(null);
+    }
   };
 
   return (
@@ -463,8 +524,30 @@ function EventForm({ ev, onDone }: { ev?: TripEvent; onDone: (id: string) => voi
       <Card>
         <Field label={t('Nota')} value={note} onChangeText={setNote} placeholder={t('Opcional')} />
         {error ? <Text style={{ color: colors.danger, marginBottom: 12 }}>{error}</Text> : null}
-        <Button title={busy ? t('Guardando…') : t('Guardar')} onPress={() => void save()} disabled={busy} />
+        <AutosaveNote status={autosave.status} waiting={!exists ? t('El evento se guarda solo en cuanto le pongas nombre.') : null} />
+        <Button
+          title={t('Listo')}
+          onPress={async () => {
+            if ((await autosave.flush()) !== 'invalid') onDone(createdId.current ?? ev?.id ?? null);
+          }}
+        />
       </Card>
+      {autosave.changed && exists ? (
+        <>
+          <Button kind="secondary" icon="undo" title={original ? t('Deshacer cambios') : t('Descartar evento')} onPress={revert} />
+          <View style={{ height: 12 }} />
+        </>
+      ) : null}
+      {onRemove && ev ? (
+        <Button
+          kind="danger"
+          title={t('Eliminar evento')}
+          onPress={() => {
+            autosave.cancel();
+            onRemove();
+          }}
+        />
+      ) : null}
     </>
   );
 }
@@ -479,6 +562,7 @@ export default function EventScreen() {
   const isNew = id === 'new';
   const ev = isNew ? undefined : store.get('events', id);
   const [editing, setEditing] = useState(isNew);
+  const [round, setRound] = useState(0);
   const [limitOpen, setLimitOpen] = useState(false);
   const [discoverOpen, setDiscoverOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -495,29 +579,26 @@ export default function EventScreen() {
       <Screen>
         <Stack.Screen options={{ title: ev ? t('Editar evento') : t('Nuevo evento') }} />
         <EventForm
+          key={round}
           ev={ev}
+          onReverted={() => setRound((r) => r + 1)}
           onDone={(newId) => {
             if (ev) setEditing(false);
-            else router.replace(`/event/${newId}`);
+            else if (newId) router.replace(`/event/${newId}`);
+            else goBack('/events');
           }}
+          onRemove={
+            ev
+              ? () => {
+                  // los gastos se conservan, solo pierden la asignación
+                  for (const e of store.all('expenses').filter((x) => x.event_id === ev.id))
+                    store.update('expenses', e.id, { event_id: null });
+                  store.remove('events', ev.id);
+                  goBack('/events');
+                }
+              : undefined
+          }
         />
-        {ev ? (
-          <>
-            <Button kind="secondary" title={t('Cancelar')} onPress={() => setEditing(false)} />
-            <View style={{ height: 12 }} />
-            <Button
-              kind="danger"
-              title={t('Eliminar evento')}
-              onPress={() => {
-                // los gastos se conservan, solo pierden la asignación
-                for (const e of store.all('expenses').filter((x) => x.event_id === ev.id))
-                  store.update('expenses', e.id, { event_id: null });
-                store.remove('events', ev.id);
-                goBack('/events');
-              }}
-            />
-          </>
-        ) : null}
       </Screen>
     );
 
@@ -640,7 +721,7 @@ export default function EventScreen() {
           <BudgetCard ev={ev} s={budget} onEdit={() => setLimitOpen(true)} />
         </Card>
       ) : null}
-      <LimitSheet key={`${ev.id}:${ev.budget?.total ?? ''}:${limitOpen}`} ev={ev} visible={limitOpen} onClose={() => setLimitOpen(false)} />
+      <LimitSheet key={`${ev.id}:${limitOpen}`} ev={ev} visible={limitOpen} onClose={() => setLimitOpen(false)} />
 
       <Card>
         <SectionTitle>{t('Dónde')}</SectionTitle>

@@ -177,7 +177,7 @@ export function ReceiptCapture({
         <Text style={{ marginTop: 8, color: status === 'error' ? colors.danger : colors.text }}>{message}</Text>
       ) : (
         <Muted style={{ marginTop: 8 }}>
-          {t('La app lee en tu dispositivo el importe, la fecha y el comercio. Tú confirmas antes de guardar.')}
+          {t('La app lee en tu dispositivo el importe, la fecha y el comercio. Después puedes revisarlos y corregirlos.')}
         </Muted>
       )}
       {photo && onAmount && status !== 'reading' ? (

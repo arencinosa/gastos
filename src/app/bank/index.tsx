@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { SelectField } from '../../components/SelectField';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Text } from '../../components/Text';
 import { Button, Card, colors, Field, Muted, Row, Screen, SectionTitle } from '../../components/ui';
@@ -14,6 +14,8 @@ import { plural } from '../../lib/money';
 import type { BankAccount, BankInstitution } from '../../lib/types';
 import { fs } from '../../lib/theme';
 import { InlineIcon } from '../../components/Icon';
+import { AutosaveNote } from '../../components/AutosaveNote';
+import { useAutosave, type SaveResult } from '../../lib/autosave';
 
 const institutionName = (id: BankInstitution) => (id === 'other' ? t('Otro banco') : institution(id).name);
 
@@ -127,20 +129,31 @@ function NewAccount({ onDone }: { onDone: () => void }) {
     setCurrency(i.currency);
   };
 
-  const save = () => {
-    store.insert('bank_accounts', {
-      id: newId(),
+  // la cuenta se crea con el primer cambio (o al tocar Listo); desde ahí cada cambio la actualiza
+  const createdId = useRef<string | null>(null);
+  const save = (): SaveResult => {
+    const fields = {
       name: name.trim() || `${institutionName(inst)} ${kind === 'credit' ? t('Tarjeta') : t('Cuenta')}`.trim(),
       institution: inst,
       kind,
       currency,
       last4: last4.replace(/\D/g, '').slice(-4) || null,
-      ignored_refs: [],
-      last_import_at: null,
-      last_txn_date: null,
-    });
-    onDone();
+    };
+    const id = createdId.current;
+    if (id) {
+      if (!store.get('bank_accounts', id) || store.get('bank_accounts', id)?.deleted_at) return null;
+      store.update('bank_accounts', id, fields);
+    } else
+      createdId.current = store.insert('bank_accounts', {
+        id: newId(),
+        ...fields,
+        ignored_refs: [],
+        last_import_at: null,
+        last_txn_date: null,
+      }).id;
+    return true;
   };
+  const autosave = useAutosave(JSON.stringify([inst, kind, currency, name, last4]), save);
 
   return (
     <Card>
@@ -167,9 +180,27 @@ function NewAccount({ onDone }: { onDone: () => void }) {
       />
       <Field label={t('Nombre')} value={name} onChangeText={setName} placeholder={t('Ej.: Visa Avion, Cuenta conjunta')} />
       <Field label={t('Últimos 4 dígitos (opcional)')} value={last4} onChangeText={setLast4} keyboardType="number-pad" maxLength={4} />
+      <AutosaveNote status={autosave.status} />
       <Row>
-        <Button title={t('Guardar')} onPress={save} />
-        <Button kind="secondary" title={t('Cancelar')} onPress={onDone} />
+        <Button
+          title={t('Listo')}
+          onPress={async () => {
+            await autosave.flush();
+            if (!createdId.current) save();
+            onDone();
+          }}
+        />
+        <Button
+          kind="secondary"
+          icon="undo"
+          title={t('Descartar cuenta')}
+          onPress={() => {
+            // no se crea la cuenta (o se quita si ya se había creado)
+            autosave.cancel();
+            if (createdId.current) store.remove('bank_accounts', createdId.current);
+            onDone();
+          }}
+        />
       </Row>
     </Card>
   );

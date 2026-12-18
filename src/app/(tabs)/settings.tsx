@@ -26,6 +26,8 @@ import { markUnlocked } from '../../components/LockScreen';
 import { bioLoginAvailable, bioLoginEmail, forgetBioLogin } from '../../lib/bioLogin';
 import { trashItems } from '../../lib/trash';
 import { Icon, LIST_FIELD_ICONS } from '../../components/Icon';
+import { AutosaveNote } from '../../components/AutosaveNote';
+import { useAutosave, type SaveResult } from '../../lib/autosave';
 
 export default function SettingsScreen() {
   useScreenStoreVersion();
@@ -267,42 +269,42 @@ function trashTitle(): string {
   return n ? t('Papelera ({n})', { n }) : t('Papelera');
 }
 
-/** Nombre con el que te ven los demás miembros de tus grupos. */
+/** Nombre con el que te ven los demás miembros de tus grupos. Se guarda solo al dejar de escribir. */
 function DisplayName({ userId }: { userId: string | null }) {
   const current = store.settings.displayName ?? '';
-  const [name, setName] = useState<string | null>(null);
-  const [status, setStatus] = useState<string | null>(null);
+  const [name, setName] = useState(current);
+  const [original] = useState(current);
+  const [error, setError] = useState<string | null>(null);
+  const save = async (): Promise<SaveResult> => {
+    if (!supabase || !userId) return null;
+    if (name.trim() === (store.settings.displayName ?? '')) return true;
+    try {
+      await setDisplayName(supabase, userId, name);
+      store.setSettings({ displayName: name.trim() || null });
+      setError(null);
+      return true;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      return false;
+    }
+  };
+  const autosave = useAutosave(name.trim(), save, { delay: 1000 });
   if (!supabase || !userId) return null;
-  const value = name ?? current;
   return (
     <View style={{ marginTop: 12 }}>
       <Field
         label={t('Tu nombre en los grupos')}
-        value={value}
-        onChangeText={(t) => {
-          setName(t);
-          setStatus(null);
-        }}
+        value={name}
+        onChangeText={setName}
         placeholder={t('Cómo te ven los demás miembros')}
       />
-      {name != null && name.trim() !== current ? (
-        <Button
-          small
-          kind="secondary"
-          title={t('Guardar nombre')}
-          onPress={async () => {
-            try {
-              await setDisplayName(supabase!, userId, name);
-              store.setSettings({ displayName: name.trim() || null });
-              setName(null);
-              setStatus(t('Guardado.'));
-            } catch (e) {
-              setStatus(e instanceof Error ? e.message : String(e));
-            }
-          }}
-        />
+      {error ? <Text style={{ color: colors.danger, marginBottom: 8 }}>{error}</Text> : null}
+      {autosave.status !== 'idle' ? <AutosaveNote status={autosave.status} /> : null}
+      {autosave.changed && name.trim() !== original ? (
+        <View style={{ marginBottom: 8, alignSelf: 'flex-start' }}>
+          <Button small kind="secondary" icon="undo" title={t('Deshacer cambios')} onPress={() => setName(original)} />
+        </View>
       ) : null}
-      {status ? <Muted>{status}</Muted> : null}
       <Muted>{t('Este nombre no se cifra: lo ve el servidor, igual que tu correo.')}</Muted>
     </View>
   );
