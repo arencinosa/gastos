@@ -28,6 +28,7 @@ import { hasTag, splitTagQuery, tagKey, tagsInUse } from '../../lib/tags';
 import type { Expense } from '../../lib/types';
 import { categoryName, t } from '../../lib/i18n';
 import { fs, radius, tabularNums } from '../../lib/theme';
+import { localExpensePlace } from '../../lib/placeNames';
 
 /** «12,00 $ en camino»: lo que el banco aún no ha confirmado, aparte del total. */
 function PendingLine({ value, currency, onPress }: { value: number; currency: string; onPress: () => void }) {
@@ -181,6 +182,7 @@ export default function ExpensesScreen() {
         ...(e.tags ?? []),
         e.city,
         e.country,
+        localExpensePlace(e),
       ]
         .filter(Boolean)
         .join(' ')

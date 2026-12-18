@@ -2,9 +2,11 @@ import { resolveCountryCode } from './countries';
 import { addDays, localDay, localMonth, formatDay, formatMonth } from './dates';
 import { round2 } from './money';
 import { groupAmount, involvesMe, myShareIn } from './splits';
+import { placeKey, placeLabel, placeOf, samePlace } from './events';
 import { expandSpread } from './spread';
-import type { Category, Expense, Merchant, TripEvent } from './types';
+import type { Category, Expense, Merchant, Place, TripEvent } from './types';
 import { categoryName, t } from './i18n';
+import { countryName, localExpensePlace } from './placeNames';
 
 export type Dimension =
   | 'day'
@@ -74,6 +76,55 @@ export interface Lookups {
   categories: Map<string, Category>;
   merchants: Map<string, Merchant>;
   events: Map<string, TripEvent>;
+  /** Para agrupar por ciudad: une la misma ciudad escrita en otro idioma (ver cityGroups). */
+  cities?: CityGroups;
+}
+
+export type CityGroups = (e: Expense) => { key: string; label: string } | null;
+
+function cityOf(e: Pick<Expense, 'city' | 'region' | 'country' | 'country_code' | 'latitude' | 'longitude'>): Place | null {
+  if (!e.city) return null;
+  const p = placeOf(e);
+  return p && { ...p, country_code: resolveCountryCode(e.country_code, e.country) };
+}
+
+/**
+ * Agrupa las ciudades de los gastos que son la misma aunque estén escritas en
+ * otro idioma («Valencia, España» y «Valence, Espagne»). Cada grupo se muestra
+ * con el nombre que se eligió en un evento o, si no, con el más usado.
+ */
+export function cityGroups(expenses: Expense[], events: TripEvent[] = []): CityGroups {
+  const count = new Map<string, { place: Place; n: number }>();
+  const tally = (p: Place, n: number) => {
+    const k = placeKey(p);
+    const c = count.get(k);
+    if (c) c.n += n;
+    else count.set(k, { place: p, n });
+  };
+  for (const ev of events) {
+    if (ev.deleted_at) continue;
+    for (const p of ev.places ?? []) if (p.kind === 'city') tally({ ...p, country_code: resolveCountryCode(p.country_code, p.country) }, 1e9);
+  }
+  for (const e of expenses) {
+    const p = !e.deleted_at && cityOf(e);
+    if (p) tally(p, 1);
+  }
+  const ordered = [...count.entries()].sort((a, b) => b[1].n - a[1].n || a[0].localeCompare(b[0]));
+  const groups: { key: string; label: string; members: Place[] }[] = [];
+  const byKey = new Map<string, { key: string; label: string }>();
+  for (const [k, { place }] of ordered) {
+    let g = groups.find((x) => x.members.some((m) => samePlace(m, place)));
+    if (!g) {
+      g = { key: `city:${k}`, label: placeLabel(place), members: [] };
+      groups.push(g);
+    }
+    g.members.push(place);
+    byKey.set(k, g);
+  }
+  return (e) => {
+    const p = cityOf(e);
+    return p ? (byKey.get(placeKey(p)) ?? null) : null;
+  };
 }
 
 export function filterExpenses(expenses: Expense[], f: BalanceFilter): Expense[] {
@@ -128,12 +179,14 @@ export function dimensionKey(e: Expense, dim: Dimension, l: Lookups): { key: str
     }
     case 'country': {
       const code = resolveCountryCode(e.country_code, e.country);
-      return e.country ? { key: code ?? e.country, label: e.country } : { key: '', label: t('Sin país') };
+      return e.country || code ? { key: code ?? e.country!, label: countryName(code, e.country) ?? code! } : { key: '', label: t('Sin país') };
     }
     case 'city': {
+      const same = l.cities?.(e);
+      if (same) return { key: same.key, label: same.label };
       const code = resolveCountryCode(e.country_code, e.country);
       return e.city
-        ? { key: `${e.city}|${code ?? e.country ?? ''}`, label: e.country ? `${e.city}, ${e.country}` : e.city }
+        ? { key: `${e.city}|${code ?? e.country ?? ''}`, label: localExpensePlace(e) }
         : { key: '', label: t('Sin ciudad') };
     }
     case 'merchant': {

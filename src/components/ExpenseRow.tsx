@@ -16,6 +16,7 @@ import type { Expense } from '../lib/types';
 import { colors } from './ui';
 import { categoryName, t } from '../lib/i18n';
 import { fs, onColor, tabularNums } from '../lib/theme';
+import { localExpensePlace } from '../lib/placeNames';
 
 interface Seg {
   text: string;
@@ -71,7 +72,7 @@ export function ExpenseRow({
   const fields = effectiveListFields(store.settings.listFields, store.settings.listFieldsVersion).filter(
     (f) => !hide.includes(f) && (showEvent || f !== 'event'),
   );
-  const place = [e.city, e.city ? null : e.region, e.country && !e.city ? e.country : null].filter(Boolean).join(', ');
+  const place = localExpensePlace(e, false);
   const n = spreadDays(e);
   // los datos que se muestran como íconos llevan una explicación al tocarlos
   const parts: Record<ListField, Seg | null> = {

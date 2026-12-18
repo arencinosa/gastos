@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { eventPatch } from '../assign';
-import { placeOf, placesOnDay, suggestPlace } from '../events';
+import { cityGroups, computeBalance } from '../balances';
+import { placeLabel, placeOf, placesFromExpenses, placesOnDay, samePlace, suggestPlace } from '../events';
 import type { Place } from '../types';
 import { ev, exp } from './helpers';
 
-const city = (name: string, country: string, country_code: string, from?: string, to?: string): Place => ({
+const city = (name: string, country: string, country_code: string | null, from?: string, to?: string): Place => ({
   kind: 'city', name, city: name, region: null, country, country_code, latitude: null, longitude: null, from: from ?? null, to: to ?? null,
 });
-const country = (name: string, country_code: string): Place => ({
+const country = (name: string, country_code: string | null): Place => ({
   kind: 'country', name, city: null, region: null, country: name, country_code, latitude: null, longitude: null,
 });
 
@@ -57,5 +58,51 @@ describe('lugares del evento por fechas', () => {
   it('lugar de un gasto', () => {
     expect(placeOf({ city: null, region: null, country: null, country_code: null })).toBeNull();
     expect(placeOf({ city: 'Roma', region: null, country: 'Italia', country_code: 'IT' })?.kind).toBe('city');
+  });
+});
+
+describe('el mismo lugar en otro idioma', () => {
+  const valencia: Place = { ...city('Valencia', 'España', 'ES'), latitude: 39.4697, longitude: -0.3774 };
+
+  it('reconoce la ciudad por sus coordenadas o por un nombre casi igual', () => {
+    expect(samePlace(valencia, { ...city('Valence', 'Espagne', 'ES'), latitude: 39.47, longitude: -0.376 })).toBe(true);
+    expect(samePlace(valencia, city('Valence', 'Espagne', 'ES'))).toBe(true);
+    expect(samePlace(city('Sevilla', 'España', 'ES'), city('Séville', 'Espagne', null))).toBe(true);
+    expect(samePlace(city('Malaga', 'España', 'ES'), city('Málaga', 'Espagne', 'ES'))).toBe(true);
+  });
+
+  it('no junta lugares distintos', () => {
+    expect(samePlace(valencia, city('Valence', 'France', 'FR'))).toBe(false);
+    expect(samePlace(valencia, { ...city('Valenzuela', 'España', 'ES'), latitude: 37.78, longitude: -4.53 })).toBe(false);
+    expect(samePlace(valencia, country('España', 'ES'))).toBe(false);
+  });
+
+  it('el país, por su código aunque el nombre esté en otro idioma', () => {
+    expect(samePlace(country('España', 'ES'), country('Espagne', null))).toBe(true);
+    expect(samePlace(country('España', 'ES'), country('France', 'FR'))).toBe(false);
+  });
+
+  it('no propone en el evento un lugar que ya tiene en otro idioma', () => {
+    const viaje = { ...ev('e3', 'Fallas', '2026-03-15', '2026-03-19'), places: [valencia] };
+    const gastos = [
+      exp('y1', { event_id: 'e3', city: 'Valence', country: 'Espagne', country_code: 'ES', latitude: 39.47, longitude: -0.376 }),
+      exp('y2', { event_id: 'e3', city: 'Valencia', country: 'España', country_code: 'ES', latitude: null, longitude: null }),
+    ];
+    expect(placesFromExpenses(viaje, gastos).map(placeLabel)).toEqual(['España']);
+  });
+});
+
+describe('balances por ciudad', () => {
+  it('une la misma ciudad en otro idioma y la muestra con el nombre del evento', () => {
+    const viaje = { ...ev('e4', 'Fallas', '2026-03-15', '2026-03-19'), places: [city('Valencia', 'España', 'ES')] };
+    const gastos = [
+      exp('z1', { city: 'Valence', country: 'Espagne', country_code: 'ES', amount_base: 10 }),
+      exp('z2', { city: 'Valence', country: 'Espagne', country_code: 'ES', amount_base: 5 }),
+      exp('z3', { city: 'Valencia', country: 'España', country_code: 'ES', amount_base: 20 }),
+      exp('z4', { city: 'Valence', country: 'France', country_code: 'FR', amount_base: 7 }),
+    ];
+    const l = { categories: new Map(), merchants: new Map(), events: new Map(), cities: cityGroups(gastos, [viaje]) };
+    const rows = computeBalance(gastos, 'city', l).rows.map((r) => [r.label, r.total]);
+    expect(rows).toEqual([['Valencia, España', 35], ['Valence, Francia', 7]]);
   });
 });

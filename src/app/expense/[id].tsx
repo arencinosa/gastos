@@ -13,7 +13,7 @@ import { showUndo } from '../../components/Hint';
 import { Button, Card, Chip, ChipRow, colors, Field, Label, Muted, Row, Screen, styles } from '../../components/ui';
 import { addDays, combineLocal, formatDay, formatRange, isValidDay, isValidTime, localDay, localTime } from '../../lib/dates';
 import { newId, store, useScreenStoreVersion } from '../../lib/db';
-import { placeFields, placeKey, placeLabel, placeOf, placesOnDay, suggestEvent, suggestPlace } from '../../lib/events';
+import { placeFields, placeKey, placeLabel, placeOf, placesOnDay, samePlace, suggestEvent, suggestPlace } from '../../lib/events';
 import { fetchRate, fxKey } from '../../lib/fx';
 import { currentPlace } from '../../lib/location';
 import { normalizeMerchant } from '../../lib/merchants';
@@ -39,6 +39,7 @@ import { IconButton } from '../../components/IconPicker';
 import { NewCategoryForm } from '../../components/NewCategory';
 import { AutosaveNote } from '../../components/AutosaveNote';
 import { useAutosave, type SaveResult } from '../../lib/autosave';
+import { localExpensePlace } from '../../lib/placeNames';
 import { userError } from '../../lib/userError';
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
@@ -715,9 +716,7 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
       onPress={() => pickCat(categoryId === c.id ? null : c.id)}
     />
   );
-  const placeText = [place.city, place.region && !place.city ? place.region : null, place.country]
-    .filter(Boolean)
-    .join(', ');
+  const placeText = localExpensePlace(place);
   const badgeCat = (categoryId ? store.get('categories', categoryId) : null) ?? (categoryId === existing?.category_id ? existing?.category_snapshot : null);
 
   return (
@@ -1162,8 +1161,10 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
         ) : null}
         {(() => {
           const current = placeOf(place);
-          const seen = new Set(current ? [placeKey(current)] : []);
-          const others = dayPlaces.filter((p) => !seen.has(placeKey(p)) && seen.add(placeKey(p)));
+          const others: Place[] = [];
+          for (const p of dayPlaces) {
+            if (!(current && samePlace(current, p)) && !others.some((x) => samePlace(x, p))) others.push(p);
+          }
           return others.length ? (
             <View style={{ marginTop: 8 }}>
               <Muted style={{ marginBottom: 6 }}>{t('Lugares del evento en esta fecha:')}</Muted>
