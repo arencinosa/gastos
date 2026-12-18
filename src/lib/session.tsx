@@ -32,6 +32,7 @@ import { t } from './i18n';
 import { readBioLogin, saveBioLogin, forgetBioLogin } from './bioLogin';
 import type { BioAfterPassword } from './bioChoice';
 import { fastScrypt } from './kdf';
+import { signOutDevice } from './signOutDevice';
 
 /** scrypt de la contraseña, en la WebView en el móvil (ver kdf.ts). */
 const deriveMaster = (email: string, password: string) => deriveMasterWith(email, password, KDF_PARAMS, fastScrypt);
@@ -533,8 +534,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           if (!me) return { error: t('Desbloquea la cuenta para guardar los cambios pendientes.') };
           await stashPending(store, AsyncStorage, me.userId, me.key);
         }
-        const { error } = await supabase.auth.signOut();
-        if (error) return { error: t('No se pudo cerrar sesión: {e}', { e: translateAuthError(error.message) }) };
+        // solo en este dispositivo: sin conexión también se puede cerrar sesión
+        const { error } = await signOutDevice(supabase.auth);
+        if (error) return { error: t('No se pudo cerrar sesión: {e}', { e: translateAuthError(error) }) };
         if (userId) await deleteAccountKey(userId);
         setKeyInfo(null);
         await store.reset();
