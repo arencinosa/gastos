@@ -248,7 +248,7 @@ export function UnlockScreen() {
       <Message msg={error || syncError ? { text: (error ?? syncError)!, error: true } : null} />
       <Button title={busy ? t('Descifrando…') : t('Desbloquear')} onPress={go} disabled={busy || !password} />
       <View style={{ height: 8 }} />
-      <Button kind="secondary" title={t('Cerrar sesión')} onPress={() => void signOut()} />
+      <Button kind="secondary" icon="logOut" title={t('Cerrar sesión')} onPress={() => void signOut()} />
     </Shell>
   );
 }

@@ -66,7 +66,7 @@ export default function SettingsScreen() {
             <DisplayName userId={session?.user.id ?? null} />
             <Row style={{ marginTop: 12 }}>
               <Button small kind="secondary" title={t('Sincronizar ahora')} onPress={() => void syncNow()} />
-              <Button small kind="secondary" title={t('Cerrar sesión')} onPress={() => void signOut()} />
+              <Button small kind="secondary" icon="logOut" title={t('Cerrar sesión')} onPress={() => void signOut()} />
             </Row>
           </>
         )}
