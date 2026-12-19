@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 import { Text } from './Text';
+import type { IconName } from './Icon';
 import { NetworkScannerSheet } from './NetworkScannerSheet';
 import { fromB64, toB64 } from '../lib/crypto';
 import { localDay } from '../lib/dates';
@@ -62,6 +63,7 @@ export function ReceiptCapture({
   shared,
   onSharedPage,
   countryCode,
+  compact,
 }: {
   onRead: (r: ReceiptResult) => void;
   /** El usuario tocó un importe en la foto: es el total. */
@@ -74,6 +76,11 @@ export function ReceiptCapture({
   /** Qué página de un PDF de varias se está leyendo (null si no es el caso). */
   onSharedPage?: (p: { page: number; pages: number; pdfUri: string } | null) => void;
   countryCode?: string | null;
+  /**
+   * Una sola fila de iconos, sin tarjeta ni explicación: en un gasto nuevo el
+   * teclado ocupa media pantalla y el formulario tiene que verse primero.
+   */
+  compact?: boolean;
 }) {
   // un recibo compartido ya está elegido: se lee desde el principio (separar un PDF lleva un rato)
   const [status, setStatus] = useState<'idle' | 'reading' | 'done' | 'error'>(shared ? 'reading' : 'idle');
@@ -212,10 +219,17 @@ export function ReceiptCapture({
     void handle(() => openSharedReceipt(shared, !usesNativeOcr(), setStage));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shared]);
+  const sources: { icon: IconName; title: string; onPress: () => void }[] = [
+    { icon: 'camera', title: t('Cámara'), onPress: () => void handle(() => pickReceiptImage('camera', !usesNativeOcr())) },
+    { icon: 'image', title: t('Galería'), onPress: () => void handle(() => pickReceiptImage('library', !usesNativeOcr())) },
+    { icon: 'fileText', title: t('PDF o correo'), onPress: () => void handle(() => pickReceiptDocument(!usesNativeOcr())) },
+    ...(canUseNetworkScanner() ? [{ icon: 'printer' as const, title: t('Escáner'), onPress: () => setScannerOpen(true) }] : []),
+  ];
+  const Wrapper = compact ? View : Card;
 
   return (
-    <Card>
-      <Label>{t('Escanear recibo')}</Label>
+    <Wrapper style={compact ? { marginBottom: 8 } : undefined}>
+      {compact ? null : <Label>{t('Escanear recibo')}</Label>}
       {scanningWith ? (
         <Row>
           <ActivityIndicator color={colors.primary} />
@@ -232,19 +246,23 @@ export function ReceiptCapture({
                 : t('Leyendo el recibo…')}
           </Muted>
         </Row>
+      ) : compact ? (
+        <Row style={{ flexWrap: 'wrap' }}>
+          <Muted>{t('Leer un recibo:')}</Muted>
+          {sources.map((b) => (
+            <Button key={b.icon} small kind="secondary" icon={b.icon} title="" accessibilityLabel={b.title} onPress={b.onPress} />
+          ))}
+        </Row>
       ) : (
         <Row style={{ flexWrap: 'wrap' }}>
-          <Button small icon="camera" title={t('Cámara')} onPress={() => void handle(() => pickReceiptImage('camera', !usesNativeOcr()))} />
-          <Button small kind="secondary" icon="image" title={t('Galería')} onPress={() => void handle(() => pickReceiptImage('library', !usesNativeOcr()))} />
-          <Button small kind="secondary" icon="fileText" title={t('PDF o correo')} onPress={() => void handle(() => pickReceiptDocument(!usesNativeOcr()))} />
-          {canUseNetworkScanner() ? (
-            <Button small kind="secondary" icon="printer" title={t('Escáner')} onPress={() => setScannerOpen(true)} />
-          ) : null}
+          {sources.map((b, i) => (
+            <Button key={b.icon} small kind={i === 0 ? 'primary' : 'secondary'} icon={b.icon} title={b.title} onPress={b.onPress} />
+          ))}
         </Row>
       )}
       {message ? (
         <Text style={{ marginTop: 8, color: status === 'error' ? colors.danger : colors.text }}>{message}</Text>
-      ) : (
+      ) : compact ? null : (
         <Muted style={{ marginTop: 8 }}>
           {t('La app lee en tu dispositivo el importe, la fecha y el comercio. Después puedes revisarlos y corregirlos.')}
         </Muted>
@@ -266,7 +284,7 @@ export function ReceiptCapture({
           }}
         />
       ) : null}
-    </Card>
+    </Wrapper>
   );
 }
 

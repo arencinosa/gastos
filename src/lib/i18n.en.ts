@@ -1074,4 +1074,5 @@ export const EN: Record<string, string> = {
   "Revisa los datos: se guarda solo. Es el último recibo que compartiste.": "Check the details: it saves on its own. This is the last receipt you shared.",
   "Siguiente recibo": "Next receipt",
   "Es un solo recibo: leer el PDF entero": "It's one receipt: read the whole PDF",
+  "Leer un recibo:": "Read a receipt:",
 };

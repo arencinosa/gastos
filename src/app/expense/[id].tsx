@@ -790,6 +790,7 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
             shared={sharedItem}
             onSharedPage={setSharedPage}
             countryCode={place.country_code}
+            compact
           />
         </>
       ) : null}

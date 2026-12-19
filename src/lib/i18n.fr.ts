@@ -1074,4 +1074,5 @@ export const FR: Record<string, string> = {
   "Revisa los datos: se guarda solo. Es el último recibo que compartiste.": "Vérifiez les données : l’enregistrement est automatique. C’est le dernier reçu partagé.",
   "Siguiente recibo": "Reçu suivant",
   "Es un solo recibo: leer el PDF entero": "C’est un seul reçu : lire tout le PDF",
+  "Leer un recibo:": "Lire un reçu :",
 };
