@@ -7,6 +7,7 @@ import { setBackgroundColorAsync } from 'expo-system-ui';
 import { DarkTheme, DefaultTheme, ThemeProvider, type Theme } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { OcrHost } from '../components/OcrHost';
+import { SharedReceiptOpener, ShareReceiver } from '../components/ShareReceiver';
 import { KdfHost } from '../components/KdfHost';
 import { colors } from '../components/ui';
 import { HintHost } from '../components/Hint';
@@ -93,6 +94,7 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
     </Stack>
     </ThemeProvider>
     <OcrHost />
+    <SharedReceiptOpener />
     </>
   );
 }
@@ -179,6 +181,7 @@ export default function RootLayout() {
         <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
         {/* si la fuente no carga, se sigue con la del sistema */}
         <Gate fontsReady={fontsLoaded || !!fontsError} />
+        <ShareReceiver />
         <KdfHost />
         <HintHost />
         <AlertHost />

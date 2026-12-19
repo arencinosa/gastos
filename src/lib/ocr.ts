@@ -16,8 +16,24 @@ import type { OcrLine, OcrResult } from './receiptLayout';
 
 export type OcrStage = 'load' | 'ocr' | 'pdf';
 
+/** Respuesta de la página del OCR a una petición. */
+interface Reply {
+  text?: string;
+  lines?: OcrLine[];
+  pages?: PdfPage[];
+  total?: number;
+}
+
+/** Una página de un PDF: su texto (si el PDF lo trae) y la página dibujada en JPEG. */
+export interface PdfPage {
+  text: string | null;
+  jpeg: string;
+  width: number;
+  height: number;
+}
+
 interface Pending {
-  resolve: (r: OcrResult) => void;
+  resolve: (r: Reply) => void;
   reject: (e: Error) => void;
   onProgress?: (s: OcrStage) => void;
   timer: ReturnType<typeof setTimeout>;
@@ -50,7 +66,7 @@ export function setOcrTransport(t: ((msg: string) => void) | null): void {
 /** Para OcrHost o el iframe: respuesta de la página del OCR. */
 export function onOcrMessage(data: unknown): void {
   const m = (typeof data === 'string' ? safeParse(data) : data) as
-    | { ready?: boolean; ok?: boolean; id?: string; text?: string; lines?: OcrLine[]; error?: string; progress?: OcrStage }
+    | (Reply & { ready?: boolean; ok?: boolean; id?: string; error?: string; progress?: OcrStage })
     | null;
   if (!m) return;
   if (m.ready) {
@@ -64,7 +80,7 @@ export function onOcrMessage(data: unknown): void {
   clearTimeout(p.timer);
   pending.delete(m.id!);
   if (m.error) p.reject(new Error(m.error));
-  else p.resolve({ text: m.text ?? '', lines: Array.isArray(m.lines) ? m.lines : [] });
+  else p.resolve(m);
 }
 
 /** Si la WebView o el iframe se cae, se vuelve a montar en la siguiente lectura. */
@@ -112,16 +128,28 @@ function ensureHost(): Promise<void> {
 
 /** Pasa una foto (JPEG en base64) o un PDF por la página del OCR (Tesseract y pdf.js). */
 async function recognizeInPage(input: { kind: 'image' | 'pdf'; base64: string }, onProgress?: (s: OcrStage) => void): Promise<OcrResult> {
+  const m = await askPage(input, onProgress);
+  return { text: m.text ?? '', lines: Array.isArray(m.lines) ? m.lines : [] };
+}
+
+/** Separa un PDF en páginas (como mucho `max`), cada una con su texto y su imagen. */
+export async function pdfPages(base64: string, max: number, onProgress?: (s: OcrStage) => void): Promise<{ pages: PdfPage[]; total: number }> {
+  const m = await askPage({ kind: 'pdfPages', base64, max }, onProgress);
+  const pages = Array.isArray(m.pages) ? m.pages : [];
+  return { pages, total: m.total ?? pages.length };
+}
+
+async function askPage(input: { kind: 'image' | 'pdf' | 'pdfPages'; base64: string; max?: number }, onProgress?: (s: OcrStage) => void): Promise<Reply> {
   await ensureHost();
   if (!transport) throw new Error(t('El lector de recibos no está listo. Inténtalo de nuevo.'));
   const id = `ocr${++seq}`;
-  return new Promise<OcrResult>((resolve, reject) => {
+  return new Promise<Reply>((resolve, reject) => {
     const timer = setTimeout(() => {
       pending.delete(id);
       reject(new Error(t('La lectura tardó demasiado. Inténtalo de nuevo.')));
     }, TIMEOUT_MS);
     pending.set(id, { resolve, reject, onProgress, timer });
-    transport!(JSON.stringify({ id, kind: input.kind, base64: input.base64 }));
+    transport!(JSON.stringify({ id, ...input }));
   });
 }
 

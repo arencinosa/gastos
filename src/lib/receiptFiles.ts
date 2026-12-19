@@ -7,7 +7,9 @@ import { Platform } from 'react-native';
 import { toB64 } from './crypto';
 import { t } from './i18n';
 import { scanReceipt } from './nativeOcr';
+import { pdfPages, type OcrStage } from './ocr';
 import { decodeText, looksLikeEmail, parseEmail, type ParsedEmail } from './receipts';
+import { addPages, MAX_SHARED, type SharedItem } from './sharedReceipts';
 
 /** Archivo de recibo elegido por el usuario, listo para leer y guardar. */
 export type PickedReceipt =
@@ -18,6 +20,10 @@ export type PickedReceipt =
       mime: 'image/jpeg';
       /** Copia grande para leer: archivo (OCR nativo) y base64 (Tesseract). */
       ocr: { uri: string; base64: string | null; width: number; height: number };
+      /** Página de un PDF que ya trae su texto: se usa en vez del OCR. */
+      text?: string | null;
+      /** Página de un PDF de varias que llegó por Compartir. */
+      page?: { page: number; pages: number; pdfUri: string };
     }
   | { kind: 'pdf'; base64: string; mime: 'application/pdf'; name: string }
   | { kind: 'email'; email: ParsedEmail; name: string };
@@ -113,6 +119,46 @@ export async function pickReceiptDocument(needsBase64 = true): Promise<PickedRec
   // texto o HTML sueltos (p. ej. un correo guardado como página)
   const plain = /<html|<body|<table/i.test(text) ? parseEmail(`Content-Type: text/html\n\n${text}`).text : text;
   return { kind: 'email', email: { from: null, subject: null, date: null, text: plain.slice(0, 60000), pdfs: [] }, name };
+}
+
+/**
+ * Recibo que llegó por el menú Compartir. Un PDF de varias páginas se separa:
+ * la primera página se devuelve ya y las demás pasan a la cola, cada una como
+ * un recibo (varios recibos escaneados en un PDF). Con `whole` se lee entero.
+ */
+export async function openSharedReceipt(
+  item: SharedItem,
+  needsBase64: boolean,
+  onProgress?: (s: OcrStage) => void,
+): Promise<PickedReceipt | null> {
+  if (item.kind === 'page') {
+    const f = new File(Paths.cache, `compartido-${Date.now()}-${item.page}.jpg`);
+    f.create({ overwrite: true });
+    f.write(item.jpeg, { encoding: 'base64' });
+    const picked = await prepareImage(f.uri, needsBase64);
+    if (!picked) return null;
+    return { ...picked, text: item.text, page: { page: item.page, pages: item.pages, pdfUri: item.file.uri } };
+  }
+  const { file } = item;
+  if (file.size && file.size > MAX_BYTES) throw new Error(t('El archivo es demasiado grande (máximo 20 MB).'));
+  if (file.mime !== 'application/pdf') return prepareImage(file.uri, needsBase64);
+  const bytes = await new File(file.uri).bytes();
+  if (bytes.length > MAX_BYTES) throw new Error(t('El archivo es demasiado grande (máximo 20 MB).'));
+  const base64 = toB64(bytes);
+  const whole: PickedReceipt = { kind: 'pdf', base64, mime: 'application/pdf', name: file.name };
+  if (item.whole) return whole;
+  const { pages } = await pdfPages(base64, MAX_SHARED, onProgress);
+  if (pages.length < 2) return whole;
+  const [first, ...rest] = pages.map((p, i) => ({
+    kind: 'page' as const,
+    file,
+    page: i + 1,
+    pages: pages.length,
+    jpeg: p.jpeg,
+    text: p.text,
+  }));
+  addPages(rest);
+  return openSharedReceipt(first, needsBase64, onProgress);
 }
 
 /** Abre un recibo en PDF: en web, en otra pestaña; en el móvil, con el visor del sistema. */
