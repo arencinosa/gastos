@@ -1,4 +1,5 @@
 import { resolveCountryCode } from './countries';
+import { localPlaceLabel, placeId, plainName } from './placeNames';
 import { EVENT_KINDS, PHOTO_FITS, type EventKind, type PhotoFit, type Expense, type Place, type TripEvent } from './types';
 import { t } from './i18n';
 import { plural } from './money';
@@ -116,27 +117,28 @@ export function durationSummary(start: string, end: string): string {
 
 /** Lugares de los gastos de un evento que aún no están en su lista. */
 export function placesFromExpenses(ev: TripEvent, expenses: Expense[]): Place[] {
-  const have = new Set((ev.places ?? []).map((p) => placeKey(p)));
-  const out = new Map<string, Place>();
+  const have = ev.places ?? [];
+  const out: Place[] = [];
+  const offer = (p: Place) => {
+    if (!have.some((x) => samePlace(x, p)) && !out.some((x) => samePlace(x, p))) out.push(p);
+  };
   for (const e of expenses) {
     if (e.deleted_at || e.event_id !== ev.id) continue;
     const code = resolveCountryCode(e.country_code, e.country);
     if (e.country) {
-      const country: Place = {
+      offer({
         kind: 'country', name: e.country, city: null, region: null, country: e.country,
         country_code: code, latitude: null, longitude: null,
-      };
-      if (!have.has(placeKey(country))) out.set(placeKey(country), country);
+      });
     }
     if (e.city) {
-      const city: Place = {
+      offer({
         kind: 'city', name: e.city, city: e.city, region: e.region, country: e.country,
         country_code: code, latitude: e.latitude, longitude: e.longitude,
-      };
-      if (!have.has(placeKey(city))) out.set(placeKey(city), city);
+      });
     }
   }
-  return [...out.values()];
+  return out;
 }
 
 export function placeKey(p: Place): string {
@@ -144,9 +146,56 @@ export function placeKey(p: Place): string {
   return `${p.kind}|${p.name.toLowerCase()}|${country.toLowerCase()}`;
 }
 
+function distanceKm(a: Place, b: Place): number | null {
+  if (a.latitude == null || a.longitude == null || b.latitude == null || b.longitude == null) return null;
+  const rad = Math.PI / 180;
+  const dLat = (b.latitude - a.latitude) * rad;
+  const dLon = (b.longitude - a.longitude) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.latitude * rad) * Math.cos(b.latitude * rad) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+
+function editDistance(a: string, b: string): number {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+/** Hasta qué distancia del centro dos ciudades o regiones con nombre distinto se toman por la misma. */
+const SAME_PLACE_KM: Record<Place['kind'], number> = { city: 25, region: 150, country: Infinity };
+
+/**
+ * Si dos lugares son el mismo aunque se escribieran en otro idioma o con otra
+ * grafía («Valencia, España» y «Valence, Espagne»): mismo tipo y país (por su
+ * código) y, además, el mismo lugar de OpenStreetMap si ya se conocen los dos,
+ * o el mismo nombre sin acentos, centros a pocos kilómetros o, si a alguno le
+ * faltan coordenadas, nombres casi iguales.
+ */
+export function samePlace(a: Place, b: Place): boolean {
+  if (a.kind !== b.kind) return false;
+  const ca = resolveCountryCode(a.country_code, a.country);
+  const cb = resolveCountryCode(b.country_code, b.country);
+  if (ca && cb ? ca !== cb : plainName(a.country) !== plainName(b.country)) return false;
+  if (a.kind === 'country') return !!(ca && cb) || plainName(a.name) === plainName(b.name);
+  // ya se sabe qué lugar es cada uno (por sus nombres en OpenStreetMap)
+  const ia = placeId(a);
+  const ib = placeId(b);
+  if (ia && ib) return ia === ib;
+  const na = plainName(a.name);
+  const nb = plainName(b.name);
+  if (na === nb) return true;
+  const km = distanceKm(a, b);
+  if (km != null) return km <= SAME_PLACE_KM[a.kind];
+  return Math.min(na.length, nb.length) >= 5 && editDistance(na, nb) <= 2;
+}
+
+/** «Ciudad, País» en el idioma de la app, se escribiera como se escribiera. */
 export function placeLabel(p: Place): string {
-  if (p.kind === 'country') return p.name;
-  return [p.name, p.country].filter(Boolean).join(', ');
+  return localPlaceLabel(p);
 }
 
 /** Días en que se está en un lugar del evento: los suyos o, si no tiene, los del evento. */
@@ -215,11 +264,13 @@ export function placeFields(p: Place): Pick<Expense, 'city' | 'region' | 'countr
 }
 
 /** El lugar de un gasto como lugar de evento (la ciudad, o la región, o el país), o null si no tiene. */
-export function placeOf(e: Pick<Expense, 'city' | 'region' | 'country' | 'country_code'>): Place | null {
+export function placeOf(
+  e: Pick<Expense, 'city' | 'region' | 'country' | 'country_code'> & Partial<Pick<Expense, 'latitude' | 'longitude'>>,
+): Place | null {
   const kind: Place['kind'] | null = e.city ? 'city' : e.region ? 'region' : e.country ? 'country' : null;
   if (!kind) return null;
   return {
     kind, name: (e.city ?? e.region ?? e.country)!, city: e.city, region: e.region, country: e.country,
-    country_code: e.country_code, latitude: null, longitude: null,
+    country_code: e.country_code, latitude: e.latitude ?? null, longitude: e.longitude ?? null,
   };
 }

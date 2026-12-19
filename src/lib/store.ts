@@ -11,7 +11,12 @@ export type { KV } from './rowStore';
 
 export interface Settings {
   baseCurrency: string;
-  lastCurrency: string;
+  /**
+   * Moneda del último gasto guardado, para proponerla en el siguiente. Se
+   * olvida al cambiar la moneda principal y en una cuenta nueva, para que
+   * un gasto nuevo salga en la moneda principal.
+   */
+  lastCurrency?: string;
   autoLocation: boolean;
   /** Menú de navegación con nombres (true) o solo con íconos; propio de cada dispositivo. */
   navLabels?: boolean;
@@ -77,7 +82,6 @@ export interface Settings {
 
 const DEFAULT_SETTINGS: Settings = {
   baseCurrency: 'CAD',
-  lastCurrency: 'CAD',
   autoLocation: true,
   cursors: {},
   userId: null,
@@ -131,6 +135,11 @@ export class LocalStore {
     return () => this.listeners.delete(fn);
   };
   getVersion = (): number => this.version;
+
+  /** Vuelve a pintar todo sin cambiar datos (p. ej. al llegar nombres de lugares traducidos). */
+  refresh(): void {
+    this.emit();
+  }
 
   private emit() {
     this.version++;
@@ -232,7 +241,11 @@ export class LocalStore {
   }
 
   setSettings(patch: Partial<Settings>): void {
-    this.settings = { ...this.settings, ...patch };
+    const next = { ...this.settings, ...patch };
+    // con otra moneda principal, la última usada ya no sirve de propuesta
+    if (patch.baseCurrency && patch.baseCurrency !== this.settings.baseCurrency && !('lastCurrency' in patch))
+      delete next.lastCurrency;
+    this.settings = next;
     this.schedulePersist('settings');
     this.emit();
   }
@@ -350,13 +363,35 @@ export class LocalStore {
     return id ? this.settings.groups?.find((g) => g.id === id) : undefined;
   }
 
+  /**
+   * Vuelve a poner como pendientes de subir unas filas guardadas al cerrar sesión sin conexión (ver pendingStash).
+   * Si el dispositivo ya tiene una versión más reciente de alguna, se queda esa.
+   */
+  restorePending<K extends TableName>(t: K, rows: Tables[K][]): number {
+    const ids: string[] = [];
+    for (const r of rows) {
+      const cur = this.tables[t].get(r.id);
+      if (cur && cur.updated_at > r.updated_at) continue;
+      this.tables[t].set(r.id, r as never);
+      this.dirty[t].add(r.id);
+      ids.push(r.id);
+    }
+    if (ids.length) {
+      this.schedulePersist(t, ids);
+      this.emit();
+    }
+    return ids.length;
+  }
+
   /** Borra todos los datos locales (al cerrar sesión). */
   async reset(): Promise<void> {
     for (const t of TABLES) {
       this.tables[t] = new Map() as never;
       this.dirty[t] = new Set();
     }
-    this.settings = { ...DEFAULT_SETTINGS, baseCurrency: this.settings.baseCurrency };
+    // se conservan las preferencias del dispositivo: la pantalla de inicio de sesión sigue en el idioma elegido
+    const { baseCurrency, language, theme, navLabels, autoLocation } = this.settings;
+    this.settings = { ...DEFAULT_SETTINGS, baseCurrency, language, theme, navLabels, autoLocation };
     if (this.persistTimer) clearTimeout(this.persistTimer);
     this.persistTimer = null;
     this.changed.clear();

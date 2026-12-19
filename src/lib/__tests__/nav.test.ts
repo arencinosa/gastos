@@ -20,12 +20,15 @@ describe('navegación', () => {
     expect(parentHref('goals')).toBe('/balances');
     expect(parentHref('categories')).toBe('/settings');
     expect(parentHref('bank/index')).toBe('/settings');
+    // recibos escaneados en lote: se llega desde un gasto nuevo
+    expect(parentHref('scans')).toBe('/');
     expect(parentHref('bank/review')).toBe('/bank');
   });
 
   it('pestaña marcada en el menú', () => {
     expect(tabFor('/')).toBe('/');
     expect(tabFor('/expense/new')).toBe('/');
+    expect(tabFor('/scans')).toBe('/');
     expect(tabFor('/event/e1')).toBe('/events');
     expect(tabFor('/events/')).toBe('/events');
     expect(tabFor('/group/g1')).toBe('/groups');
