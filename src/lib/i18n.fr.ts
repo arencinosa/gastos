@@ -1043,4 +1043,11 @@ export const FR: Record<string, string> = {
   "Descartar regla": "Abandonner cette règle",
   "Descartar objetivo": "Abandonner cet objectif",
   "Descartar cuenta": "Abandonner ce compte",
+  "Recibo compartido {i} de {n}": "Reçu partagé {i} sur {n}",
+  "Recibo compartido": "Reçu partagé",
+  "página {p} de {n} del PDF": "page {p} sur {n} du PDF",
+  "Revisa los datos. Se guarda solo; luego pasa al siguiente. Si no escribes el importe, este recibo se salta.": "Vérifiez les données. L’enregistrement est automatique ; passez ensuite au suivant. Sans montant, ce reçu est ignoré.",
+  "Revisa los datos: se guarda solo. Es el último recibo que compartiste.": "Vérifiez les données : l’enregistrement est automatique. C’est le dernier reçu partagé.",
+  "Siguiente recibo": "Reçu suivant",
+  "Es un solo recibo: leer el PDF entero": "C’est un seul reçu : lire tout le PDF",
 };

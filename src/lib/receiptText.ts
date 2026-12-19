@@ -69,21 +69,27 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 const near = (a: number, b: number) => Math.abs(a - b) <= 0.02;
 
 /** Subtotal más impuestos, si el recibo los trae: lo que debería dar el total. */
-function expectedTotal(lines: string[]): number | null {
+function subtotalAndTaxes(lines: string[]): { sub: number; value: number; taxUnread: boolean } | null {
   const subLine = lines.find((l) => SUBTOTAL_WORDS.test(l) && amountsIn(l).length);
   if (!subLine) return null;
   const sub = Math.abs(amountsIn(subLine).pop()!);
   let taxTotal: number | null = null;
   let taxSum = 0;
+  let taxRead = false;
+  let taxUnread = false;
   for (const l of lines) {
     if (SUBTOTAL_WORDS.test(l) || TAX_INCLUDED.test(l) || !TAX_WORDS.test(l)) continue;
     const n = amountsIn(l).pop();
-    if (n == null) continue;
+    if (n == null) {
+      taxUnread = true;
+      continue;
+    }
+    taxRead = true;
     // "Total Taxes 10,69" ya es la suma de las de encima
     if (TOTAL_WORDS.test(l)) taxTotal = Math.abs(n);
     else taxSum += Math.abs(n);
   }
-  return round2(sub + (taxTotal ?? taxSum));
+  return { sub, value: round2(sub + (taxTotal ?? taxSum)), taxUnread: taxUnread && !taxRead };
 }
 
 /** Total del recibo, y si se puede dar por bueno (cuadra con el subtotal y los impuestos, o con lo cobrado). */
@@ -91,8 +97,20 @@ function findTotal(lines: string[]): { value: number; sure: boolean } | null {
   const total = largest(lines, TOTAL_WORDS, NOT_TOTAL);
   const card = largest(lines, CARD_WORDS, NOT_TOTAL);
   const tip = largest(lines, TIP_WORDS, null);
+  const parts = subtotalAndTaxes(lines);
+  const expected = parts?.value ?? null;
+  // Total ilegible (p. ej. impreso en blanco sobre negro, como en Costco): el OCR
+  // no lo lee o le pega el importe de otra fila (los impuestos). Un total menor
+  // que el subtotal no puede ser: vale el subtotal más los impuestos.
+  if (parts && (!total || total.value < parts.sub - 0.02)) {
+    // la línea de impuestos se quedó sin importe y el del total es el suyo
+    const value = total && parts.taxUnread ? round2(parts.sub + total.value) : parts.value;
+    const paid = card ?? largest(lines, PAYMENT_WORDS, NOT_TOTAL);
+    // el total sí se leyó en alguna parte (en otra fila, por la foto torcida): cuadra
+    const seen = lines.some((l) => amountsIn(l).some((n) => near(Math.abs(n), value)));
+    return { value, sure: seen || (paid != null && near(paid.value, value)) };
+  }
   if (total && total.value > 0) {
-    const expected = expectedTotal(lines);
     let base = total.value;
     // otra línea de total sí cuadra con el subtotal y los impuestos: es esa
     if (expected != null && !near(base, expected)) {

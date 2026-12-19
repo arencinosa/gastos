@@ -41,6 +41,14 @@
       "expo-router",
       "expo-sharing",
       [
+        "expo-share-intent",
+        {
+          "androidIntentFilters": ["image/*", "application/pdf"],
+          "androidMultiIntentFilters": ["image/*", "application/pdf"],
+          "disableIOS": true
+        }
+      ],
+      [
         "expo-notifications",
         {
           "icon": "./assets/notification-icon.png",

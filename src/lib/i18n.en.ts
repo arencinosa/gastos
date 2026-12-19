@@ -1043,4 +1043,11 @@ export const EN: Record<string, string> = {
   "Descartar regla": "Discard rule",
   "Descartar objetivo": "Discard goal",
   "Descartar cuenta": "Discard account",
+  "Recibo compartido {i} de {n}": "Shared receipt {i} of {n}",
+  "Recibo compartido": "Shared receipt",
+  "página {p} de {n} del PDF": "PDF page {p} of {n}",
+  "Revisa los datos. Se guarda solo; luego pasa al siguiente. Si no escribes el importe, este recibo se salta.": "Check the details. It saves on its own; then go to the next one. If you leave the amount empty, this receipt is skipped.",
+  "Revisa los datos: se guarda solo. Es el último recibo que compartiste.": "Check the details: it saves on its own. This is the last receipt you shared.",
+  "Siguiente recibo": "Next receipt",
+  "Es un solo recibo: leer el PDF entero": "It's one receipt: read the whole PDF",
 };
