@@ -173,3 +173,35 @@ describe('comercio en recibos escaneados', () => {
     expect(r2.merchant).toBe('BOULANGERIE DUPONT');
   });
 });
+
+describe('comercio: detección por el propio recibo', () => {
+  const hints = { today: '2026-12-19', baseCurrency: 'CAD', countryCode: 'CA' };
+  it('uno de los comercios del usuario, aunque no vaya en la primera línea', async () => {
+    const { parseReceiptText } = await import('../receiptText');
+    const r = parseReceiptText('Bienvenue\nCAISSE 3\nBOUL. ST-LAURENT #503\nMarche Jean Talon Fruits\nTOTAL 12,00', {
+      ...hints,
+      knownMerchants: ['Metro', 'Marché Jean-Talon'],
+    });
+    expect(r.merchant).toBe('Marché Jean-Talon');
+  });
+
+  it('la letra más grande de arriba gana a la primera línea', async () => {
+    const { parseReceiptText } = await import('../receiptText');
+    const ocrLines = [
+      { text: 'Merci de votre visite', box: { y: 0.02, h: 0.02 } },
+      { text: 'LA CANTINA', box: { y: 0.05, h: 0.05 } },
+      { text: '123 RUE ST-DENIS', box: { y: 0.11, h: 0.02 } },
+      { text: 'Tacos 12,00', box: { y: 0.3, h: 0.02 } },
+      { text: 'TOTAL 12,00', box: { y: 0.4, h: 0.02 } },
+      { text: 'Serveur: Ana', box: { y: 0.45, h: 0.02 } },
+    ];
+    const r = parseReceiptText(ocrLines.map((l) => l.text).join('\n'), { ...hints, ocrLines });
+    expect(r.merchant).toBe('LA CANTINA');
+  });
+
+  it('la línea que coincide con la web del recibo', async () => {
+    const { parseReceiptText } = await import('../receiptText');
+    const r = parseReceiptText('Cafe Central\nBoulangerie Dupont\nTOTAL 5,00\nwww.boulangeriedupont.com\nPaiement Moneris', hints);
+    expect(r.merchant).toBe('Boulangerie Dupont');
+  });
+});

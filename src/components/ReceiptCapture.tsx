@@ -98,6 +98,7 @@ export function ReceiptCapture({
   /** Lectura en el dispositivo: OCR o texto del PDF/correo, y reglas. */
   const readOnDevice = async (picked: PickedReceipt): Promise<{ reading: ReceiptReading; file?: PendingReceipt }> => {
     let file: PendingReceipt | undefined;
+    let ocrLines: { text: string; box: { y: number; h: number } }[] | undefined;
     let text: string;
     let from: string | null = null;
     let subject: string | null = null;
@@ -126,11 +127,14 @@ export function ReceiptCapture({
           // se queda la página entera
         }
       }
+      ocrLines = lines;
       const spots = amountSpots(lines);
       if (spots.length) setPhoto({ uri: `data:image/jpeg;base64,${base64}`, aspect, spots });
     } else text = await recognizeText({ kind: picked.kind, base64: picked.base64 }, setStage);
     setReadText(text);
     const reading = parseReceiptText(text, {
+      knownMerchants: store.all('merchants').map((m) => m.name),
+      ocrLines,
       today: localDay(new Date()),
       baseCurrency: store.settings.baseCurrency,
       countryCode,
