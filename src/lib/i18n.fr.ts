@@ -1042,7 +1042,6 @@ export const FR: Record<string, string> = {
   "Descartar regla": "Abandonner cette règle",
   "Descartar objetivo": "Abandonner cet objectif",
   "Descartar cuenta": "Abandonner ce compte",
-  "Recibos escaneados: importar varios": "Reçus numérisés : en importer plusieurs",
   "Recibos escaneados": "Reçus numérisés",
   "Escanea varios recibos con la impresora (mejor con el alimentador automático) a una carpeta o a tu correo, y elige aquí los archivos. La app los lee en tu dispositivo, te deja revisarlos y crea un gasto por recibo, con el recibo adjunto.": "Numérisez plusieurs reçus avec l'imprimante (idéalement avec le chargeur automatique) vers un dossier ou votre courriel, puis choisissez les fichiers ici. L'app les lit sur votre appareil, vous laisse les vérifier et crée une dépense par reçu, avec le reçu joint.",
   "Elegir los escaneos": "Choisir les numérisations",
@@ -1083,5 +1082,4 @@ export const FR: Record<string, string> = {
   "3. Elige PDF. Pon los recibos en el alimentador y, en el panel, toca Escanear y elige la carpeta o el correo.": "3. Choisissez PDF. Placez les reçus dans le chargeur et, sur le panneau, touchez Numériser et choisissez le dossier ou le courriel.",
   "4. Aquí, toca Elegir carpeta (en el ordenador) o Elegir archivos y selecciona los nuevos.": "4. Ici, touchez Choisir un dossier (sur ordinateur) ou Choisir des fichiers et sélectionnez les nouveaux.",
   "Pon un recibo por página. Los recibos pequeños o arrugados pueden atascarse en el alimentador: pégalos a una hoja o escanéalos en el cristal, de uno en uno.": "Un reçu par page. Les petits reçus ou froissés peuvent se coincer dans le chargeur : collez-les sur une feuille ou numérisez-les sur la vitre, un à la fois.",
-  "¿Muchos recibos escaneados? Impórtalos de una vez": "Beaucoup de reçus numérisés ? Importez-les d'un coup",
 };

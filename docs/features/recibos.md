@@ -52,12 +52,14 @@ Todo se lee **en el dispositivo**, gratis y sin cuentas: el recibo no sale de tu
 
 ## Recibos escaneados en lote
 
-Para pasar muchos recibos de una vez con la impresora: **Ajustes → Recibos escaneados: importar varios** (o el enlace
-«¿Muchos recibos escaneados?» al crear un gasto).
+Para pasar muchos recibos de una vez con la impresora, al crear un gasto se toca **PDF o correo** y se eligen
+**varios archivos**: la app pasa sola a la pantalla **Recibos escaneados**. También pasa ahí con un solo PDF
+**escaneado** de varias páginas (sin texto propio, como los del alimentador automático); un PDF con texto de varias
+páginas, como una factura larga recibida por correo, se lee como un solo recibo.
 
 - Se escanean los recibos a una **carpeta** o al **correo** (mejor con el alimentador automático, un recibo por
-  página) y en la app se eligen los archivos: **Elegir archivos** (varios a la vez, en el móvil y en la web) o
-  **Elegir carpeta** (en la web de un ordenador, toda la carpeta del escáner con sus subcarpetas).
+  página). En la pantalla del lote se pueden añadir más con **Elegir archivos** o **Elegir carpeta** (en la web de
+  un ordenador, toda la carpeta del escáner con sus subcarpetas).
 - Valen PDF, JPG y PNG, y correos guardados (`.eml`) con los escaneos adjuntos, que es lo que manda la impresora con
   «Escanear a correo».
 - Con **Un recibo por página** (activado por defecto), cada página de un PDF es un recibo. Las páginas en blanco (el
@@ -112,6 +114,7 @@ La pantalla tiene estas instrucciones por modelo (la de la 8022e, desplegada):
   por posición) y `src/lib/receiptText.ts` (reglas y datos dudosos)
 - Validación, comercios y correos: `src/lib/receipts.ts`; duplicados: `src/lib/duplicates.ts`; archivos: `src/lib/receiptFiles.ts`
 - Lote de escaneos: `src/lib/receiptBatch.ts` (lógica pura: páginas en blanco, duplicados, gasto de cada recibo),
-  `src/lib/scanReader.ts` (lectura de cada archivo, página a página) y `src/app/scans.tsx` (pantalla)
+  `src/lib/scanReader.ts` (lectura de cada archivo, página a página), `src/lib/scanBatch.ts` (paso del formulario
+  al lote) y `src/app/scans.tsx` (pantalla)
 - Pantalla: `src/components/ReceiptCapture.tsx`, `src/app/expense/[id].tsx`
 - Pruebas: `src/lib/__tests__/receipts.test.ts`, `src/lib/__tests__/receiptBatch.test.ts`, `src/lib/__tests__/receiptText.test.ts`, `src/lib/__tests__/duplicates.test.ts`

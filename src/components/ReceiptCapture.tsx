@@ -11,6 +11,7 @@ import { openPdf, pickReceiptDocument, pickReceiptImage, type PickedReceipt } fr
 import { amountSpots, linesToRows, type AmountSpot } from '../lib/receiptLayout';
 import { decodeText, toReceiptFields, type ReadingDoubt, type ReceiptFields, type ReceiptReading } from '../lib/receipts';
 import { parseReceiptText } from '../lib/receiptText';
+import { pickReceiptsOrBatch } from '../lib/scanBatch';
 import { Button, Card, colors, Label, MODAL_ORIENTATIONS, Muted, Row } from './ui';
 import { radius } from '../lib/theme';
 import { userError } from '../lib/userError';
@@ -57,10 +58,10 @@ export function ReceiptCapture({
   onStart,
   autoCamera,
   countryCode,
-  onBatch,
+  batch,
 }: {
-  /** Enlace a la importación de varios recibos escaneados (solo al crear un gasto). */
-  onBatch?: () => void;
+  /** Al elegir varios recibos (o un PDF escaneado de varias páginas), pasar a la importación en lote. */
+  batch?: boolean;
   onRead: (r: ReceiptResult) => void;
   /** El usuario tocó un importe en la foto: es el total. */
   onAmount?: (amount: number) => void;
@@ -174,14 +175,9 @@ export function ReceiptCapture({
         <Row style={{ flexWrap: 'wrap' }}>
           <Button small icon="camera" title={t('Cámara')} onPress={() => void handle(() => pickReceiptImage('camera', !usesNativeOcr()))} />
           <Button small kind="secondary" icon="image" title={t('Galería')} onPress={() => void handle(() => pickReceiptImage('library', !usesNativeOcr()))} />
-          <Button small kind="secondary" icon="fileText" title={t('PDF o correo')} onPress={() => void handle(() => pickReceiptDocument(!usesNativeOcr()))} />
+          <Button small kind="secondary" icon="fileText" title={t('PDF o correo')} onPress={() => void handle(() => (batch ? pickReceiptsOrBatch(!usesNativeOcr()) : pickReceiptDocument(!usesNativeOcr())))} />
         </Row>
       )}
-      {status !== 'reading' && onBatch ? (
-        <Pressable accessibilityRole="link" onPress={onBatch} style={{ marginTop: 8 }}>
-          <Text style={{ color: colors.primary }}>{t('¿Muchos recibos escaneados? Impórtalos de una vez')}</Text>
-        </Pressable>
-      ) : null}
       {message ? (
         <Text style={{ marginTop: 8, color: status === 'error' ? colors.danger : colors.text }}>{message}</Text>
       ) : (

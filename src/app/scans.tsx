@@ -27,6 +27,7 @@ import {
   type ScanDraft,
 } from '../lib/receiptBatch';
 import { canPickFolder, pickReceiptFiles, pickReceiptFolder, type ReceiptFile } from '../lib/receiptFiles';
+import { takeScanBatch } from '../lib/scanBatch';
 import { readScanFile, type ScanRead } from '../lib/scanReader';
 import { fillMissingRates } from '../lib/sync';
 import { radius } from '../lib/theme';
@@ -136,6 +137,18 @@ export default function ScansScreen() {
     setSkipped((n) => n + blankOrFailed);
     setReading(null);
   };
+
+
+  // archivos elegidos en el formulario de un gasto nuevo: se leen al llegar
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    const files = takeScanBatch();
+    // tras pintar la pantalla, para que se vea el progreso desde el principio
+    if (files) setTimeout(() => void read(async () => files), 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const update = (key: string, patch: Partial<Item>) => setItems((list) => list.map((i) => (i.key === key ? { ...i, ...patch } : i)));
   const setDraft = (it: Item, patch: Partial<ScanDraft>) => update(it.key, { draft: { ...it.draft, ...patch } });

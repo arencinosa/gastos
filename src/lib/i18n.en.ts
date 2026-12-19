@@ -1042,7 +1042,6 @@ export const EN: Record<string, string> = {
   "Descartar regla": "Discard rule",
   "Descartar objetivo": "Discard goal",
   "Descartar cuenta": "Discard account",
-  "Recibos escaneados: importar varios": "Scanned receipts: import several",
   "Recibos escaneados": "Scanned receipts",
   "Escanea varios recibos con la impresora (mejor con el alimentador automático) a una carpeta o a tu correo, y elige aquí los archivos. La app los lee en tu dispositivo, te deja revisarlos y crea un gasto por recibo, con el recibo adjunto.": "Scan several receipts with your printer (ideally with the automatic document feeder) to a folder or to your email, then choose the files here. The app reads them on your device, lets you review them and creates one expense per receipt, with the receipt attached.",
   "Elegir los escaneos": "Choose the scans",
@@ -1083,5 +1082,4 @@ export const EN: Record<string, string> = {
   "3. Elige PDF. Pon los recibos en el alimentador y, en el panel, toca Escanear y elige la carpeta o el correo.": "3. Choose PDF. Put the receipts in the feeder and, on the panel, tap Scan and choose the folder or email.",
   "4. Aquí, toca Elegir carpeta (en el ordenador) o Elegir archivos y selecciona los nuevos.": "4. Here, tap Choose folder (on a computer) or Choose files and select the new ones.",
   "Pon un recibo por página. Los recibos pequeños o arrugados pueden atascarse en el alimentador: pégalos a una hoja o escanéalos en el cristal, de uno en uno.": "Put one receipt per page. Small or crumpled receipts can jam in the feeder: tape them to a sheet or scan them on the glass, one at a time.",
-  "¿Muchos recibos escaneados? Impórtalos de una vez": "Lots of scanned receipts? Import them all at once",
 };
