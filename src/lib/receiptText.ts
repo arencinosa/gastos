@@ -447,13 +447,57 @@ function findMerchant(lines: string[], hints: TextHints): string | null {
   const compact = (x: string) => normalizeMerchant(x).replace(/[^a-z0-9]/g, '');
   const byDomain = domain && lines.slice(0, 15).find((l) => merchantLike(l) && compact(l).length >= 3 && compact(domain).includes(compact(l)));
   if (byDomain) return tidyMerchant(byDomain);
+  // la cabecera: el nombre que se repite más abajo o que va justo encima de la dirección
+  const head = headCandidate(lines);
+  if (head && head.score >= 2) return tidyMerchant(head.line);
   // cadenas cuyo nombre a menudo va en un logo que el OCR no lee como el primer renglón
   for (const l of lines.slice(0, 15)) {
     const brand = BRANDS.exec(l);
     if (brand) return brand[0];
   }
-  for (const l of lines.slice(0, 8)) if (merchantLike(l)) return tidyMerchant(l);
+  if (head) return tidyMerchant(head.line);
   return domain;
+}
+
+const HEAD_STOPWORDS = new Set(['the', 'and', 'des', 'les', 'del', 'los', 'las', 'inc', 'ltd', 'ltée', 'ltee', 'cie', 'store', 'shop', 'magasin', 'tienda']);
+const isAddressLine = (l: string) => ADDRESS.test(l) || CA_POSTAL.test(l) || US_ZIP.test(l);
+
+/**
+ * La línea de la cabecera (lo que va antes de la dirección) que más parece el
+ * comercio, con su puntuación: +2 por cada palabra de su nombre que se repite más
+ * abajo («ESSO COUCHE-TARD» … «Only Esso and Mobil», «Merci de votre visite chez
+ * X»), +1 si va justo encima de la dirección, +1 si es la primera, −2 si lleva un
+ * número de tienda («Anjou #1446», el nombre de la sucursal). A igualdad, la de
+ * más arriba.
+ */
+function headCandidate(lines: string[]): { line: string; score: number } | null {
+  const first = lines.slice(0, 12);
+  const addr = first.findIndex(isAddressLine);
+  const end = addr > 0 ? addr : Math.min(8, first.length);
+  const below = lines.slice(addr > 0 ? addr + 1 : end).join('\n').toLowerCase();
+  // justo encima de la dirección, sin contar separadores («*******»)
+  let above = -1;
+  for (let i = end - 1; i >= 0; i--) {
+    if ((first[i].match(/\p{L}/gu) ?? []).length >= 3) {
+      above = i;
+      break;
+    }
+  }
+  let best: { line: string; score: number } | null = null;
+  let firstCandidate = true;
+  for (let i = 0; i < end; i++) {
+    const l = first[i];
+    if (!merchantLike(l)) continue;
+    const names = (l.toLowerCase().match(/\p{L}{3,}/gu) ?? []).filter((w) => !HEAD_STOPWORDS.has(w));
+    const repeated = new Set(names.filter((w) => new RegExp(`(?<!\\p{L})${w}(?!\\p{L})`, 'u').test(below)));
+    let score = Math.min(2, repeated.size) * 2;
+    if (addr > 0 && i === above) score += 1;
+    if (firstCandidate) score += 1;
+    if (/#\s*\d+/.test(l)) score -= 2;
+    firstCandidate = false;
+    if (!best || score > best.score) best = { line: l, score };
+  }
+  return best;
 }
 
 /* ------------------------------- reembolso -------------------------------- */

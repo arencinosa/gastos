@@ -271,3 +271,50 @@ describe('moneda, fecha y dirección del recibo', () => {
     expect(parseReceiptText('Total 30,00', { ...hints, subject: 'Your order' }).is_refund).toBe(false);
   });
 });
+
+describe('comercio por la cabecera: repetición y dirección', () => {
+  const ESSO_HEAD = `RELEUE DE
+TRANSACTION
+TRANSACTION RECORD
+ESSO COUCHE-TARD1265
+****************
+8425, RUE NOTRE-DAME EST
+MONTREAL QC H1L 3L3
+ESSO EXPRESS PAY
+PUMP 1
+TOTAL : CAD$ 10.11
+What if buying gas fuelled your points?
+Only Esso and Mobil gas earns you PC Optimum points.`;
+
+  const CANTINA = `La Cantina
+2022 Stanley St
+Montreal, Quebec H3A 1R6
+(514) 357-2173
+1x Table d.hotes $25.99
+SOUS-TOTAL $56.98
+TPS $2.85
+TVQ $5.68
+TOTAL $65.51
+Merci de votre visite`;
+
+  it('ESSO: el nombre que se repite abajo, no el título', () => {
+    expect(parseReceiptText(ESSO_HEAD, hints).merchant).toBe('ESSO COUCHE-TARD1265');
+  });
+
+  it('La Cantina: la primera línea, justo encima de la dirección', () => {
+    expect(parseReceiptText(CANTINA, hints).merchant).toBe('La Cantina');
+  });
+
+  it('sin cadena conocida: gana la línea que se repite en el pie, aunque no sea la primera', () => {
+    const r = parseReceiptText(
+      'BONJOUR\nFROMAGERIE ATWATER\n134 Avenue Atwater\nMontreal QC H4C 2H6\nBrie 12,50\nTOTAL 12,50\nMerci! A bientot chez Fromagerie Atwater',
+      hints,
+    );
+    expect(r.merchant).toBe('FROMAGERIE ATWATER');
+  });
+
+  it('el nombre de la sucursal («Anjou #1446») no pasa por el comercio', () => {
+    const r = parseReceiptText('SUPER MARCHE TRAN\nAnjou #1446\n9401 Blvd des sciences\nAnjou, QC H1J 0A6\nTOTAL 20,00', hints);
+    expect(r.merchant).toBe('SUPER MARCHE TRAN');
+  });
+});
