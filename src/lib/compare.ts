@@ -37,7 +37,8 @@ export interface Delta {
 export function deltaOf(current: number, previous: number): Delta | null {
   const change = changeOf(current, previous);
   if (change == null) {
-    if (!(current > 0)) return null;
+    // antes hubo más reembolsos que gastos: no hay porcentaje que dar, pero tampoco es «nuevo»
+    if (!(current > 0) || previous < 0) return null;
     return { text: t('nuevo'), color: colors.muted, label: t('No había gastos en el periodo anterior') };
   }
   const pct = Math.round(change * 100);

@@ -1,5 +1,6 @@
 import { addDays, combineLocal, localDay, localTime } from './dates';
 import { round2 } from './money';
+import { netRefunds } from './refunds';
 import type { Expense } from './types';
 
 /** Parte de un gasto repartido: índice (desde 0) y número de partes. */
@@ -26,11 +27,13 @@ export function splitAmount(total: number, n: number): number[] {
 /**
  * Convierte cada gasto repartido en una parte por día (misma hora, días
  * seguidos). Los demás se devuelven tal cual. Las partes conservan el id del
- * gasto original, para poder abrirlo.
+ * gasto original, para poder abrirlo. Antes, los reembolsos vinculados se
+ * descuentan de su gasto original (ver netRefunds): así cuentan en todos los
+ * totales que parten de aquí.
  */
 export function expandSpread(expenses: Expense[]): ExpensePart[] {
   const out: ExpensePart[] = [];
-  for (const e of expenses) {
+  for (const e of netRefunds(expenses)) {
     const n = spreadDays(e);
     if (n === 1) {
       out.push(e);

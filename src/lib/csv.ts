@@ -9,9 +9,15 @@ export const CSV_HEADERS = [
   'grupo', 'pagado_por', 'mi_parte_base', 'id',
 ];
 
+/**
+ * Celda de CSV. Un texto que empieza por =, +, -, @ (o tabulador o retorno) se abre en Excel o Sheets como
+ * fórmula: un nombre de gasto como «=HYPERLINK(...)», que puede venir de otro miembro del grupo, de un extracto o
+ * de un recibo, se ejecutaría. Se le antepone un apóstrofo para que sea texto. Los números negativos no se tocan.
+ */
 export function csvCell(v: unknown): string {
   if (v == null) return '';
-  const s = String(v);
+  let s = String(v);
+  if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = `'${s}`;
   return /[",\n\r;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
