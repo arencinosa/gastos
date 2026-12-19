@@ -355,10 +355,15 @@ export function findTime(text: string): string | null {
 /* -------------------------------- comercio -------------------------------- */
 
 const NOT_MERCHANT = words(
-  'welcome|bienvenue?|bienvenid[oa]s?|receipt|re[çc]u|recibo|factura|facture|invoice|ticket|merci|thank|gracias|copie|copy|client|customer|caisse|cashier|cajer[oa]|tel|t[ée]l[ée]phone|phone|transaction|order|commande|pedido|table|serveur|server|date|heure|hora',
+  'relev[ée]|releue|statement|welcome|bienvenue?|bienvenid[oa]s?|receipt|re[çc]u|recibo|factura|facture|invoice|ticket|merci|thank|gracias|copie|copy|client|customer|caisse|cashier|cajer[oa]|tel|t[ée]l[ée]phone|phone|transaction|order|commande|pedido|table|serveur|server|date|heure|hora',
 );
 const LINK = /www\.|https?:|@/i;
 const ADDRESS = /^\d+[A-Za-z]?[\s,]+\S+|\b(st|street|rue|ave|av|avenue|blvd|boul|road|rd|calle|c\/|chemin|ch\.)\b\.?/i;
+
+const BRANDS = new RegExp(
+  `\\b(${['costco', 'esso', 'shell', 'petro-?canada', 'ultramar', 'couche-?tard', 'tim hortons', 'walmart', 'dollarama', 'jean coutu', 'pharmaprix', 'canadian tire', 'ikea', 'starbucks', "mcdonald'?s", 'provigo', 'loblaws', 'home depot'].join('|')})\\b`,
+  'i',
+);
 
 function findMerchant(lines: string[], hints: TextHints): string | null {
   const from = hints.from?.replace(/<[^>]*>/g, '').replace(/"/g, '').trim();
@@ -368,6 +373,11 @@ function findMerchant(lines: string[], hints: TextHints): string | null {
       .replace(/[\s,.-]+$/, '')
       .trim();
     if (name.length >= 2 && !/@/.test(name)) return name;
+  }
+  // cadenas conocidas cuyo nombre a menudo va en el logo y el OCR lo lee mal o tarde
+  for (const l of lines.slice(0, 15)) {
+    const brand = BRANDS.exec(l);
+    if (brand) return brand[0];
   }
   for (const l of lines.slice(0, 8)) {
     const letters = (l.match(/\p{L}/gu) ?? []).length;

@@ -1071,4 +1071,6 @@ export const FR: Record<string, string> = {
   "Archivo": "Fichier",
   "Rellenar con:": "Remplir avec :",
   "Plantilla": "Modèle",
+  "Ver el texto leído": "Voir le texte lu",
+  "Copiar": "Copier",
 };

@@ -125,7 +125,10 @@ export function prettyMerchant(raw: string): string {
   s = s.replace(/!(?=\p{L})/gu, '! '); // "ALLO!MON" del OCR
   s = s.replace(BUSINESS_SUFFIX, '').replace(/[\s,.\-]+$/g, '').trim();
   if (!s) return raw.trim();
-  const mixed = /[a-zà-ÿ]/.test(s) && /[A-ZÀ-Þ]/.test(s);
+  // "CoSTCO": el OCR a veces lee una mayúscula como minúscula; casi todo en mayúsculas cuenta como mayúsculas
+  const upper = (s.match(/[A-ZÀ-Þ]/g) ?? []).length;
+  const lower = (s.match(/[a-zß-ÿ]/g) ?? []).length;
+  const mixed = lower > 0 && upper > 0 && !(lower <= 2 && upper >= lower * 3);
   if (mixed) return s;
   return s
     .toLowerCase()

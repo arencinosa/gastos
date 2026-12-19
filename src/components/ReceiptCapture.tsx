@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import { Text } from './Text';
 import type { IconName } from './Icon';
 import { NetworkScannerSheet } from './NetworkScannerSheet';
@@ -87,6 +88,9 @@ export function ReceiptCapture({
   const [photo, setPhoto] = useState<PhotoSpots | null>(null);
   const [picking, setPicking] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
+  /** Texto que sacó el lector, para revisarlo (y copiarlo si la lectura sale mal). */
+  const [readText, setReadText] = useState<string | null>(null);
+  const [showText, setShowText] = useState(false);
   /** Escáner de la red que está escaneando ahora. */
   const [scanningWith, setScanningWith] = useState<string | null>(null);
   const started = useRef(false);
@@ -125,6 +129,7 @@ export function ReceiptCapture({
       const spots = amountSpots(lines);
       if (spots.length) setPhoto({ uri: `data:image/jpeg;base64,${base64}`, aspect, spots });
     } else text = await recognizeText({ kind: picked.kind, base64: picked.base64 }, setStage);
+    setReadText(text);
     const reading = parseReceiptText(text, {
       today: localDay(new Date()),
       baseCurrency: store.settings.baseCurrency,
@@ -152,6 +157,7 @@ export function ReceiptCapture({
     setStatus('reading');
     setStage(null);
     setPhoto(null);
+    setReadText(null);
     onStart?.();
     try {
       const read = await readOnDevice(picked);
@@ -254,11 +260,17 @@ export function ReceiptCapture({
           {t('La app lee en tu dispositivo el importe, la fecha y el comercio. Después puedes revisarlos y corregirlos.')}
         </Muted>
       )}
-      {photo && onAmount && status !== 'reading' ? (
-        <View style={{ marginTop: 8, alignItems: 'flex-start' }}>
-          <Button small kind="secondary" icon="pointer" title={t('Elegir el total en la foto')} onPress={() => setPicking(true)} />
-        </View>
+      {(photo && onAmount) || readText ? (
+        status !== 'reading' ? (
+          <Row style={{ marginTop: 8, flexWrap: 'wrap' }}>
+            {photo && onAmount ? (
+              <Button small kind="secondary" icon="pointer" title={t('Elegir el total en la foto')} onPress={() => setPicking(true)} />
+            ) : null}
+            {readText ? <Button small kind="secondary" icon="fileText" title={t('Ver el texto leído')} onPress={() => setShowText(true)} /> : null}
+          </Row>
+        ) : null
       ) : null}
+      {readText && showText ? <ReadTextViewer text={readText} onClose={() => setShowText(false)} /> : null}
       {scannerOpen ? <NetworkScannerSheet onScan={scanWith} onClose={() => setScannerOpen(false)} /> : null}
       {photo && picking ? (
         <AmountPicker
@@ -272,6 +284,32 @@ export function ReceiptCapture({
         />
       ) : null}
     </Wrapper>
+  );
+}
+
+/** El texto que sacó el lector, tal cual, para ver qué leyó y poder copiarlo. */
+function ReadTextViewer({ text, onClose }: { text: string; onClose: () => void }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <Modal supportedOrientations={[...MODAL_ORIENTATIONS]} visible animationType="slide" onRequestClose={onClose}>
+      <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: Platform.OS === 'ios' ? 50 : 16 }}>
+        <Row style={{ justifyContent: 'flex-end', paddingHorizontal: 16, paddingBottom: 8 }}>
+          <Button
+            small
+            kind="secondary"
+            icon={copied ? 'check' : 'copy'}
+            title={copied ? t('Copiado') : t('Copiar')}
+            onPress={() => void Clipboard.setStringAsync(text).then(() => setCopied(true))}
+          />
+          <Button small kind="secondary" title={t('Cerrar')} onPress={onClose} />
+        </Row>
+        <ScrollView contentContainerStyle={{ padding: 16 }}>
+          <Text selectable style={{ color: colors.text, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' }}>
+            {text}
+          </Text>
+        </ScrollView>
+      </View>
+    </Modal>
   );
 }
 

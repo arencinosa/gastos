@@ -155,3 +155,21 @@ describe('correos de recibos', () => {
     expect(looksLikeEmail('hola, esto no es un correo')).toBe(false);
   });
 });
+
+describe('comercio en recibos escaneados', () => {
+  it('«CoSTCO» del OCR pasa a «Costco»; los nombres con mayúsculas y minúsculas se respetan', async () => {
+    const { prettyMerchant } = await import('../receipts');
+    expect(prettyMerchant('CoSTCO')).toBe('Costco');
+    expect(prettyMerchant('McDonald’s')).toBe('McDonald’s');
+    expect(prettyMerchant('Café Olimpico')).toBe('Café Olimpico');
+  });
+
+  it('cadena conocida aunque no vaya en la primera línea, y sin tomar «Relevé de…» como comercio', async () => {
+    const { parseReceiptText } = await import('../receiptText');
+    const hints = { today: '2026-12-19', baseCurrency: 'CAD', countryCode: 'CA' };
+    const r = parseReceiptText('Releue de transaction\n1234 RUE PRINCIPALE\nMONTREAL QC H3T 1Y8\nESSO 4521\nTOTAL 10,11', hints);
+    expect(r.merchant).toMatch(/^esso$/i);
+    const r2 = parseReceiptText('Relevé de compte\nBOULANGERIE DUPONT\nTOTAL 5,00', hints);
+    expect(r2.merchant).toBe('BOULANGERIE DUPONT');
+  });
+});

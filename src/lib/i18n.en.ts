@@ -1071,4 +1071,6 @@ export const EN: Record<string, string> = {
   "Archivo": "File",
   "Rellenar con:": "Fill in with:",
   "Plantilla": "Template",
+  "Ver el texto leído": "See the text read",
+  "Copiar": "Copy",
 };
