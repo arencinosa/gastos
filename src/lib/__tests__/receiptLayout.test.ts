@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { amountSpots, linesToRows, normalizeBox, type OcrLine } from '../receiptLayout';
+import { amountSpots, linesToRows, normalizeBox, withTotalSpot, type OcrLine } from '../receiptLayout';
 import { parseReceiptText } from '../receiptText';
 
 const hints = { today: '2026-12-13', baseCurrency: 'CAD', countryCode: 'CA' };
@@ -66,5 +66,39 @@ describe('datos dudosos', () => {
     const r = parseReceiptText('12,50\n3,00', hints);
     expect(r.total).toBe(12.5);
     expect(r.doubts).toEqual(['total', 'date', 'merchant']);
+  });
+});
+
+// Costco: «**** TOTAL» y el importe en blanco sobre negro, que el lector no ve.
+const COSTCO: OcrLine[] = [
+  line('SOUS-TOTAL', 0.25, 0.8, 0.2),
+  line('363,52', 0.42, 0.8, 0.1),
+  line('TAXE', 0.25, 0.81, 0.1),
+  line('4,64', 0.44, 0.81, 0.08),
+  line('**** TOTAL', 0.18, 0.825, 0.15),
+  line('ACCT: MASTERCARD', 0.15, 0.86, 0.25),
+];
+
+describe('total deducido que se puede tocar', () => {
+  it('se marca a la derecha de «TOTAL» si el lector no leyó el importe', () => {
+    const spots = withTotalSpot(amountSpots(COSTCO), COSTCO, 368.16);
+    expect(spots.map((s) => s.value)).toEqual([363.52, 4.64, 368.16]);
+    const total = spots[2].box;
+    expect(total.x).toBeGreaterThan(0.33);
+    expect(total.x + total.w).toBeCloseTo(0.52, 2);
+    expect(total.y).toBe(0.825);
+  });
+
+  it('si el importe mal leído está en la misma línea, ese sitio pasa a ser el total', () => {
+    const lines = [...COSTCO.slice(0, 4), line('**** TOTAL 368,18', 0.18, 0.825, 0.35)];
+    const spots = withTotalSpot(amountSpots(lines), lines, 368.16);
+    expect(spots.map((s) => s.value)).toEqual([363.52, 4.64, 368.16]);
+    expect(spots[2].box).toBe(lines[4].box);
+  });
+
+  it('no añade nada si el total ya está en la foto o no hay etiqueta', () => {
+    expect(withTotalSpot(amountSpots(BLOCKS), BLOCKS, 23)).toHaveLength(4);
+    expect(withTotalSpot(amountSpots(COSTCO.slice(0, 4)), COSTCO.slice(0, 4), 368.16)).toHaveLength(2);
+    expect(withTotalSpot([], COSTCO, null)).toEqual([]);
   });
 });
