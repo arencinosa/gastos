@@ -428,11 +428,11 @@ function ScanCard({
 function PrinterHelp() {
   return (
     <>
-      <HelpCard title="HP OfficeJet Pro 8022e">
+      <HelpCard title="HP OfficeJet Pro 8022e" open>
         <Muted>{t('No tiene «Escanear a carpeta de red» ni «a correo» en el panel: se hace con los atajos (Shortcuts) de HP Smart.')}</Muted>
         <Muted>{t('1. En la app HP Smart, abre Atajos y crea uno que guarde en Google Drive, Dropbox u OneDrive, o que mande un correo, en PDF.')}</Muted>
         <Muted>{t('2. Pon los recibos en el alimentador y, en el panel de la impresora, toca Atajos y elige el tuyo.')}</Muted>
-        <Muted>{t('3. Aquí, elige los PDF de esa carpeta (o el PDF que te llegó por correo).')}</Muted>
+        <Muted>{t('3. Aquí, toca Elegir archivos y elige los PDF de esa carpeta: en el móvil, Google Drive, Dropbox y OneDrive salen en el selector de archivos. Si usaste el correo, descarga antes el PDF adjunto.')}</Muted>
         <Muted>{t('Desde un ordenador con el programa de HP también puedes usar Escanear a ordenador, que guarda en una carpeta del ordenador.')}</Muted>
       </HelpCard>
       <HelpCard title="HP OfficeJet 6500A Plus">
@@ -448,8 +448,8 @@ function PrinterHelp() {
   );
 }
 
-function HelpCard({ title, children }: { title: string; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
+function HelpCard({ title, children, open: initial = false }: { title: string; children: ReactNode; open?: boolean }) {
+  const [open, setOpen] = useState(initial);
   return (
     <Card>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)}>

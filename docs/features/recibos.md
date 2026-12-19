@@ -75,7 +75,7 @@ Para pasar muchos recibos de una vez con la impresora: **Ajustes → Recibos esc
 
 ### Preparar la impresora
 
-La pantalla tiene estas instrucciones, plegadas por modelo:
+La pantalla tiene estas instrucciones por modelo (la de la 8022e, desplegada):
 
 - **HP OfficeJet Pro 8022e**: no tiene «Escanear a carpeta de red» ni «a correo» en el panel. Se crea un atajo
   (*Shortcut*) en la app HP Smart que guarde en Google Drive, Dropbox u OneDrive, o que mande un correo, en PDF, y se
