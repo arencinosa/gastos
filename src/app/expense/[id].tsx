@@ -1152,9 +1152,11 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
         </Pressable>
         {place.address || place.postal_code ? (() => {
           const address = [place.address, place.postal_code].filter(Boolean).join(', ');
-          const url = place.latitude != null
-            ? mapsUrl({ latitude: place.latitude, longitude: place.longitude, label: [address, placeText].filter(Boolean).join(', ') }, Platform.OS)
-            : null;
+          // con coordenadas, el punto exacto; sin ellas, la app de mapas busca la dirección
+          const url = mapsUrl(
+            { latitude: place.latitude, longitude: place.longitude, label: [address, placeText].filter(Boolean).join(', ') },
+            Platform.OS,
+          );
           const line = (
             <Muted style={{ marginTop: 6 }}>
               <InlineIcon name="pin" size={13} />
