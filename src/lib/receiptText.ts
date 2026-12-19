@@ -42,6 +42,10 @@ export function amountsIn(line: string): number[] {
 
 const TOTAL_WORDS = words('grand[ -]?total|total|montant|importe|amount\\s+(due|paid|charged)|balance\\s+due|[àa]\\s+payer|a\\s+pagar|net\\s+[àa]\\s+payer|pay[ée]|cobrado|charged');
 const NOT_TOTAL = words('sub[ -]?total|sous[ -]?total|tps|tvq|gst|hst|pst|qst|tax(es)?|taxe?s?|iva|tip|propina|pourboire|saving|savings|[ée]conomi|discount|rabais|descuento|change|monnaie|rendu|cambio|points?|items?|articles?|art[íi]culos');
+/** Línea con la palabra del total («TOTAL», «Montant»…), sin ser subtotal, impuesto, propina… */
+export function isTotalLabel(line: string): boolean {
+  return TOTAL_WORDS.test(line) && (!NOT_TOTAL.test(line) || TAX_INCLUDED.test(line));
+}
 const TAX_INCLUDED = words('incl\\.?|inclus(es)?|included|incluid[oa]s?|ttc');
 const PAYMENT_WORDS = words('visa|master\\s*card|mastercard|amex|american express|d[ée]bit|interac|cr[ée]dit|credit|card|tarjeta|carte|cash|efectivo|comptant|apple\\s*pay|google\\s*pay');
 
@@ -245,10 +249,23 @@ export function repairAmounts(lines: string[]): string[] {
 
 const CA_PROVINCES = 'QC|ON|BC|AB|MB|SK|NS|NB|NL|PE|YT|NT|NU|QU[ÉE]BEC|ONTARIO';
 const CA_POSTAL = /\b[ABCEGHJ-NPRSTVXY]\d[ABCEGHJ-NPRSTV-Z]\s?\d[ABCEGHJ-NPRSTV-Z]\d\b/;
+/** Código postal canadiense como lo lee a veces el OCR: «O» por «0», «I» o «l» por «1» en las cifras. */
+const CA_POSTAL_OCR = /\b([ABCEGHJ-NPRSTVXY])([\dOIl])([ABCEGHJ-NPRSTV-Z])\s?([\dOIl])([ABCEGHJ-NPRSTV-Z])([\dOIl])\b/g;
+const ocrDigit = (c: string) => (c === 'O' ? '0' : c === 'I' || c === 'l' ? '1' : c);
+/** Primer código postal canadiense, con al menos una cifra bien leída (para no tomar palabras por códigos). */
+function caPostal(text: string): string | null {
+  for (const m of text.matchAll(CA_POSTAL_OCR)) {
+    if (/\d/.test(m[0])) return `${m[1]}${ocrDigit(m[2])}${m[3]} ${ocrDigit(m[4])}${m[5]}${ocrDigit(m[6])}`;
+  }
+  return null;
+}
+/** «Anjou, QC» al final de la línea o ante un código postal (aunque el OCR lo haya leído mal). */
+const CA_CITY_PROVINCE = new RegExp(`\\p{L}{3},\\s*(${CA_PROVINCES})(?=\\s*$|\\s+[A-Za-z0-9]{3}\\s?[A-Za-z0-9]{3}\\b)`, 'mu');
 const US_ZIP = /\b([A-Z][A-Za-z .'-]+?),?\s+(A[KLRZ]|C[AOT]|D[CE]|FL|GA|HI|I[ADLN]|K[SY]|LA|M[ADEINOST]|N[CDEHJMVY]|O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[AT]|W[AIVY])\s+\d{5}(?:-\d{4})?\b/;
 
 function findCountry(text: string): string | null {
-  if (CA_POSTAL.test(text) || /\b(TPS|TVQ|GST\/HST|HST|QST)\b/.test(text) || /\bcanada\b/i.test(text)) return 'CA';
+  if (caPostal(text) || /\b(TPS|TVQ|GST\/HST|HST|QST)\b/.test(text) || /\bcanada\b/i.test(text)) return 'CA';
+  if (CA_CITY_PROVINCE.test(text)) return 'CA';
   if (US_ZIP.test(text) || /\b(USA|United States)\b/.test(text)) return 'US';
   if (/\b(España|Espa[ñn]a|NIF|CIF)\b/.test(text)) return 'ES';
   if (/\b(M[ée]xico|RFC)\b/.test(text)) return 'MX';
@@ -309,8 +326,8 @@ export function findStreet(lines: string[]): string | null {
 
 /** Código postal del recibo: Canadá ("H3T 1Y8"), EE. UU. (ZIP) o de 5 cifras delante de la ciudad (España, Francia, México). */
 export function findPostalCode(text: string, country: string | null): string | null {
-  const ca = CA_POSTAL.exec(text);
-  if (ca) return ca[0].replace(/\s/g, '').replace(/^(.{3})/, '$1 ');
+  const ca = caPostal(text);
+  if (ca) return ca;
   const us = /\b[A-Z]{2}\s+(\d{5}(?:-\d{4})?)\b/.exec(text);
   if (us && US_ZIP.test(text)) return us[1];
   if (country && ['ES', 'FR', 'MX', 'IT', 'DE'].includes(country)) {

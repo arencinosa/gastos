@@ -36,7 +36,7 @@ export function splitFromDraft(d: SplitDraft, group: GroupInfo): Split {
   return {
     mode: d.mode,
     shares: [...ids]
-      .map((user_id) => ({ user_id, value: parseAmount(d.values[user_id] ?? '') ?? 0 }))
+      .map((user_id) => ({ user_id, value: parseAmount(d.values[user_id] ?? '', { grouping: d.mode !== 'percent' }) ?? 0 }))
       .filter((s) => s.value > 0),
   };
 }
@@ -90,7 +90,7 @@ export function SplitEditor({
           if (!key || key === draft.mode) return;
           // al cambiar de modo se propone el reparto actual en el nuevo formato
           const values: Record<string, string> = {};
-          const active = ids.filter((id) => (draft.mode === 'equal' ? draft.on[id] : (parseAmount(draft.values[id] ?? '') ?? 0) > 0));
+          const active = ids.filter((id) => (draft.mode === 'equal' ? draft.on[id] : (parseAmount(draft.values[id] ?? '', { grouping: draft.mode !== 'percent' }) ?? 0) > 0));
           const base = active.length ? active : ids;
           if (key === 'percent') {
             const pct = shareAmounts(100, { mode: 'equal', shares: base.map((user_id) => ({ user_id, value: 1 })) });

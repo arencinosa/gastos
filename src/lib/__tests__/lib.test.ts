@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { computeBalance, filterExpenses } from '../balances';
-import { expensesToCsv } from '../csv';
+import { csvCell, expensesToCsv } from '../csv';
 import { addDays, combineLocal, isValidDay, localDay } from '../dates';
 import { suggestEvent } from '../events';
 import { mergeRow } from '../merge';
 import { normalizeMerchant } from '../merchants';
-import { formatMoney, parseAmount, toBase } from '../money';
+import { formatMoney, parseAmount, round2, toBase } from '../money';
 import { cat, ev, exp, mer } from './helpers';
 
 describe('money', () => {
@@ -15,8 +15,27 @@ describe('money', () => {
     expect(parseAmount('1.234,56')).toBe(1234.56);
     expect(parseAmount('1,234.56')).toBe(1234.56);
     expect(parseAmount('abc')).toBeNull();
-    expect(parseAmount('1,234')).toBeNull(); // ambiguo: más de 2 decimales
     expect(parseAmount('')).toBeNull();
+  });
+  it('separadores de miles sin decimales: tres cifras tras el separador son miles', () => {
+    expect(parseAmount('1.000')).toBe(1000);
+    expect(parseAmount('1,234')).toBe(1234);
+    expect(parseAmount('12.345.678')).toBe(12345678);
+    expect(parseAmount('-1.000')).toBe(-1000);
+    expect(parseAmount('1.000,5')).toBe(1000.5);
+    // grupos mal formados o mezclados siguen sin valer
+    expect(parseAmount('1.00.000')).toBeNull();
+    expect(parseAmount('1.000,000')).toBeNull();
+    expect(parseAmount('1,2345')).toBeNull();
+    // en porcentajes no hay miles: «33.333» no es 33 333
+    expect(parseAmount('33.333', { grouping: false })).toBeNull();
+    expect(parseAmount('33,5', { grouping: false })).toBe(33.5);
+  });
+  it('redondea igual los negativos', () => {
+    expect(round2(1.005)).toBe(1.01);
+    expect(round2(-1.005)).toBe(-1.01);
+    expect(round2(-0.125)).toBe(-0.13);
+    expect(Object.is(round2(-0.001), 0)).toBe(true);
   });
   it('convierte a moneda principal', () => {
     expect(toBase(10, 'USD', 'CAD', 1.3712)).toBe(13.71);
@@ -26,6 +45,10 @@ describe('money', () => {
   it('formatea', () => {
     expect(formatMoney(1234.5, 'CAD')).toBe('1 234,50 $');
     expect(formatMoney(-3, 'USD')).toBe('-3,00 US$');
+    // lo que redondea a cero no lleva signo
+    expect(formatMoney(-0.004, 'EUR')).toBe('0,00 €');
+    expect(formatMoney(-0.4, 'EUR', { whole: true })).toBe('0 €');
+    expect(formatMoney(-0.6, 'EUR', { whole: true })).toBe('-1 €');
   });
 });
 
@@ -110,6 +133,21 @@ describe('csv', () => {
     expect(csv.startsWith('﻿fecha,hora,nombre,importe')).toBe(true);
     expect(csv).toContain('"cena, ""rica""\nsí"');
     expect(csv.split('\r\n')[1].startsWith('2026-03-10,11:00,,10.00,CAD,1,10.00,CAD')).toBe(true);
+  });
+  it('los textos que parecen fórmulas se exportan como texto; los importes negativos, como números', () => {
+    const l = { categories: new Map(), merchants: new Map(), events: new Map() };
+    const csv = expensesToCsv(
+      [exp('x1', { name: '=HYPERLINK("http://x","clic")', note: '+1+2', merchant_name: '@SUM(A1)', amount: -12.5, amount_base: -12.5 })],
+      l,
+    );
+    const row = csv.split('\r\n')[1];
+    expect(row).toContain(`"'=HYPERLINK(""http://x"",""clic"")"`);
+    expect(row).toContain(",'+1+2,");
+    expect(row).toContain(",'@SUM(A1),");
+    expect(row).toContain(',-12.50,CAD,');
+    expect(csvCell('-cena')).toBe("'-cena");
+    expect(csvCell('-3.5')).toBe('-3.5');
+    expect(csvCell('\tx')).toBe("'\tx");
   });
 });
 

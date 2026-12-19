@@ -329,6 +329,21 @@ describe('conciliación', () => {
     const e = store.all('expenses').find((x) => x.bank_ref === 'visa:r')!;
     expect([e.amount, e.currency, e.amount_base, e.fx_rate]).toEqual([-25, 'USD', null, null]);
   });
+
+  it('un reembolso por el importe exacto de una compra del mismo comercio se vincula a ella', () => {
+    const { store, newId } = setup();
+    const card = store.insert('bank_accounts', {
+      id: 'visa', name: 'Visa', institution: 'rbc', kind: 'credit', currency: 'CAD', ignored_refs: [],
+    }) as BankAccount;
+    const ctx = { store, account: card, userId: 'u1' };
+    applyImport(ctx, buildProposals(ctx, [{ ref: 'c', date: '2026-03-02', amount: -60, description: 'BEST BUY #77' }]), { newId, baseCurrency: 'CAD' });
+    const acc = store.get('bank_accounts', 'visa')!;
+    const p = buildProposals({ ...ctx, account: acc }, [{ ref: 'r', date: '2026-03-20', amount: 60, description: 'BEST BUY #77 REFUND' }]);
+    applyImport({ ...ctx, account: acc }, p, { newId, baseCurrency: 'CAD' });
+    const buy = store.all('expenses').find((x) => x.bank_ref === 'visa:c')!;
+    const back = store.all('expenses').find((x) => x.bank_ref === 'visa:r')!;
+    expect([back.amount, back.refund_of]).toEqual([-60, buy.id]);
+  });
 });
 
 describe('movimientos pendientes', () => {

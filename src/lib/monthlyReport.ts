@@ -1,3 +1,4 @@
+import { expandSpread } from './spread';
 import { computeBalance, dailyAverage, filterExpenses, isIncome, scopeValue, type BalanceRow, type Lookups, type Scope } from './balances';
 import { addDays, formatMonth, formatShortDay, localDay, localMonth } from './dates';
 import { lang, t } from './i18n';
@@ -68,11 +69,18 @@ export function buildMonthlyReport(
   const end = today < to ? today : to;
   const days = end < from ? 0 : Math.round((Date.parse(addDays(end, 1)) - Date.parse(from)) / 86_400_000);
 
+  // un gasto repartido en varios días cuenta solo con la parte de este mes, como en el total
+  const inMonth = new Map<string, number>();
+  for (const part of filterExpenses(expandSpread(expenses), filter)) {
+    if (isIncome(part, lookups)) continue;
+    const v = valueOf(part);
+    if (v != null) inMonth.set(part.id, (inMonth.get(part.id) ?? 0) + v);
+  }
+  const byId = new Map(expenses.map((e) => [e.id, e]));
   let biggest: MonthlyReport['biggest'] = null;
-  for (const e of filterExpenses(expenses, filter)) {
-    if (isIncome(e, lookups)) continue;
-    const v = valueOf(e);
-    if (v != null && v > 0 && (!biggest || v > biggest.value)) biggest = { expense: e, value: round2(v) };
+  for (const [id, v] of inMonth) {
+    const e = byId.get(id);
+    if (e && v > 0 && (!biggest || v > biggest.value)) biggest = { expense: e, value: round2(v) };
   }
 
   return {
