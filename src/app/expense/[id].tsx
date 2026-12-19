@@ -23,7 +23,7 @@ import { usePhotoCleanup } from '../../lib/photoCleanup';
 import { formatTags, parseTags, tagKey, tagsInUse, toggleTagText } from '../../lib/tags';
 import { findDuplicates } from '../../lib/receipts';
 import { obviousOriginal, refundCandidates, refundsOf } from '../../lib/refunds';
-import { amountInput, formatMoney, parseAmount, toBase } from '../../lib/money';
+import { amountInput, amountPlaceholder, decimalInput, formatMoney, parseAmount, toBase } from '../../lib/money';
 import { flagFor, geocodeAddress } from '../../lib/places';
 import { mapsUrl } from '../../lib/maps';
 import { parentHref } from '../../lib/nav';
@@ -144,7 +144,7 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
   const [locStatus, setLocStatus] = useState<'idle' | 'loading' | 'done' | 'failed'>(autoLocate ? 'loading' : 'idle');
   // Tipo de cambio escrito a mano (o el guardado en un gasto existente).
   const [manualRate, setManualRate] = useState<string | null>(
-    existing && existing.fx_rate != null && existing.currency !== existing.base_currency ? String(existing.fx_rate) : null,
+    existing && existing.fx_rate != null && existing.currency !== existing.base_currency ? decimalInput(existing.fx_rate) : null,
   );
   const [failedRates, setFailedRates] = useState<Record<string, true>>({});
   const [error, setError] = useState<string | null>(null);
@@ -241,7 +241,7 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
   const rateKey = currency !== base && autoRate && isValidDay(day) ? fxKey(day, currency, base) : null;
   const cachedRate = rateKey ? store.settings.fxCache[rateKey] : undefined;
   const rateLoading = !!rateKey && manualRate == null && cachedRate == null && !failedRates[rateKey];
-  const rateText = currency === base ? '1' : (manualRate ?? (cachedRate != null ? String(cachedRate) : ''));
+  const rateText = currency === base ? '1' : (manualRate ?? (cachedRate != null ? decimalInput(cachedRate) : ''));
   useEffect(() => {
     if (!rateLoading || !rateKey) return;
     let cancelled = false;
@@ -498,8 +498,8 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
       setError(msg);
       return false;
     };
-    // un gasto nuevo sin importe todavía no se crea
-    if (!existing && (signed == null || signed === 0)) return null;
+    // un gasto nuevo sin importe todavía no se crea; con un importe que no se entiende, se avisa
+    if (!existing && (signed == null || signed === 0)) return amount.trim() && signed == null ? fail(t('Escribe un importe válido.')) : null;
     if (signed == null || signed === 0) return fail(t('Escribe un importe válido.'));
     if (!/^[A-Z]{3}$/.test(currency)) return fail(t('Elige una moneda.'));
     if (!isValidDay(day)) return fail(t('Elige una fecha.'));
@@ -946,7 +946,7 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
               setAmount(t);
               setError(null);
             }}
-            placeholder="0,00"
+            placeholder={amountPlaceholder()}
             placeholderTextColor={colors.muted}
             keyboardType="decimal-pad"
             inputMode="decimal"
