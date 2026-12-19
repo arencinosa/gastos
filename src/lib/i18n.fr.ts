@@ -1068,4 +1068,5 @@ export const FR: Record<string, string> = {
   "El escáner no devolvió ninguna página. ¿Está el recibo en el cristal?": "Le numériseur n'a renvoyé aucune page. Le reçu est-il sur la vitre ?",
   "El escáner tardó demasiado en responder.": "Le numériseur a mis trop de temps à répondre.",
   "Leer un recibo:": "Lire un reçu :",
+  "Archivo": "Fichier",
 };

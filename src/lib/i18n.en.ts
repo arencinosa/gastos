@@ -1068,4 +1068,5 @@ export const EN: Record<string, string> = {
   "El escáner no devolvió ninguna página. ¿Está el recibo en el cristal?": "The scanner returned no page. Is the receipt on the glass?",
   "El escáner tardó demasiado en responder.": "The scanner took too long to respond.",
   "Leer un recibo:": "Read a receipt:",
+  "Archivo": "File",
 };

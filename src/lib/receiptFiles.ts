@@ -121,7 +121,10 @@ async function readAsset(asset: DocumentPicker.DocumentPickerAsset): Promise<Uin
   return new File(asset.uri).bytes();
 }
 
-/** PDF, imagen o correo guardado (.eml) desde los archivos del dispositivo. */
+/**
+ * Un archivo del dispositivo: imagen (también desde Fotos o la galería, que salen
+ * en el mismo selector), PDF o correo guardado (.eml). Se distingue por su tipo.
+ */
 export async function pickReceiptDocument(needsBase64 = true): Promise<PickedReceipt | null> {
   const res = await DocumentPicker.getDocumentAsync({
     type: ['application/pdf', 'image/*', 'message/rfc822', 'text/plain', 'text/html', '.eml'],

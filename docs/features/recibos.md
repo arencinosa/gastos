@@ -7,8 +7,9 @@ el formulario; tú los revisas antes de guardar.
 
 ## Escanear
 
-- Al crear un gasto, o con el botón de la cámara de la lista, elige **Cámara**, **Galería**, **PDF o correo** o
-  **Escáner** (este último solo en el APK, ver [Escáner de la red](#escáner-de-la-red)).
+- Al crear un gasto, o con el botón de la cámara de la lista, elige cómo traer el recibo: **Escáner** (solo en el
+  APK, ver [Escáner de la red](#escáner-de-la-red)), **Cámara** o **Archivo**. Archivo abre el selector del sistema,
+  donde también están Fotos y la galería, y la app ve sola si es una foto, un PDF o un correo.
   En un gasto nuevo son una fila de iconos encima del nombre, para que se vean aunque el teclado ocupe media pantalla.
 - Se leen el **importe**, la **moneda**, la **fecha y hora**, el **comercio**, la **dirección** (calle y código
   postal), la **ciudad** y el **país**, y se sugiere la **categoría**. Si ya tienes un comercio equivalente, se usa el
@@ -70,7 +71,7 @@ traen casi todas las impresoras con wifi desde 2014, por ejemplo la HP OfficeJet
 
 ## Recibos por correo
 
-- Guarda el correo como `.eml` (o el PDF del recibo) y elígelo con **PDF o correo**.
+- Guarda el correo como `.eml` (o el PDF del recibo) y elígelo con **Archivo**.
 - La app extrae el texto, el remitente, el asunto, la fecha y los PDF adjuntos. El asunto va a la nota.
 
 ## El recibo se guarda con el gasto

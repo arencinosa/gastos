@@ -53,7 +53,10 @@ interface PhotoSpots {
   spots: AmountSpot[];
 }
 
-/** Tarjeta para escanear un recibo (cámara, galería, PDF o correo) y rellenar el gasto. */
+/**
+ * Tarjeta para leer un recibo y rellenar el gasto. Las opciones son por método
+ * (escáner, cámara, archivo); el formato (foto, PDF o correo) lo detecta la app.
+ */
 export function ReceiptCapture({
   onRead,
   onAmount,
@@ -197,11 +200,13 @@ export function ReceiptCapture({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoCamera]);
 
+  /** Un archivo del dispositivo: foto, PDF o correo guardado (la app ve qué es). */
+  const pickFiles = () => void handle(() => pickReceiptDocument(!usesNativeOcr()));
+
   const sources: { icon: IconName; title: string; onPress: () => void }[] = [
-    { icon: 'camera', title: t('Cámara'), onPress: () => void handle(() => pickReceiptImage('camera', !usesNativeOcr())) },
-    { icon: 'image', title: t('Galería'), onPress: () => void handle(() => pickReceiptImage('library', !usesNativeOcr())) },
-    { icon: 'fileText', title: t('PDF o correo'), onPress: () => void handle(() => pickReceiptDocument(!usesNativeOcr())) },
     ...(canUseNetworkScanner() ? [{ icon: 'printer' as const, title: t('Escáner'), onPress: () => setScannerOpen(true) }] : []),
+    { icon: 'camera', title: t('Cámara'), onPress: () => void handle(() => pickReceiptImage('camera', !usesNativeOcr())) },
+    { icon: 'fileText', title: t('Archivo'), onPress: pickFiles },
   ];
   const Wrapper = compact ? View : Card;
 
@@ -233,8 +238,8 @@ export function ReceiptCapture({
         </Row>
       ) : (
         <Row style={{ flexWrap: 'wrap' }}>
-          {sources.map((b, i) => (
-            <Button key={b.icon} small kind={i === 0 ? 'primary' : 'secondary'} icon={b.icon} title={b.title} onPress={b.onPress} />
+          {sources.map((b) => (
+            <Button key={b.icon} small kind="secondary" icon={b.icon} title={b.title} onPress={b.onPress} />
           ))}
         </Row>
       )}
