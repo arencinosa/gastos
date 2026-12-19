@@ -29,6 +29,8 @@ describe('comparar con el mes anterior', () => {
     expect(deltaOf(100.2, 100)?.text).toBe('=');
     expect(deltaOf(10, 0)?.text).toBe('nuevo');
     expect(deltaOf(0, 0)).toBeNull();
+    // el periodo anterior tuvo más reembolsos que gastos: ni porcentaje ni «nuevo»
+    expect(deltaOf(50, -209.73)).toBeNull();
     expect(deltaOf(0, 80)?.text).toBe('▼ 100%');
     expect(deltaOf(112, 100)?.label).toBe('12% más que en el periodo anterior');
   });

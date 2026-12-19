@@ -56,6 +56,13 @@ export const CATEGORY_FR: Record<string, string> = {
 
 /** Textos de la interfaz: clave en español, valor en francés (tuteo, como en español). */
 export const FR: Record<string, string> = {
+  "Devuelve el gasto": "Rembourse la dépense",
+  "¿Devuelve «{name}» del {day}? Toca para vincularlo.": "Rembourse-t-il « {name} » du {day} ? Touchez pour le lier.",
+  "No cuenta en el mes en que entró: se descuenta de ese gasto, en su mes ({month}).": "Il ne compte pas dans le mois où il est arrivé : il est déduit de cette dépense, dans son mois ({month}).",
+  "Sin vincular, cuenta en su propia fecha. Vincúlalo al gasto que devuelve para que se descuente de él, en su mes.": "Non lié, il compte à sa propre date. Liez-le à la dépense qu'il rembourse pour qu'il en soit déduit, dans son mois.",
+  "Reembolsado: {list}. Cuenta solo lo que queda.": "Remboursé : {list}. Seul le reste compte.",
+  "Devuelve «{name}» del {day}: no cuenta aquí, se descuenta de ese gasto.": "Rembourse « {name} » du {day} : il ne compte pas ici, il est déduit de cette dépense.",
+  "Tiene reembolsos: cuenta solo lo que queda.": "A des remboursements : seul le reste compte.",
   "El enlace del correo no es válido o caducó. Pide uno nuevo.": "Le lien du courriel n'est pas valide ou a expiré. Demandes-en un nouveau.",
   "+ Añadir país, región o ciudad": "+ Ajouter un pays, une région ou une ville",
   "+ Gasto": "+ Dépense",
