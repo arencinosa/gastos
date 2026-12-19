@@ -156,6 +156,8 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
   const seriesHere = useRef(false);
   // Plantilla usada para rellenar el gasto (se anota al guardarlo) y aviso al guardar una.
   const [templateId, setTemplateId] = useState<string | null>(null);
+  /** Las plantillas se abren desde la fila de arriba, junto a escáner, cámara y archivo. */
+  const [showTemplates, setShowTemplates] = useState(false);
   const [templateMsg, setTemplateMsg] = useState<string | null>(null);
   // Gasto recurrente: la serie de la que sale este gasto, o la que se crea al guardar.
   const series = store.get('recurring', existing?.recurring_id);
@@ -278,6 +280,7 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
 
   /** Rellena el formulario con los datos de una plantilla; fecha, hora, lugar y evento siguen siendo los de ahora. */
   const applyTemplate = (tpl: ExpenseTemplate) => {
+    setShowTemplates(false);
     setTemplateId(tpl.id);
     setTemplateMsg(null);
     setError(null);
@@ -737,9 +740,17 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
         </Card>
       ) : null}
       {isNew ? (
-        <ReceiptCapture onRead={applyReceipt} onAmount={(n) => setAmount(amountInput(n))} onStart={() => setScanned(false)} autoCamera={params.scan === 'camera'} countryCode={place.country_code} compact />
+        <ReceiptCapture
+          onRead={applyReceipt}
+          onAmount={(n) => setAmount(amountInput(n))}
+          onStart={() => setScanned(false)}
+          autoCamera={params.scan === 'camera'}
+          countryCode={place.country_code}
+          compact
+          more={templates.length ? [{ icon: 'copy', title: t('Plantilla'), onPress: () => setShowTemplates((v) => !v) }] : undefined}
+        />
       ) : null}
-      {templates.length ? (
+      {templates.length && showTemplates ? (
         <Card>
           <Label>{t('Plantillas')}</Label>
           <ChipRow>

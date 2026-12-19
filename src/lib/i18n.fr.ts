@@ -1069,4 +1069,6 @@ export const FR: Record<string, string> = {
   "El escáner tardó demasiado en responder.": "Le numériseur a mis trop de temps à répondre.",
   "Leer un recibo:": "Lire un reçu :",
   "Archivo": "Fichier",
+  "Rellenar con:": "Remplir avec :",
+  "Plantilla": "Modèle",
 };

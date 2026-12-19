@@ -25,8 +25,8 @@ Los gastos también pueden llegar de un extracto del banco, ya categorizados. Ve
 ## Plantillas
 
 Para los gastos que se repiten (el café de cada mañana, el metro, el alquiler), se rellena el gasto una vez y se
-pulsa **Guardar como plantilla**. Al añadir un gasto, las plantillas salen arriba del formulario, las más usadas
-primero: un toque rellena nombre, importe, moneda, categoría, comercio, nota, grupo y reparto, y solo queda
+pulsa **Guardar como plantilla**. Al añadir un gasto, el icono **Plantilla** de la fila de arriba (junto a escáner,
+cámara y archivo) despliega las plantillas, las más usadas primero: un toque rellena nombre, importe, moneda, categoría, comercio, nota, grupo y reparto, y solo queda
 revisar y guardar. La fecha, la hora, el lugar y el evento son siempre los del momento. Si una plantilla no lleva
 importe, se escribe cada vez.
 

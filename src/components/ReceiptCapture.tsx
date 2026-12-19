@@ -64,6 +64,7 @@ export function ReceiptCapture({
   autoCamera,
   countryCode,
   compact,
+  more,
 }: {
   onRead: (r: ReceiptResult) => void;
   /** El usuario tocó un importe en la foto: es el total. */
@@ -77,6 +78,8 @@ export function ReceiptCapture({
    * teclado ocupa media pantalla y el formulario tiene que verse primero.
    */
   compact?: boolean;
+  /** Otras formas rápidas de rellenar el gasto, en la misma fila (p. ej. una plantilla). */
+  more?: { icon: IconName; title: string; onPress: () => void }[];
 }) {
   const [status, setStatus] = useState<'idle' | 'reading' | 'done' | 'error'>('idle');
   const [message, setMessage] = useState<string | null>(null);
@@ -207,6 +210,7 @@ export function ReceiptCapture({
     ...(canUseNetworkScanner() ? [{ icon: 'printer' as const, title: t('Escáner'), onPress: () => setScannerOpen(true) }] : []),
     { icon: 'camera', title: t('Cámara'), onPress: () => void handle(() => pickReceiptImage('camera', !usesNativeOcr())) },
     { icon: 'fileText', title: t('Archivo'), onPress: pickFiles },
+    ...(more ?? []),
   ];
   const Wrapper = compact ? View : Card;
 
@@ -231,7 +235,7 @@ export function ReceiptCapture({
         </Row>
       ) : compact ? (
         <Row style={{ flexWrap: 'wrap' }}>
-          <Muted>{t('Leer un recibo:')}</Muted>
+          <Muted>{more?.length ? t('Rellenar con:') : t('Leer un recibo:')}</Muted>
           {sources.map((b) => (
             <Button key={b.icon} small kind="secondary" icon={b.icon} title="" accessibilityLabel={b.title} onPress={b.onPress} />
           ))}

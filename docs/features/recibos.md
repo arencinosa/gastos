@@ -10,7 +10,8 @@ el formulario; tú los revisas antes de guardar.
 - Al crear un gasto, o con el botón de la cámara de la lista, elige cómo traer el recibo: **Escáner** (solo en el
   APK, ver [Escáner de la red](#escáner-de-la-red)), **Cámara** o **Archivo**. Archivo abre el selector del sistema,
   donde también están Fotos y la galería, y la app ve sola si es una foto, un PDF o un correo.
-  En un gasto nuevo son una fila de iconos encima del nombre, para que se vean aunque el teclado ocupe media pantalla.
+  En un gasto nuevo son una fila de iconos encima del nombre, para que se vean aunque el teclado ocupe media pantalla,
+  junto con **Plantilla** si tienes alguna.
 - Se leen el **importe**, la **moneda**, la **fecha y hora**, el **comercio**, la **dirección** (calle y código
   postal), la **ciudad** y el **país**, y se sugiere la **categoría**. Si ya tienes un comercio equivalente, se usa el
   tuyo con su categoría.
