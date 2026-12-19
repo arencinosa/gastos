@@ -3,6 +3,7 @@ import {
   Platform,
   Pressable,
   RefreshControl,
+  type RefreshControlProps,
   ScrollView,
   StyleSheet,
   View,
@@ -22,12 +23,18 @@ export { colors };
 export const MODAL_ORIENTATIONS = ['portrait', 'landscape-left', 'landscape-right'] as const;
 
 
-/** Deslizar hacia abajo desde arriba del todo sincroniza, en cualquier pantalla con lista o desplazamiento. */
-export function SyncRefresh() {
+/**
+ * Deslizar hacia abajo desde arriba del todo sincroniza, en cualquier pantalla con lista o desplazamiento.
+ *
+ * En Android la ScrollView clona este elemento y le pasa el estilo y, como hijo, la propia lista: hay que
+ * entregárselos a RefreshControl o la pantalla se queda vacía.
+ */
+export function SyncRefresh(props: Partial<RefreshControlProps>) {
   const { syncNow } = useSession();
   const [refreshing, setRefreshing] = useState(false);
   return (
     <RefreshControl
+      {...props}
       refreshing={refreshing}
       tintColor={colors.primary}
       colors={[colors.primary]}
