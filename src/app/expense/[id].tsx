@@ -520,6 +520,8 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
       const found = store.all('merchants').find((m) => m.normalized_name === norm);
       if (found) {
         merchantId = found.id;
+        // el mismo comercio escrito de otra forma («CoSTCO» → «Costco»): manda lo último que se escribió
+        if (found.name !== mName) store.update('merchants', found.id, { name: mName });
         if (categoryId && found.default_category_id !== categoryId)
           store.update('merchants', found.id, { default_category_id: categoryId });
       } else {

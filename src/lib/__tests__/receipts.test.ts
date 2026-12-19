@@ -238,3 +238,15 @@ describe('comercio: dirección aprendida y OpenStreetMap', () => {
     expect(body).not.toMatch(/costco/i);
   });
 });
+
+describe('comercio guardado tal como lo leyó el OCR', () => {
+  it('«CoSTCO» guardado se propone como «Costco»; «IKEA» se respeta', () => {
+    const cats = [cat('c1', 'Mercado')];
+    const f = toReceiptFields({ merchant: 'COSTCO WHOLESALE', merchant_raw: 'COSTCO' }, cats, [
+      { name: 'CoSTCO', normalized_name: 'costco', default_category_id: null },
+    ]);
+    expect(f.merchant).toBe('Costco');
+    const g = toReceiptFields({ merchant: 'IKEA' }, cats, [{ name: 'IKEA', normalized_name: 'ikea', default_category_id: null }]);
+    expect(g.merchant).toBe('IKEA');
+  });
+});
