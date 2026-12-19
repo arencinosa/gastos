@@ -1,11 +1,14 @@
 import { router } from 'expo-router';
-import { openPdfPages } from './ocr';
-import { loadReceiptFile, pickReceiptFiles, type PickedReceipt, type ReceiptFile } from './receiptFiles';
+import { openPdfPages, recognizeImage, usesNativeOcr } from './ocr';
+import { cacheImage, dropCached, loadReceiptFile, pickReceiptFiles, type PickedReceipt, type ReceiptFile } from './receiptFiles';
+import { findColumns, layoutBoxes } from './receiptLayout';
 
 /**
  * Paso del formulario de un gasto a la importación en lote: si se eligen
  * varios recibos, o un PDF escaneado con varias páginas, se abre la pantalla
- * de recibos escaneados (app/scans.tsx) leyendo ya esos archivos.
+ * de recibos escaneados (app/scans.tsx) leyendo ya esos archivos. Con una
+ * foto que trae varios recibos uno al lado del otro pasa lo mismo (lo decide
+ * ReceiptCapture al leerla).
  */
 
 let pending: ReceiptFile[] | null = null;
@@ -25,15 +28,26 @@ export function takeScanBatch(): ReceiptFile[] | null {
 
 /**
  * ¿Un PDF trae varios recibos? Solo si es escaneado (sin texto propio, como
- * los del alimentador automático) y tiene más de una página. Un PDF con texto
- * de varias páginas (una factura larga recibida por correo) es un solo recibo.
+ * los del alimentador automático) y tiene más de una página, o una sola con
+ * varios recibos uno al lado del otro. Un PDF con texto de varias páginas (una
+ * factura larga recibida por correo) es un solo recibo.
  */
 export async function isScannedBatch(base64: string): Promise<boolean> {
   const doc = await openPdfPages(base64);
   try {
-    if (doc.count < 2) return false;
+    if (!doc.count) return false;
     const first = await doc.page(1, false);
-    return first.blank || first.scanned;
+    if (first.blank) return doc.count > 1;
+    if (!first.scanned) return false;
+    if (doc.count > 1) return true;
+    if (!first.image) return false;
+    const native = usesNativeOcr();
+    const uri = native ? await cacheImage(first.image, 'escaneo-1.jpg') : '';
+    try {
+      return findColumns(layoutBoxes(await recognizeImage({ uri, base64: native ? null : first.image }))).length > 1;
+    } finally {
+      if (native) dropCached(uri);
+    }
   } finally {
     void doc.close();
   }

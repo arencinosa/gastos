@@ -5,13 +5,14 @@
  * página a página: cada página es un recibo y las páginas en blanco (el dorso
  * al escanear a doble cara) se saltan.
  */
+import { Platform } from 'react-native';
 import { toB64 } from './crypto';
 import { localDay } from './dates';
 import { store } from './db';
 import { openPdfPages, recognizeImage, recognizeText, usesNativeOcr, type OcrStage } from './ocr';
 import { isBlankPage } from './receiptBatch';
-import { cacheImage, dropCached, loadReceiptFile, type ReceiptFile } from './receiptFiles';
-import { linesToRows } from './receiptLayout';
+import { cacheImage, cropImage, dropCached, loadReceiptFile, type ReceiptFile } from './receiptFiles';
+import { columnBox, findColumns, layoutBoxes, linesToRows, type OcrResult } from './receiptLayout';
 import { toReceiptFields, type ReceiptFields } from './receipts';
 import { parseReceiptText } from './receiptText';
 
@@ -20,6 +21,8 @@ export interface ScanRead {
   /** Archivo y página de donde sale. */
   fileName: string;
   page: number | null;
+  /** Si en la imagen o página había varios recibos, cuál es (desde 1). */
+  part?: number;
   /** Lo que se guarda con el gasto (cifrado). */
   file: { base64: string; mime: string } | null;
   /** null si no parece un recibo o no se pudo leer. */
@@ -53,10 +56,46 @@ function fieldsOf(text: string, opts: ScanOptions, hints: { from?: string | null
   return reading.is_receipt ? toReceiptFields(reading, store.all('categories'), store.all('merchants')) : null;
 }
 
-/** Texto de una imagen: OCR nativo con las filas rehechas, o Tesseract. */
-async function imageText(image: { uri: string; base64: string | null }, onStage?: (s: OcrStage) => void): Promise<string> {
-  const r = await recognizeImage(image, onStage);
-  return usesNativeOcr() && r.lines.length ? linesToRows(r.lines) : r.text;
+/** Texto de lo leído: con el OCR nativo, las filas rehechas (etiqueta e importe juntos). */
+const textOf = (r: OcrResult) => (usesNativeOcr() && r.lines.length ? linesToRows(r.lines) : r.text);
+
+/**
+ * Recibos de una imagen (foto o página escaneada). Si hay varios recibos uno
+ * al lado del otro, se recorta cada uno y se lee por separado; solo se dan por
+ * separados si al menos dos traen importe (si no, la imagen es un recibo).
+ */
+async function* imageReceipts(
+  image: { uri: string; base64: string | null },
+  stored: string,
+  where: { fileName: string; page: number | null; note: string | null },
+  opts: ScanOptions,
+): AsyncGenerator<ScanRead> {
+  const r = await recognizeImage(image, opts.onStage);
+  const boxes = layoutBoxes(r);
+  const columns = findColumns(boxes);
+  if (columns.length > 1) {
+    const parts: ScanRead[] = [];
+    for (const [i, col] of columns.entries()) {
+      if (opts.stopped?.()) return;
+      try {
+        const crop = await cropImage(image.base64 && !image.uri ? `data:image/jpeg;base64,${image.base64}` : image.uri, columnBox(col, boxes), !usesNativeOcr());
+        const text = textOf(await recognizeImage(crop.ocr, opts.onStage));
+        if (Platform.OS !== 'web') dropCached(crop.ocr.uri);
+        parts.push({ ...where, part: i + 1, file: { base64: crop.stored, mime: 'image/jpeg' }, fields: fieldsOf(text, opts), error: null });
+      } catch {
+        parts.length = 0;
+        break;
+      }
+    }
+    if (parts.filter((p) => p.fields?.amount != null).length >= 2) {
+      yield* parts;
+      return;
+    }
+  }
+  const text = textOf(r);
+  // página escaneada con algo de suciedad pero sin texto: el dorso de un recibo
+  if (where.page != null && isBlankPage(text)) return;
+  yield { ...where, file: { base64: stored, mime: 'image/jpeg' }, fields: fieldsOf(text, opts), error: null };
 }
 
 /** Recibos de un PDF, uno por página. */
@@ -65,8 +104,9 @@ async function* pdfPages(base64: string, fileName: string, opts: ScanOptions, no
   const doc = await openPdfPages(base64, opts.onStage);
   try {
     const count = Math.min(doc.count, MAX_PAGES);
-    // un PDF de una página se guarda tal cual (el original, con su texto)
-    if (count === 1) {
+    // un PDF de una página con texto se guarda tal cual (el original); si es
+    // escaneado, se lee como una foto, por si trae varios recibos uno al lado del otro
+    if (count === 1 && !(await doc.page(1, false, opts.onStage).then((p) => p.blank || p.scanned))) {
       const text = await recognizeText({ kind: 'pdf', base64 }, opts.onStage);
       yield { fileName, page: null, file: { base64, mime: 'application/pdf' }, fields: fieldsOf(text, opts), note, error: null };
       return;
@@ -74,19 +114,23 @@ async function* pdfPages(base64: string, fileName: string, opts: ScanOptions, no
     for (let n = 1; n <= count; n++) {
       if (opts.stopped?.()) return;
       try {
-        const page = await doc.page(n, !native, opts.onStage);
+        const page = await doc.page(n, false, opts.onStage);
         if (page.blank) continue;
-        let text = page.text;
-        if (page.scanned && native && page.image) {
-          const uri = await cacheImage(page.image, `escaneo-${n}.jpg`);
-          try {
-            text = await imageText({ uri, base64: page.image }, opts.onStage);
-          } finally {
-            dropCached(uri);
-          }
+        if (!page.scanned) {
+          if (isBlankPage(page.text)) continue;
+          yield { fileName, page: n, file: { base64: page.stored, mime: 'image/jpeg' }, fields: fieldsOf(page.text, opts), note, error: null };
+          continue;
         }
-        if (isBlankPage(text)) continue;
-        yield { fileName, page: n, file: { base64: page.stored, mime: 'image/jpeg' }, fields: fieldsOf(text, opts), note, error: null };
+        // página escaneada: se lee como una foto (y se ve si trae varios recibos)
+        const image = page.image ?? '';
+        const uri = native ? await cacheImage(image, `escaneo-${n}.jpg`) : '';
+        try {
+          for await (const r of imageReceipts({ uri, base64: native ? null : image }, page.stored, { fileName, page: n, note }, opts)) {
+            yield r;
+          }
+        } finally {
+          if (native) dropCached(uri);
+        }
       } catch (e) {
         yield { fileName, page: n, file: null, fields: null, note, error: e instanceof Error ? e.message : String(e) };
       }
@@ -102,8 +146,7 @@ export async function* readScanFile(f: ReceiptFile, opts: ScanOptions): AsyncGen
   const picked = await loadReceiptFile(f, !native);
   if (!picked) return;
   if (picked.kind === 'image') {
-    const text = await imageText(picked.ocr, opts.onStage);
-    yield { fileName: f.name, page: null, file: { base64: picked.base64, mime: picked.mime }, fields: fieldsOf(text, opts), note: null, error: null };
+    yield* imageReceipts(picked.ocr, picked.base64, { fileName: f.name, page: null, note: null }, opts);
     return;
   }
   if (picked.kind === 'pdf') {

@@ -4,7 +4,7 @@ import { toB64 } from './crypto';
 import { t } from './i18n';
 import { hasNativeOcr, nativeRecognize } from './nativeOcr';
 import { OCR_ENGINE_HTML } from './ocrEngine';
-import type { OcrLine, OcrResult } from './receiptLayout';
+import type { Box, OcrLine, OcrResult } from './receiptLayout';
 
 /**
  * Lectura de texto de recibos en el dispositivo. En el APK (y la app de iOS)
@@ -123,7 +123,7 @@ function ensureHost(): Promise<void> {
 /** Pasa una foto (JPEG en base64) o un PDF por la página del OCR (Tesseract y pdf.js). */
 async function recognizeInPage(input: { kind: 'image' | 'pdf'; base64: string }, onProgress?: (s: OcrStage) => void): Promise<OcrResult> {
   const m = await askPage(input, onProgress);
-  return { text: m.text ?? '', lines: Array.isArray(m.lines) ? m.lines : [] };
+  return { text: m.text ?? '', lines: Array.isArray(m.lines) ? m.lines : [], words: Array.isArray(m.words) ? (m.words as Box[]) : undefined };
 }
 
 /** Manda un mensaje a la página del OCR y espera su respuesta. */

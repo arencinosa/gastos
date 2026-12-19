@@ -8,10 +8,10 @@ import { t } from '../lib/i18n';
 import { recognizeImage, recognizeText, usesNativeOcr, type OcrStage } from '../lib/ocr';
 import { loadPhoto } from '../lib/photos';
 import { openPdf, pickReceiptDocument, pickReceiptImage, type PickedReceipt } from '../lib/receiptFiles';
-import { amountSpots, linesToRows, type AmountSpot } from '../lib/receiptLayout';
+import { amountSpots, findColumns, layoutBoxes, linesToRows, type AmountSpot } from '../lib/receiptLayout';
 import { decodeText, toReceiptFields, type ReadingDoubt, type ReceiptFields, type ReceiptReading } from '../lib/receipts';
 import { parseReceiptText } from '../lib/receiptText';
-import { pickReceiptsOrBatch } from '../lib/scanBatch';
+import { pickReceiptsOrBatch, startScanBatch } from '../lib/scanBatch';
 import { Button, Card, colors, Label, MODAL_ORIENTATIONS, Muted, Row } from './ui';
 import { radius } from '../lib/theme';
 import { userError } from '../lib/userError';
@@ -78,7 +78,7 @@ export function ReceiptCapture({
   const started = useRef(false);
 
   /** Lectura en el dispositivo: OCR o texto del PDF/correo, y reglas. */
-  const readOnDevice = async (picked: PickedReceipt): Promise<ReceiptReading> => {
+  const readOnDevice = async (picked: PickedReceipt): Promise<ReceiptReading | null> => {
     let text: string;
     let from: string | null = null;
     let subject: string | null = null;
@@ -90,6 +90,11 @@ export function ReceiptCapture({
       text = [picked.email.text, ...pdfTexts, picked.email.date ?? ''].join('\n\n');
     } else if (picked.kind === 'image') {
       const r = await recognizeImage(picked.ocr, setStage);
+      // varios recibos en la misma foto: se pasa a la importación en lote, que los separa
+      if (batch && findColumns(layoutBoxes(r)).length > 1) {
+        startScanBatch([{ name: 'recibos.jpg', uri: picked.ocr.uri, mime: 'image/jpeg', size: null }]);
+        return null;
+      }
       // el OCR nativo agrupa por bloques: se rehacen las filas (etiqueta e importe juntos)
       text = usesNativeOcr() && r.lines.length ? linesToRows(r.lines) : r.text;
       const spots = amountSpots(r.lines);
@@ -124,6 +129,10 @@ export function ReceiptCapture({
     onStart?.();
     try {
       const reading = await readOnDevice(picked);
+      if (!reading) {
+        setStatus('idle');
+        return;
+      }
       if (!reading.is_receipt) {
         onRead({ fields: null, file, source, note });
         setStatus('error');

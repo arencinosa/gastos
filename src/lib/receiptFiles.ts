@@ -51,6 +51,33 @@ async function prepareImage(uri: string, needsBase64: boolean): Promise<Extract<
 }
 
 /**
+ * Recorta un trozo (`box`, en fracciones) de una imagen: un recibo de los
+ * varios que había en una foto o página escaneada. Devuelve la copia para
+ * leerlo y la más pequeña que se guarda con el gasto.
+ */
+export async function cropImage(
+  uri: string,
+  box: { x: number; y: number; w: number; h: number },
+  needsBase64: boolean,
+): Promise<{ ocr: { uri: string; base64: string | null; width: number; height: number }; stored: string }> {
+  const loaded = await ImageManipulator.manipulate(uri).renderAsync();
+  const { width, height } = loaded;
+  const crop = {
+    originX: Math.round(box.x * width),
+    originY: Math.round(box.y * height),
+    width: Math.max(1, Math.min(width - Math.round(box.x * width), Math.round(box.w * width))),
+    height: Math.max(1, Math.min(height - Math.round(box.y * height), Math.round(box.h * height))),
+  };
+  const part = await ImageManipulator.manipulate(loaded).crop(crop).renderAsync();
+  const ocr = await part.saveAsync({ compress: 0.9, format: SaveFormat.JPEG, base64: needsBase64 });
+  const storeCtx = ImageManipulator.manipulate(part);
+  if (part.width > STORED_WIDTH) storeCtx.resize({ width: STORED_WIDTH });
+  const stored = await (await storeCtx.renderAsync()).saveAsync({ compress: 0.75, format: SaveFormat.JPEG, base64: true });
+  if (!stored.base64) throw new Error('crop');
+  return { ocr: { uri: ocr.uri, base64: ocr.base64 ?? null, width: part.width, height: part.height }, stored: stored.base64 };
+}
+
+/**
  * Foto del recibo. Con la cámara se usa el escáner de documentos si el
  * teléfono lo tiene (recorta y endereza el recibo); si no, la cámara normal.
  * `needsBase64`: el lector es Tesseract (web o Expo Go) y no lee archivos.

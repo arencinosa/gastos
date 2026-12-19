@@ -142,22 +142,31 @@ export const OCR_ENGINE_HTML = `<!doctype html>
       input = map.canvas;
     } catch (e) { input = src; map = null; }
     var r = await w.recognize(input, {}, { text: true, blocks: true });
-    var lines = [];
+    var lines = [], words = [];
+    function toBox(bb) {
+      return {
+        x: (map.x0 + bb.x0 * map.k) / W, y: (map.y0 + bb.y0 * map.k) / H,
+        w: ((bb.x1 - bb.x0) * map.k) / W, h: ((bb.y1 - bb.y0) * map.k) / H,
+      };
+    }
     if (map && W && H) {
       (r.data.blocks || []).forEach(function (b) {
         (b.paragraphs || []).forEach(function (p) {
           (p.lines || []).forEach(function (l) {
             var t = (l.text || '').trim(), bb = l.bbox;
             if (!t || !bb) return;
-            lines.push({ text: t, box: {
-              x: (map.x0 + bb.x0 * map.k) / W, y: (map.y0 + bb.y0 * map.k) / H,
-              w: ((bb.x1 - bb.x0) * map.k) / W, h: ((bb.y1 - bb.y0) * map.k) / H,
-            } });
+            lines.push({ text: t, box: toBox(bb) });
+            // las palabras sueltas: Tesseract junta en una línea los textos de
+            // recibos puestos uno al lado del otro, y por ellas se ven los huecos
+            (l.words || []).forEach(function (wd) {
+              var wt = (wd.text || '').trim();
+              if (wt && wd.bbox && wd.confidence > 30) words.push(toBox(wd.bbox));
+            });
           });
         });
       });
     }
-    return { text: r.data.text || '', lines: lines };
+    return { text: r.data.text || '', lines: lines, words: words };
   }
   var pdfjsP = null;
   function getPdfjs() {
@@ -290,7 +299,7 @@ export const OCR_ENGINE_HTML = `<!doctype html>
       else if (msg.kind === 'pdf') send({ id: msg.id, text: await pdfText(msg.id, msg.base64) });
       else {
         var res = await ocr(msg.id, 'data:image/jpeg;base64,' + msg.base64);
-        send({ id: msg.id, text: res.text, lines: res.lines });
+        send({ id: msg.id, text: res.text, lines: res.lines, words: res.words });
       }
     } catch (e) {
       send({ id: msg.id, error: String((e && e.message) || e) });

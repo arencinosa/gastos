@@ -318,7 +318,7 @@ function ScanCard({
 }) {
   const { read, draft } = it;
   const currency = draftCurrency(draft, store.settings.baseCurrency);
-  const title = read.page ? t('{file}, página {n}', { file: read.fileName, n: read.page }) : read.fileName;
+  const title = readLabel(read);
   const categories = store.all('categories').filter((c) => !c.archived).sort((a, b) => a.sort_order - b.sort_order);
   const issues = draftIssues(draft);
 
@@ -382,7 +382,7 @@ function ScanCard({
                     x: `${dup.expense.name ?? ''} · ${formatMoney(dup.expense.amount, dup.expense.currency)} · ${formatDay(localDay(dup.expense.spent_at))}`,
                   })
                 : t('Parece el mismo recibo que {x}.', {
-                    x: dupWith ? (dupWith.read.page ? t('{file}, página {n}', { file: dupWith.read.fileName, n: dupWith.read.page }) : dupWith.read.fileName) : '',
+                    x: dupWith ? readLabel(dupWith.read) : '',
                   })}
             </Text>
           ) : null}
@@ -435,6 +435,12 @@ function ScanCard({
       {it.saveError ? <Text style={{ color: colors.danger, marginTop: 6 }}>{it.saveError}</Text> : null}
     </Card>
   );
+}
+
+/** De dónde sale un recibo: archivo, página y, si había varios juntos, cuál. */
+function readLabel(r: ScanRead): string {
+  const base = r.page ? t('{file}, página {n}', { file: r.fileName, n: r.page }) : r.fileName;
+  return r.part ? t('{x}, recibo {n}', { x: base, n: r.part }) : base;
 }
 
 /** Cómo dejar las impresoras listas para escanear a una carpeta o al correo. */

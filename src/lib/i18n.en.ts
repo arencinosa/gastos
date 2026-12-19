@@ -1082,4 +1082,5 @@ export const EN: Record<string, string> = {
   "3. Elige PDF. Pon los recibos en el alimentador y, en el panel, toca Escanear y elige la carpeta o el correo.": "3. Choose PDF. Put the receipts in the feeder and, on the panel, tap Scan and choose the folder or email.",
   "4. Aquí, toca Elegir carpeta (en el ordenador) o Elegir archivos y selecciona los nuevos.": "4. Here, tap Choose folder (on a computer) or Choose files and select the new ones.",
   "Pon un recibo por página. Los recibos pequeños o arrugados pueden atascarse en el alimentador: pégalos a una hoja o escanéalos en el cristal, de uno en uno.": "Put one receipt per page. Small or crumpled receipts can jam in the feeder: tape them to a sheet or scan them on the glass, one at a time.",
+  "{x}, recibo {n}": "{x}, receipt {n}",
 };
