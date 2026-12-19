@@ -4,6 +4,7 @@ import { SelectField } from '../../components/SelectField';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { useEffect, useState } from 'react';
 import { Platform, Switch, View } from 'react-native';
+import Constants from 'expo-constants';
 import { Text } from '../../components/Text';
 import { NotifyPermissionPrompt } from '../../components/Budget';
 import { showInAppAlert } from '../../lib/budgetWatch';
@@ -262,6 +263,17 @@ export default function SettingsScreen() {
         <View style={{ height: 8 }} />
         <Button kind="secondary" title={trashTitle()} onPress={() => router.push('/trash')} />
         <Muted style={{ marginTop: 8 }}>{t('Para exportar solo un viaje, ábrelo en Eventos y pulsa «Exportar CSV».')}</Muted>
+      </Card>
+
+      <Card>
+        <Label>{t('Acerca de')}</Label>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <Text style={{ color: colors.text }}>{t('Versión')}</Text>
+          <Text selectable style={{ color: colors.text, fontVariant: ['tabular-nums'] }}>
+            {Constants.expoConfig?.version ?? '—'}
+          </Text>
+        </Row>
+        <Muted style={{ marginTop: 4 }}>{t('Fecha y hora en que se publicó esta versión de la app.')}</Muted>
       </Card>
     </Screen>
   );
