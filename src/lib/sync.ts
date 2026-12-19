@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { openJson, sealJson } from './crypto';
+import { hasAutoRate } from './currencies';
 import { localDay } from './dates';
 import { fetchRate, fxKey } from './fx';
 import { toBase } from './money';
@@ -141,15 +142,25 @@ async function pullTable(
   return n;
 }
 
+/** Tipos de cambio que fallaron hace poco (clave → cuándo): no se vuelven a pedir en cada sincronización. */
+const failedRates = new Map<string, number>();
+const RETRY_FAILED_MS = 15 * 60 * 1000;
+
 async function rateFor(store: LocalStore, day: string, from: string, to: string): Promise<number | null> {
   const key = fxKey(day, from, to);
   const cached = store.settings.fxCache[key];
   if (cached != null) return cached;
+  // sin conversión automática (p. ej. CUP) no hay nada que pedir: el tipo se escribe a mano
+  if (!hasAutoRate(from) || !hasAutoRate(to)) return null;
+  const failedAt = failedRates.get(key);
+  if (failedAt != null && Date.now() - failedAt < RETRY_FAILED_MS) return null;
   try {
     const rate = await fetchRate(day, from, to);
+    failedRates.delete(key);
     store.setSettings({ fxCache: { ...store.settings.fxCache, [key]: rate } });
     return rate;
   } catch {
+    failedRates.set(key, Date.now());
     return null;
   }
 }

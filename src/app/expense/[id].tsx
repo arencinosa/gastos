@@ -3,6 +3,7 @@ import { SelectField } from '../../components/SelectField';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Platform, Pressable, Switch, View } from 'react-native';
 import { Text, TextInput } from '../../components/Text';
+import { hasAutoRate } from '../../lib/currencies';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { DateField } from '../../components/DateField';
 import { duplicateReasonText } from '../../components/DuplicateReason';
@@ -233,9 +234,11 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
     last: store.settings.lastCurrency,
     base,
   });
+  // sin conversión automática (p. ej. CUP) no se busca el tipo de cambio: se escribe a mano
+  const autoRate = hasAutoRate(currency) && hasAutoRate(base);
 
   // Tipo de cambio de la fecha del gasto (caché local o Frankfurter).
-  const rateKey = currency !== base && isValidDay(day) ? fxKey(day, currency, base) : null;
+  const rateKey = currency !== base && autoRate && isValidDay(day) ? fxKey(day, currency, base) : null;
   const cachedRate = rateKey ? store.settings.fxCache[rateKey] : undefined;
   const rateLoading = !!rateKey && manualRate == null && cachedRate == null && !failedRates[rateKey];
   const rateText = currency === base ? '1' : (manualRate ?? (cachedRate != null ? String(cachedRate) : ''));
@@ -1014,7 +1017,9 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
             <Muted style={{ marginTop: 4 }}>
               {baseAmount != null
                 ? t('≈ {x} (tipo de cambio del {day})', { x: formatMoney(baseAmount, base), day: formatDay(day) })
-                : t('Sin tipo de cambio: se calculará al recuperar la conexión, o escríbelo.')}
+                : autoRate
+                  ? t('Sin tipo de cambio: se calculará al recuperar la conexión, o escríbelo.')
+                  : t('No hay conversión automática para {c}: escribe el tipo de cambio para que cuente en los totales.', { c: hasAutoRate(currency) ? base : currency })}
             </Muted>
           </View>
         ) : null}
