@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { SelectField } from '../../components/SelectField';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, RefreshControl, SectionList, StyleSheet, View } from 'react-native';
+import { Pressable, SectionList, StyleSheet, View } from 'react-native';
 import { Text } from '../../components/Text';
 import { Analysis, DeltaText } from '../../components/Analysis';
 import { AssignSheet } from '../../components/AssignSheet';
@@ -9,9 +9,9 @@ import { showHint, showUndo } from '../../components/Hint';
 import { BudgetBanner, CategoryBudgetBanner } from '../../components/Budget';
 import { ExpenseRow } from '../../components/ExpenseRow';
 import { FoldAllButton, hiddenBySort, SectionHeader, sectionAmounts, sectionTitle, storeSortLookups, useFolded } from '../../components/ExpenseSections';
-import { Fab } from '../../components/Fab';
+import { Fab, useHideOnScroll } from '../../components/Fab';
 import { SyncBadge } from '../../components/SyncBadge';
-import { Button, colors, EmptyState, GroupedRow, SearchField, styles } from '../../components/ui';
+import { Button, colors, EmptyState, GroupedRow, SearchField, styles, SyncRefresh } from '../../components/ui';
 import { Icon, InlineIcon } from '../../components/Icon';
 import { scopeValue, type Scope } from '../../lib/balances';
 import { previousMonthRange, deltaOf } from '../../lib/compare';
@@ -20,7 +20,6 @@ import { excludedEventIds, hiddenEventIds } from '../../lib/events';
 import { buildSections, LIST_SORTS, type ListSort } from '../../lib/listSort';
 import { setSyncedPrefs } from '../../lib/prefs';
 import { store, useScreenStoreVersion } from '../../lib/db';
-import { useSession } from '../../lib/session';
 import { formatMoney, plural, round2 } from '../../lib/money';
 import { myShareIn } from '../../lib/splits';
 import { expandSpread } from '../../lib/spread';
@@ -29,8 +28,9 @@ import { hasTag, splitTagQuery, tagKey, tagsInUse } from '../../lib/tags';
 import type { Expense } from '../../lib/types';
 import { categoryName, t } from '../../lib/i18n';
 import { fs, radius, tabularNums } from '../../lib/theme';
+import { localExpensePlace } from '../../lib/placeNames';
 
-/** «12,00 $ en camino»: lo que el banco aún no ha confirmado, aparte del total. */
+/** «incluye 12,00 $ en camino»: la parte del total que el banco aún no ha confirmado. */
 function PendingLine({ value, currency, onPress }: { value: number; currency: string; onPress: () => void }) {
   if (!value) return null;
   return (
@@ -41,7 +41,18 @@ function PendingLine({ value, currency, onPress }: { value: number; currency: st
       style={{ fontSize: fs.xs, color: colors.muted, fontStyle: 'italic' }}
     >
       <InlineIcon name="pending" size={12} />
-      {` ${t('{x} en camino', { x: formatMoney(value, currency) })}`}
+      {` ${t('incluye {x} en camino', { x: formatMoney(value, currency) })}`}
+    </Text>
+  );
+}
+
+/** «2 sin convertir»: gastos que no cuentan en el total porque les falta el tipo de cambio. */
+function UnconvertedLine({ n }: { n: number }) {
+  if (!n) return null;
+  return (
+    <Text style={{ fontSize: fs.xs, color: colors.warn }}>
+      <InlineIcon name="alert" size={12} color={colors.warn} />
+      {` ${n === 1 ? t('1 gasto sin convertir, no incluido') : t('{n} gastos sin convertir, no incluidos', { n })}`}
     </Text>
   );
 }
@@ -88,8 +99,6 @@ export default function ExpensesScreen() {
   };
   // mes que se mira: el resumen, el análisis y la lista son de ese mes
   const [month, setMonth] = useState(() => localMonth(new Date()));
-  const [refreshing, setRefreshing] = useState(false);
-  const { syncNow } = useSession();
   // selección de varios gastos para pasarlos a un evento o a un grupo
   const [selected, setSelected] = useState<Set<string> | null>(null);
   const [assignMode, setAssignMode] = useState<'event' | 'group' | null>(null);
@@ -152,7 +161,7 @@ export default function ExpensesScreen() {
   const prevLabel = formatShortRange(prevRange.from, prevRange.to);
   const scope: Scope = { kind: 'me', userId: store.settings.userId };
 
-  const { sections, monthTotal, monthPending, prevTotal, todayTotal, todayPending, tags, tagSummary, pendingCount, pendingSummary, firstMonth, hasAny } = useMemo(() => {
+  const { sections, monthTotal, monthPending, monthUnconverted, prevTotal, todayTotal, todayPending, todayUnconverted, tags, tagSummary, pendingCount, pendingSummary, firstMonth, hasAny } = useMemo(() => {
     // «#deducible taxi»: los gastos con esa etiqueta (o una que empiece así) que dicen «taxi»
     const query = splitTagQuery(q);
     const term = query.text.toLowerCase();
@@ -184,6 +193,7 @@ export default function ExpensesScreen() {
         ...(e.tags ?? []),
         e.city,
         e.country,
+        localExpensePlace(e),
       ]
         .filter(Boolean)
         .join(' ')
@@ -191,12 +201,15 @@ export default function ExpensesScreen() {
       return hay.includes(term);
     };
     const today = localDay(new Date());
-    // lo pendiente en el banco («en camino») se cuenta aparte
+    // lo pendiente en el banco («en camino») se incluye en el total, como en el análisis, y se dice cuánto es
     let monthTotal = 0;
     let monthPending = 0;
     let todayTotal = 0;
     let todayPending = 0;
     let prevTotal = 0;
+    // sin tipo de cambio no se pueden sumar: se cuentan aparte para avisar
+    const monthUnconverted = new Set<string>();
+    const todayUnconverted = new Set<string>();
     const prev = previousMonthRange(monthDays(month, today).to);
     const isIncome = (e: Expense) => store.get('categories', e.category_id)?.kind === 'income';
     // tus gastos personales y tu parte de los compartidos; los repartidos cuentan una parte en cada día
@@ -204,12 +217,15 @@ export default function ExpensesScreen() {
     const mine = (e: Expense) => (isIncome(e) ? 0 : (myShareIn(e, me, base) ?? 0));
     for (const e of expandSpread(all)) {
       if (e.event_id && excluded.has(e.event_id)) continue;
+      const unconverted = !isIncome(e) && myShareIn(e, me, base) == null;
       if (localMonth(e.spent_at) === month) {
+        if (unconverted) monthUnconverted.add(e.id);
         if (e.pending) monthPending += mine(e);
         else monthTotal += mine(e);
       }
       const day = localDay(e.spent_at);
       if (day === today) {
+        if (unconverted) todayUnconverted.add(e.id);
         if (e.pending) todayPending += mine(e);
         else todayTotal += mine(e);
       }
@@ -227,6 +243,8 @@ export default function ExpensesScreen() {
     return {
       monthTotal: round2(monthTotal),
       monthPending: round2(monthPending),
+      monthUnconverted: monthUnconverted.size,
+      todayUnconverted: todayUnconverted.size,
       todayTotal: round2(todayTotal),
       todayPending: round2(todayPending),
       prevTotal: round2(prevTotal),
@@ -244,6 +262,7 @@ export default function ExpensesScreen() {
   const visibleIds = sections.flatMap((s) => s.data.map((e) => e.id));
   // secciones plegadas, por criterio de orden: tocar la cabecera las pliega o despliega
   const fold = useFolded(sort, sections);
+  const fab = useHideOnScroll();
   // una sección plegada se queda sin filas, pero conserva sus gastos para la cabecera
   const shownSections = sections.map((s) => ({ ...s, data: fold.isFolded(s.key) ? [] : s.data, all: s.data }));
 
@@ -251,6 +270,8 @@ export default function ExpensesScreen() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <SectionList
         sections={shownSections}
+        onScroll={fab.onScroll}
+        scrollEventThrottle={32}
         keyExtractor={(e) => e.id}
         // abajo queda sitio para los dos botones flotantes: la última fila se puede subir por encima
         contentContainerStyle={{ padding: 16, paddingBottom: 168, width: '100%', maxWidth: 720, alignSelf: 'center' }}
@@ -268,9 +289,10 @@ export default function ExpensesScreen() {
                 <SyncBadge />
               </View>
               <Text style={[{ fontSize: fs.display, fontWeight: '700', letterSpacing: -0.5, color: colors.text, marginTop: 2 }, tabularNums]}>
-                {formatMoney(monthTotal, base)}
+                {formatMoney(round2(monthTotal + monthPending), base)}
               </Text>
               <PendingLine value={monthPending} currency={base} onPress={showPending} />
+              <UnconvertedLine n={monthUnconverted} />
               {prevTotal > 0 ? (
                 <View style={{ flexDirection: 'row', gap: 4, alignItems: 'baseline', marginTop: 2 }}>
                   <DeltaText delta={deltaOf(round2(monthTotal + monthPending), prevTotal)} />
@@ -280,8 +302,9 @@ export default function ExpensesScreen() {
               {isCurrent ? (
                 <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }}>
                   <Text style={{ fontSize: fs.xs, color: colors.muted }}>{t('Hoy')}</Text>
-                  <Text style={[{ fontSize: fs.md, fontWeight: '600', color: colors.text }, tabularNums]}>{formatMoney(todayTotal, base)}</Text>
+                  <Text style={[{ fontSize: fs.md, fontWeight: '600', color: colors.text }, tabularNums]}>{formatMoney(round2(todayTotal + todayPending), base)}</Text>
                   <PendingLine value={todayPending} currency={base} onPress={showPending} />
+                  <UnconvertedLine n={todayUnconverted} />
                 </View>
               ) : null}
             </View>
@@ -444,16 +467,7 @@ export default function ExpensesScreen() {
           )
         }
         stickySectionHeadersEnabled={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={async () => {
-              setRefreshing(true);
-              await syncNow();
-              setRefreshing(false);
-            }}
-          />
-        }
+        refreshControl={<SyncRefresh />}
       />
       {selecting ? (
         <View
@@ -485,8 +499,8 @@ export default function ExpensesScreen() {
         </View>
       ) : (
         <>
-          <Fab secondary icon="camera" a11y={t('Escanear recibo')} onPress={() => router.push('/expense/new?scan=camera')} />
-          <Fab a11y={t('Nuevo gasto')} onPress={() => router.push('/expense/new')} />
+          <Fab secondary hidden={fab.hidden} icon="camera" a11y={t('Escanear recibo')} onPress={() => router.push('/expense/new?scan=camera')} />
+          <Fab hidden={fab.hidden} a11y={t('Nuevo gasto')} onPress={() => router.push('/expense/new')} />
         </>
       )}
       {notice && !selecting ? (

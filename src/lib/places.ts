@@ -1,9 +1,13 @@
 import { lang } from './i18n';
 import { resolveCountryCode } from './countries';
+import { learnPlace } from './placeNames';
 import type { Place } from './types';
 
 interface NominatimResult {
   name?: string;
+  osm_type?: string;
+  osm_id?: number;
+  namedetails?: Record<string, string> | null;
   display_name: string;
   lat: string;
   lon: string;
@@ -101,18 +105,27 @@ function dedupe(places: (Place | null)[]): Place[] {
 
 // Nominatim bloquea los clientes sin un User-Agent propio (el del móvil es genérico).
 // El navegador no deja cambiarlo, pero allí envía el suyo y la página de origen.
-const APP_HEADERS: Record<string, string> =
+export const APP_HEADERS: Record<string, string> =
   typeof navigator !== 'undefined' && navigator.product !== 'ReactNative' && typeof document !== 'undefined'
     ? { Accept: 'application/json' }
     : { Accept: 'application/json', 'User-Agent': 'GastosApp/0.1 (personal expense tracker)' };
 
 async function searchNominatim(q: string, fetchFn: typeof fetch): Promise<Place[]> {
   const url =
-    'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=8&accept-language=' + lang() + '&q=' +
+    'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&namedetails=1&limit=8&accept-language=' + lang() + '&q=' +
     encodeURIComponent(q);
   const res = await fetchFn(url, { headers: APP_HEADERS });
   if (!res.ok) throw new Error(`Nominatim ${res.status}`);
-  return dedupe(((await res.json()) as NominatimResult[]).map(parseNominatim));
+  const results = (await res.json()) as NominatimResult[];
+  const places = results.map(parseNominatim);
+  // de paso se aprenden sus nombres en los demás idiomas (ver placeNames)
+  results.forEach((r, i) => {
+    const p = places[i];
+    if (p && p.kind !== 'country' && r.osm_type && r.osm_id != null) {
+      learnPlace(`${r.osm_type[0].toUpperCase()}${r.osm_id}`, p.kind, p.country_code, r.namedetails, p.name);
+    }
+  });
+  return dedupe(places);
 }
 
 async function searchPhoton(q: string, fetchFn: typeof fetch): Promise<Place[]> {

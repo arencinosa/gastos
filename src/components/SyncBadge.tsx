@@ -23,7 +23,7 @@ export function SyncBadge() {
   let icon: IconName | null = null;
   if (syncState === 'offline') {
     text = pending ? `${t('Sin conexión')} · ${pending}` : t('Sin conexión');
-    label = pending ? t('Sin conexión. {n} cambios se subirán al reconectar', { n: pending }) : t('Sin conexión');
+    label = pending === 1 ? t('Sin conexión. 1 cambio se subirá al reconectar') : pending ? t('Sin conexión. {n} cambios se subirán al reconectar', { n: pending }) : t('Sin conexión');
     color = colors.warn;
   } else if (syncState === 'error') {
     text = t('Reintentar');
@@ -35,7 +35,7 @@ export function SyncBadge() {
   } else if (pending) {
     text = String(pending);
     icon = 'upload';
-    label = t('{n} cambios pendientes de subir', { n: pending });
+    label = pending === 1 ? t('1 cambio pendiente de subir') : t('{n} cambios pendientes de subir', { n: pending });
   }
   if (!text) return null;
   return (

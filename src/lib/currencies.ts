@@ -57,6 +57,11 @@ export function currencyInfo(code: string): CurrencyInfo {
   return BY_CODE.get(code) ?? { code, name: code, flag: '🏳️', auto: false };
 }
 
+/** Hay conversión automática (el BCE publica su tipo de cambio); si no, se escribe a mano. */
+export function hasAutoRate(code: string): boolean {
+  return currencyInfo(code).auto;
+}
+
 export function currencyLabel(code: string): string {
   return `${currencyInfo(code).flag} ${code}`;
 }
@@ -76,4 +81,19 @@ const COUNTRY_CURRENCY: Record<string, string> = {
 
 export function currencyForCountry(code: string | null | undefined): string | null {
   return code ? (COUNTRY_CURRENCY[code.toUpperCase()] ?? null) : null;
+}
+
+/**
+ * Moneda que propone el formulario de un gasto: la elegida a mano o leída del
+ * recibo; si no, la del país del lugar (el elegido, el del evento o el del GPS);
+ * si no, la del evento, la última usada o la principal.
+ */
+export function proposedCurrency(o: {
+  chosen: string | null;
+  placeCountry: string | null;
+  eventCurrency: string | null;
+  last: string | null | undefined;
+  base: string;
+}): string {
+  return o.chosen ?? currencyForCountry(o.placeCountry) ?? o.eventCurrency ?? o.last ?? o.base;
 }

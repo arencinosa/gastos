@@ -7,6 +7,7 @@ import { setBackgroundColorAsync } from 'expo-system-ui';
 import { DarkTheme, DefaultTheme, ThemeProvider, type Theme } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { OcrHost } from '../components/OcrHost';
+import { SharedReceiptOpener, ShareReceiver } from '../components/ShareReceiver';
 import { KdfHost } from '../components/KdfHost';
 import { colors } from '../components/ui';
 import { HintHost } from '../components/Hint';
@@ -85,6 +86,7 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
       <Stack.Screen name="reports" options={{ title: t('Informes mensuales') }} />
       <Stack.Screen name="group/[id]" options={{ title: t('Grupo') }} />
       <Stack.Screen name="join" options={{ title: t('Unirme a un grupo') }} />
+      <Stack.Screen name="scans" options={{ title: t('Recibos escaneados') }} />
       <Stack.Screen name="bank/index" options={{ title: t('Bancos y tarjetas') }} />
       <Stack.Screen name="bank/review" options={{ title: t('Revisar importación') }} />
       <Stack.Screen name="bank/rules" options={{ title: t('Reglas de categorización') }} />
@@ -94,6 +96,7 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
     </Stack>
     </ThemeProvider>
     <OcrHost />
+    <SharedReceiptOpener />
     </>
   );
 }
@@ -182,6 +185,7 @@ export default function RootLayout() {
         <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
         {/* si la fuente no carga, se sigue con la del sistema */}
         <Gate fontsReady={fontsLoaded || !!fontsError} />
+        <ShareReceiver />
         <KdfHost />
         <HintHost />
         <AlertHost />

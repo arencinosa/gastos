@@ -1,9 +1,12 @@
+import { SignOutButton } from './SignOutButton';
 import { useEffect, useState, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, Switch, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, Switch, View } from 'react-native';
 import { Text } from './Text';
 import { useSession } from '../lib/session';
-import { Button, Card, Field, Muted, Row, colors } from './ui';
-import { t } from '../lib/i18n';
+import { Button, Card, Chip, Field, Muted, Row, colors } from './ui';
+import { Icon } from './Icon';
+import { LANGUAGES, lang, t } from '../lib/i18n';
+import { store } from '../lib/db';
 import { linkErrorFromUrl, recoveryFromUrl } from '../lib/supabase';
 import { bioLoginAvailable, bioLoginEmail } from '../lib/bioLogin';
 import { bioAfterPassword } from '../lib/bioChoice';
@@ -25,7 +28,37 @@ function useBioLogin() {
   return { bio: state, refreshBio: () => setVersion((v) => v + 1) };
 }
 
-function Shell({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
+/**
+ * Idioma de las pantallas de antes de entrar. Se guarda solo en este
+ * dispositivo (sin marcar las preferencias para subir): al entrar, manda el
+ * idioma de la cuenta (Ajustes), si la cuenta tiene uno.
+ */
+function LanguagePicker() {
+  const current = lang();
+  return (
+    <Row style={{ marginTop: 16, justifyContent: 'center', flexWrap: 'wrap' }}>
+      <View accessibilityLabel={t('Idioma')}>
+        <Icon name="globe" size={16} color={colors.muted} />
+      </View>
+      {LANGUAGES.filter((l) => l.key !== 'auto').map((l) => (
+        <Chip key={l.key} label={l.label} selected={current === l.key} onPress={() => store.setSettings({ language: l.key })} />
+      ))}
+    </Row>
+  );
+}
+
+function Shell({
+  title,
+  subtitle,
+  languages,
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  /** Muestra el selector de idioma debajo (pantallas sin sesión). */
+  languages?: boolean;
+  children: ReactNode;
+}) {
   // se prepara ya el cálculo de la clave para que al pulsar Entrar sea inmediato
   useEffect(() => warmKdf(), []);
   return (
@@ -34,9 +67,13 @@ function Shell({ title, subtitle, children }: { title: string; subtitle?: string
       style={{ flex: 1, backgroundColor: colors.bg, justifyContent: 'center', padding: 20, alignItems: 'center' }}
     >
       <View style={{ width: '100%', maxWidth: 440 }}>
-        <Text style={{ fontSize: fs.title, fontWeight: '800', color: colors.text, marginBottom: 4 }}>{title}</Text>
+        <Row style={{ gap: 12, marginBottom: 8 }}>
+          <Image source={require('../../assets/icon.png')} style={{ width: 48, height: 48, borderRadius: 11 }} accessibilityLabel="Gastos" />
+          <Text style={{ flex: 1, fontSize: fs.title, fontWeight: '800', color: colors.text }}>{title}</Text>
+        </Row>
         {subtitle ? <Muted style={{ marginBottom: 20 }}>{subtitle}</Muted> : null}
         <Card>{children}</Card>
+        {languages ? <LanguagePicker /> : null}
       </View>
     </KeyboardAvoidingView>
   );
@@ -133,7 +170,7 @@ export function LoginScreen() {
   const minLen = mode === 'signup' ? 10 : 1;
   const bioName = bio ? biometricName(bio.kind) : '';
   return (
-    <Shell title="Gastos" subtitle={PRIVACY()}>
+    <Shell title="Gastos" subtitle={PRIVACY()} languages>
       {mode === 'signin' && bio?.email && !usePassword ? (
         <>
           <Muted style={{ marginBottom: 12 }}>{t('Cuenta: {email}', { email: bio.email })}</Muted>
@@ -213,7 +250,7 @@ export function LoginScreen() {
 
 /** Hay sesión pero este dispositivo no tiene la clave: se pide la contraseña. */
 export function UnlockScreen() {
-  const { unlock, unlockWithBiometrics, signOut, session, keyState, syncError } = useSession();
+  const { unlock, unlockWithBiometrics, session, keyState, syncError } = useSession();
   const { bio, refreshBio } = useBioLogin();
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -248,7 +285,7 @@ export function UnlockScreen() {
       <Message msg={error || syncError ? { text: (error ?? syncError)!, error: true } : null} />
       <Button title={busy ? t('Descifrando…') : t('Desbloquear')} onPress={go} disabled={busy || !password} />
       <View style={{ height: 8 }} />
-      <Button kind="secondary" title={t('Cerrar sesión')} onPress={() => void signOut()} />
+      <SignOutButton />
     </Shell>
   );
 }
@@ -301,7 +338,7 @@ export function ResetPasswordScreen() {
     setBusy(false);
   };
   return (
-    <Shell title={t('Contraseña nueva')} subtitle={t('Con tu código de recuperación, tus datos cifrados pasan a abrirse con la nueva contraseña.')}>
+    <Shell languages title={t('Contraseña nueva')} subtitle={t('Con tu código de recuperación, tus datos cifrados pasan a abrirse con la nueva contraseña.')}>
       <Field label={t('Código de recuperación')} value={code} onChangeText={setCode} autoCapitalize="characters" placeholder={t('XXXX-XXXX-…')} />
       <Muted style={{ marginTop: -6, marginBottom: 12 }}>{t('Si nunca llegaste a entrar en la cuenta, déjalo vacío.')}</Muted>
       <Field label={t('Contraseña nueva')} value={password} onChangeText={setPassword} secureTextEntry />

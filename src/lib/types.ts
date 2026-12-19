@@ -179,6 +179,11 @@ export interface Expense extends SyncRow {
   purged_at?: string | null;
   /** Gasto recurrente del que sale (alquiler, suscripciones...). */
   recurring_id?: string | null;
+  /**
+   * Solo en un reembolso (importe negativo): el gasto que devuelve. Entonces no
+   * cuenta en su propia fecha, sino que se descuenta del original (ver refunds.ts).
+   */
+  refund_of?: string | null;
 }
 
 /** Banco o emisor de la tarjeta (fase 5). */

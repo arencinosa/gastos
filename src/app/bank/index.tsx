@@ -16,6 +16,7 @@ import { fs } from '../../lib/theme';
 import { InlineIcon } from '../../components/Icon';
 import { AutosaveNote } from '../../components/AutosaveNote';
 import { useAutosave, type SaveResult } from '../../lib/autosave';
+import { userError } from '../../lib/userError';
 
 const institutionName = (id: BankInstitution) => (id === 'other' ? t('Otro banco') : institution(id).name);
 
@@ -39,7 +40,7 @@ export default function BankAccountsScreen() {
       setPendingImport({ accountId: a.id, fileName: file.name, statement });
       router.push('/bank/review');
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(userError(e));
     }
   };
 

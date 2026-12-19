@@ -2,6 +2,8 @@ import { useState, type ReactNode } from 'react';
 import {
   Platform,
   Pressable,
+  RefreshControl,
+  type RefreshControlProps,
   ScrollView,
   StyleSheet,
   View,
@@ -11,6 +13,7 @@ import {
 } from 'react-native';
 import { Text, TextInput } from './Text';
 import { t } from '../lib/i18n';
+import { useSession } from '../lib/session';
 import { colors, fs, onColor, radius, readable, space, themed, type Palette } from '../lib/theme';
 import { Glyph, Icon, type IconName } from './Icon';
 
@@ -20,10 +23,42 @@ export { colors };
 export const MODAL_ORIENTATIONS = ['portrait', 'landscape-left', 'landscape-right'] as const;
 
 
+/**
+ * Deslizar hacia abajo desde arriba del todo sincroniza, en cualquier pantalla con lista o desplazamiento.
+ *
+ * En Android la ScrollView clona este elemento y le pasa el estilo y, como hijo, la propia lista: hay que
+ * entregárselos a RefreshControl o la pantalla se queda vacía.
+ */
+export function SyncRefresh(props: Partial<RefreshControlProps>) {
+  const { syncNow } = useSession();
+  const [refreshing, setRefreshing] = useState(false);
+  return (
+    <RefreshControl
+      {...props}
+      refreshing={refreshing}
+      tintColor={colors.primary}
+      colors={[colors.primary]}
+      onRefresh={async () => {
+        setRefreshing(true);
+        try {
+          await syncNow();
+        } finally {
+          setRefreshing(false);
+        }
+      }}
+    />
+  );
+}
+
 export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
   if (!scroll) return <View style={styles.screen}>{children}</View>;
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.screenContent} keyboardShouldPersistTaps="handled">
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={styles.screenContent}
+      keyboardShouldPersistTaps="handled"
+      refreshControl={<SyncRefresh />}
+    >
       <View style={styles.maxWidth}>{children}</View>
     </ScrollView>
   );
