@@ -56,6 +56,13 @@ export const CATEGORY_EN: Record<string, string> = {
 
 /** Textos de la interfaz: clave en español, valor en inglés. */
 export const EN: Record<string, string> = {
+  "Devuelve el gasto": "Refunds the expense",
+  "¿Devuelve «{name}» del {day}? Toca para vincularlo.": "Does it refund “{name}” from {day}? Tap to link it.",
+  "No cuenta en el mes en que entró: se descuenta de ese gasto, en su mes ({month}).": "It doesn't count in the month it came in: it's deducted from that expense, in its month ({month}).",
+  "Sin vincular, cuenta en su propia fecha. Vincúlalo al gasto que devuelve para que se descuente de él, en su mes.": "Unlinked, it counts on its own date. Link it to the expense it refunds so it's deducted from it, in its month.",
+  "Reembolsado: {list}. Cuenta solo lo que queda.": "Refunded: {list}. Only what's left counts.",
+  "Devuelve «{name}» del {day}: no cuenta aquí, se descuenta de ese gasto.": "Refunds “{name}” from {day}: it doesn't count here, it's deducted from that expense.",
+  "Tiene reembolsos: cuenta solo lo que queda.": "Has refunds: only what's left counts.",
   "El enlace del correo no es válido o caducó. Pide uno nuevo.": "The email link is invalid or has expired. Request a new one.",
   "Su parte de los gastos: {x}": "Their share of the expenses: {x}",
   "Pagó en total {x}": "Paid {x} in total",

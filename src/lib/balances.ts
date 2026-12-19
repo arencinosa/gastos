@@ -4,6 +4,7 @@ import { round2 } from './money';
 import { groupAmount, involvesMe, myShareIn } from './splits';
 import { placeKey, placeLabel, placeOf, samePlace } from './events';
 import { expandSpread } from './spread';
+import { netRefunds } from './refunds';
 import type { Category, Expense, Merchant, Place, TripEvent } from './types';
 import { categoryName, t } from './i18n';
 import { countryName, localExpensePlace } from './placeNames';
@@ -127,8 +128,9 @@ export function cityGroups(expenses: Expense[], events: TripEvent[] = []): CityG
   };
 }
 
-export function filterExpenses(expenses: Expense[], f: BalanceFilter): Expense[] {
-  return expenses.filter((e) => {
+/** Los gastos que cuentan con ese filtro. Los reembolsos vinculados ya van descontados de su original. */
+export function filterExpenses<T extends Expense>(expenses: T[], f: BalanceFilter): T[] {
+  return netRefunds(expenses).filter((e) => {
     if (e.deleted_at || e.transfer_to) return false;
     if (f.scope?.kind === 'me' && !involvesMe(e, f.scope.userId)) return false;
     if (f.scope?.kind === 'group' && e.group_id !== f.scope.groupId) return false;
