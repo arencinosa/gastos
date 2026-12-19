@@ -300,4 +300,10 @@ describe('total ilegible', () => {
     expect(r.total).toBe(368.16);
     expect(r.doubts).toContain('total');
   });
+
+  it('si el total se leyó en otra fila, cuadra y no se marca para revisar', () => {
+    const r = parseReceiptText(COSTCO_TAIL.replace('XXXXXXXXXXXX0424', '368,16\nXXXXXXXXXXXX0424'), hints);
+    expect(r.total).toBe(368.16);
+    expect(r.doubts ?? []).not.toContain('total');
+  });
 });

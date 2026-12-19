@@ -106,7 +106,9 @@ function findTotal(lines: string[]): { value: number; sure: boolean } | null {
     // la línea de impuestos se quedó sin importe y el del total es el suyo
     const value = total && parts.taxUnread ? round2(parts.sub + total.value) : parts.value;
     const paid = card ?? largest(lines, PAYMENT_WORDS, NOT_TOTAL);
-    return { value, sure: paid != null && near(paid.value, value) };
+    // el total sí se leyó en alguna parte (en otra fila, por la foto torcida): cuadra
+    const seen = lines.some((l) => amountsIn(l).some((n) => near(Math.abs(n), value)));
+    return { value, sure: seen || (paid != null && near(paid.value, value)) };
   }
   if (total && total.value > 0) {
     let base = total.value;
