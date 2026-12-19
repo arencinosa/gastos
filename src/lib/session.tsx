@@ -33,6 +33,7 @@ import { readBioLogin, saveBioLogin, forgetBioLogin } from './bioLogin';
 import type { BioAfterPassword } from './bioChoice';
 import { fastScrypt } from './kdf';
 import { signOutDevice } from './signOutDevice';
+import { openRealtime } from './realtime';
 import { userError } from './userError';
 
 /** scrypt de la contraseña, en la WebView en el móvil (ver kdf.ts). */
@@ -333,23 +334,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (rtTimer) clearTimeout(rtTimer);
       rtTimer = setTimeout(() => void syncNow(), 800);
     };
-    const channel =
-      supabase && userId
-        ? (['categories', 'merchants', 'events', 'expenses'] as const)
-            .reduce(
-              (ch, table) =>
-                ch.on('postgres_changes', { event: '*', schema: 'public', table, filter: `owner_id=eq.${userId}` }, poke),
-              supabase.channel(`gastos-${userId}`),
-            )
-            .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${userId}` }, poke)
-            // Fase 2: cambios de otros miembros en eventos y gastos compartidos, y en los grupos.
-            // Sin filtro: RLS decide qué avisos llegan (solo los de tus grupos).
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'events' }, poke)
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'expenses' }, poke)
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'groups' }, poke)
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'group_members' }, poke)
-            .subscribe()
-        : null;
+    const channel = supabase && userId ? openRealtime(supabase, userId, poke) : null;
     return () => {
       if (rtTimer) clearTimeout(rtTimer);
       if (channel) void supabase?.removeChannel(channel);
