@@ -84,6 +84,7 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
       <Stack.Screen name="reports" options={{ title: t('Informes mensuales') }} />
       <Stack.Screen name="group/[id]" options={{ title: t('Grupo') }} />
       <Stack.Screen name="join" options={{ title: t('Unirme a un grupo') }} />
+      <Stack.Screen name="scans" options={{ title: t('Recibos escaneados') }} />
       <Stack.Screen name="bank/index" options={{ title: t('Bancos y tarjetas') }} />
       <Stack.Screen name="bank/review" options={{ title: t('Revisar importación') }} />
       <Stack.Screen name="bank/rules" options={{ title: t('Reglas de categorización') }} />
