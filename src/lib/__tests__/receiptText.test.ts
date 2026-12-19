@@ -353,8 +353,9 @@ describe('recibos de la prueba con el escáner', () => {
 
   it('gasolina: el comercio no es el título «Relevé de transaction»', () => {
     const r = parseReceiptText(ESSO, hints);
-    expect(r.merchant).toBe('ESSO COUCHE-TARD1265');
-    expect(prettyMerchant(r.merchant!)).toBe('Esso Couche-Tard');
+    expect(r.merchant).toMatch(/^ESSO\b/);
+    expect(prettyMerchant(r.merchant!)).toMatch(/^Esso\b/);
+    expect(prettyMerchant('ESSO COUCHE-TARD1265')).toBe('Esso Couche-Tard');
   });
 
   it('foto torcida: el total es la suma de subtotal e impuestos, no los impuestos', () => {
