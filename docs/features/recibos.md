@@ -68,7 +68,7 @@ páginas, como una factura larga recibida por correo, se lee como un solo recibo
 - Todo se lee **en el dispositivo**, igual que un recibo suelto: OCR nativo en el APK y Tesseract y pdf.js en la web.
   Nada pasa por un servidor antes de cifrarse.
 - La lista muestra cada recibo con su miniatura, el importe, la fecha, el comercio y la categoría, que se pueden
-  corregir, y **Ver recibo**. Se marcan solos los que tienen importe y no parecen repetidos.
+  corregir; al tocar la miniatura se abre el recibo. Se marcan solos los que tienen importe y no parecen repetidos.
 - Avisa de los **posibles duplicados** con las mismas reglas de siempre: con gastos ya registrados (por ejemplo, al
   volver a importar la misma carpeta) y dentro del lote (el mismo recibo escaneado dos veces). Esos quedan sin marcar.
 - **Crear N gastos** crea un gasto por recibo marcado, con el recibo cifrado adjunto, el comercio (que aprende su

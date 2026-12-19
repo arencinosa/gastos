@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Image, Pressable, Switch, View } from 'react-native';
+import { ActivityIndicator, Pressable, Switch, View } from 'react-native';
 import { DateField } from '../components/DateField';
 import { duplicateReasonText } from '../components/DuplicateReason';
 import { Icon, InlineIcon } from '../components/Icon';
@@ -30,7 +30,6 @@ import { canPickFolder, pickReceiptFiles, pickReceiptFolder, type ReceiptFile } 
 import { takeScanBatch } from '../lib/scanBatch';
 import { readScanFile, type ScanRead } from '../lib/scanReader';
 import { fillMissingRates } from '../lib/sync';
-import { radius } from '../lib/theme';
 import { userError } from '../lib/userError';
 
 /** Un recibo del lote: lo leído, lo que se va a guardar y si se incluye. */
@@ -355,12 +354,7 @@ function ScanCard({
           <Icon name={it.include ? 'squareCheck' : 'square'} size={22} color={it.include ? colors.primary : colors.muted} />
         </Pressable>
         {read.file?.mime === 'image/jpeg' ? (
-          <Image
-            source={{ uri: `data:image/jpeg;base64,${read.file.base64}` }}
-            style={{ width: 48, height: 64, borderRadius: radius.xs, backgroundColor: colors.border }}
-            resizeMode="cover"
-            accessibilityLabel={t('Recibo')}
-          />
+          <ReceiptViewer receiptId={null} mime={read.file.mime} ownerId={null} groupId={null} pending={read.file} thumbnail={{ width: 48, height: 64 }} />
         ) : null}
         <View style={{ flex: 1 }}>
           <Text style={styles.muted} numberOfLines={1}>{title}</Text>
@@ -427,7 +421,7 @@ function ScanCard({
           onChange={(categoryId) => onDraft({ categoryId })}
         />
       </View>
-      {read.file ? (
+      {read.file && read.file.mime !== 'image/jpeg' ? (
         <View style={{ alignItems: 'flex-start' }}>
           <ReceiptViewer receiptId={null} mime={read.file.mime} ownerId={null} groupId={null} pending={read.file} />
         </View>

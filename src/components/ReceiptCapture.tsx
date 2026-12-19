@@ -270,7 +270,10 @@ export function ReceiptViewer({
   ownerId,
   groupId,
   pending,
+  thumbnail,
 }: {
+  /** En lugar del botón, la miniatura del recibo: tocarla lo abre. */
+  thumbnail?: { width: number; height: number };
   receiptId: string | null;
   mime: string;
   ownerId: string | null;
@@ -307,7 +310,17 @@ export function ReceiptViewer({
 
   return (
     <>
-      <Button small kind="secondary" icon="receipt" title={loading ? t('Abriendo…') : t('Ver recibo')} onPress={() => void show()} disabled={loading} />
+      {thumbnail && pending ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={t('Ver recibo')} onPress={() => void show()}>
+          <Image
+            source={{ uri: `data:${pending.mime};base64,${pending.base64}` }}
+            style={{ ...thumbnail, borderRadius: radius.xs, backgroundColor: colors.border }}
+            resizeMode="cover"
+          />
+        </Pressable>
+      ) : (
+        <Button small kind="secondary" icon="receipt" title={loading ? t('Abriendo…') : t('Ver recibo')} onPress={() => void show()} disabled={loading} />
+      )}
       {error ? <Text style={{ color: colors.danger, marginTop: 4 }}>{error}</Text> : null}
       <Modal supportedOrientations={[...MODAL_ORIENTATIONS]} visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
         <View style={{ flex: 1, backgroundColor: text ? colors.bg : '#000', paddingTop: Platform.OS === 'ios' ? 50 : 16 }}>
