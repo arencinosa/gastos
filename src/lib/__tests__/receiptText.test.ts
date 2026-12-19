@@ -307,3 +307,68 @@ describe('total ilegible', () => {
     expect(r.doubts ?? []).not.toContain('total');
   });
 });
+
+// Gasolinera con letra de matriz de puntos: el 0 punteado sale como 9 y la V como U.
+const ESSO = `RELEUE DE
+TRANSACTION
+TRANSACTION RECORD
+ESSO COUCHE-TARD1265
+****************
+8425, RUE NOTRE-DAME EST
+MONTREAL QC H1L 3L3
+ESSO EXPRESS PAY
+2026-12-10 08:15:32
+TRANS #: 559686
+PUMP 1
+REG-E $ 19.11
+6.095L AT $1.659/L
+GST INCLUDED $ 0.44
+PST INCLUDED $ 0.88
+TOTAL : CAD$ 19.11
+Type: PURCHASE
+VISA
+01/027 APPROVED`;
+
+// Costco arrugado y algo torcido: cada importe cae en la fila de debajo.
+const COSTCO_TORCIDO = `CoSTCO
+WHOLESALE
+Anjou #1446
+9401 Blvd des sciences
+1391546 CHIPS BAGEL 6,99
+0000401247 / 1391546 11,49
+SOUS-TOTAL 3,50-
+TAXE 363,52
+**** TOTAL 4,64
+368,16
+XXXXXXXXXXXX0424
+ACCT: MASTERCARD
+2026/12/10 20:42:10`;
+
+describe('recibos de la prueba con el escáner', () => {
+  it('gasolina: litros × precio corrige un 0 leído como 9', () => {
+    const r = parseReceiptText(ESSO, hints);
+    expect(r.total).toBe(10.11);
+    expect(r.doubts ?? []).not.toContain('total');
+  });
+
+  it('gasolina: el comercio no es el título «Relevé de transaction»', () => {
+    const r = parseReceiptText(ESSO, hints);
+    expect(r.merchant).toBe('ESSO COUCHE-TARD1265');
+    expect(prettyMerchant(r.merchant!)).toBe('Esso Couche-Tard');
+  });
+
+  it('foto torcida: el total es la suma de subtotal e impuestos, no los impuestos', () => {
+    const r = parseReceiptText(COSTCO_TORCIDO, hints);
+    expect(r.total).toBe(368.16);
+  });
+
+  it('con pago en efectivo no se toma lo entregado por el total', () => {
+    const r = parseReceiptText('CAFE\nSOUS-TOTAL 13,05\nTAXES 1,95\nTOTAL 15,00\nCASH 20,00\nCHANGE 5,00', hints);
+    expect(r.total).toBe(15);
+  });
+
+  it('el rótulo «CoSTCO» queda como «Costco»', () => {
+    expect(prettyMerchant('CoSTCO')).toBe('Costco');
+    expect(prettyMerchant('McDonald’s')).toBe('McDonald’s');
+  });
+});
