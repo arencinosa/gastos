@@ -271,3 +271,60 @@ describe('moneda, fecha y dirección del recibo', () => {
     expect(parseReceiptText('Total 30,00', { ...hints, subject: 'Your order' }).is_refund).toBe(false);
   });
 });
+
+// Costco: el total va en blanco sobre negro y el OCR no lo lee. En la foto
+// torcida, el importe de los impuestos queda en la fila del total.
+const COSTCO_TAIL = `COSTCO
+WHOLESALE
+Anjou #1446
+9401 Blvd des sciences
+Anjou, QC H1J 0A6
+1391546 CHIPS BAGEL 11,49
+0000401247 / 1391546 3,50-
+SOUS-TOTAL 363,52
+TAXE
+**** TOTAL 4,64
+XXXXXXXXXXXX0424
+ACCT: MASTERCARD
+AUTH #: 6333Z 2026/12/10 20:42:10`;
+
+describe('total ilegible', () => {
+  it('si el total sale menor que el subtotal, usa subtotal + impuestos (Costco)', () => {
+    const r = parseReceiptText(COSTCO_TAIL.replace('TAXE\n**** TOTAL 4,64', 'TAXE 4,64\n**** TOTAL'), hints);
+    expect(r.total).toBe(368.16);
+    expect(r.doubts).toContain('total');
+  });
+
+  it('también cuando el importe de los impuestos acaba en la fila del total', () => {
+    const r = parseReceiptText(COSTCO_TAIL, hints);
+    expect(r.total).toBe(368.16);
+    expect(r.doubts).toContain('total');
+  });
+
+  it('si el total se leyó en otra fila, cuadra y no se marca para revisar', () => {
+    const r = parseReceiptText(COSTCO_TAIL.replace('XXXXXXXXXXXX0424', '368,16\nXXXXXXXXXXXX0424'), hints);
+    expect(r.total).toBe(368.16);
+    expect(r.doubts ?? []).not.toContain('total');
+  });
+});
+
+describe('país y código postal de Canadá', () => {
+  const costco = (cityLine: string) => `COSTCO\nWHOLESALE\nAnjou #1446\n9401 Blvd des sciences\n${cityLine}\nSOUS-TOTAL 363,52\n**** TOTAL 368,16`;
+
+  it('lee el código postal aunque el OCR cambie el 0 por una O', () => {
+    const r = parseReceiptText(costco('Anjou, QC H1J OA6'), { today: '2026-12-13', baseCurrency: 'EUR' });
+    expect(r.postal_code).toBe('H1J 0A6');
+    expect(r.country_code).toBe('CA');
+    expect(r.city).toBe('Anjou');
+  });
+
+  it('con «Ciudad, QC» sabe que es Canadá aunque el código postal no se lea', () => {
+    const r = parseReceiptText(costco('Anjou, QC HiJ 0Ab'), { today: '2026-12-13', baseCurrency: 'EUR' });
+    expect(r.country_code).toBe('CA');
+    expect(parseReceiptText(costco('Anjou, QC'), { today: '2026-12-13', baseCurrency: 'EUR' }).country_code).toBe('CA');
+  });
+
+  it('no toma por provincia un «ON» cualquiera', () => {
+    expect(parseReceiptText('SALMON ON SALE\nTOTAL 12,00', { today: '2026-12-13', baseCurrency: 'EUR' }).country_code).toBeNull();
+  });
+});

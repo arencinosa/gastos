@@ -179,6 +179,10 @@ export const OCR_ENGINE_HTML = `<!doctype html>
     })().catch(function (e) { pdfjsP = null; throw e; });
     return pdfjsP;
   }
+  // texto de una página
+  async function pageText(page) {
+    return textOf(await page.getTextContent());
+  }
   // una línea por cada altura distinta en la página
   function textOf(tc) {
     var text = '', lastY = null;
@@ -200,7 +204,7 @@ export const OCR_ENGINE_HTML = `<!doctype html>
     var pages = [];
     for (var n = 1; n <= Math.min(doc.numPages, 4); n++) {
       var page = await doc.getPage(n);
-      var text = textOf(await page.getTextContent());
+      var text = await pageText(page);
       if (text.replace(/\\s+/g, '').length < 20) {
         // PDF escaneado: se dibuja la página y se le pasa el OCR
         var vp = page.getViewport({ scale: 2 });
@@ -287,10 +291,34 @@ export const OCR_ENGINE_HTML = `<!doctype html>
     if (withOcr) res.image = null; // ya leída: no hace falta mandarla
     return res;
   }
+  // Cada página por separado (varios recibos escaneados en un PDF): su texto,
+  // si el PDF lo trae, y la página dibujada en JPEG para leerla y guardarla.
+  async function pdfPages(id, b64, max) {
+    progress(id, 'pdf');
+    var lib = await getPdfjs();
+    var doc = await lib.getDocument({ data: bytesOf(b64) }).promise;
+    var out = [];
+    for (var n = 1; n <= Math.min(doc.numPages, max || 20); n++) {
+      var page = await doc.getPage(n);
+      var text = await pageText(page);
+      var base = page.getViewport({ scale: 1 });
+      // unos 2000 px de lado mayor: letra legible sin pasarse de memoria
+      var vp = page.getViewport({ scale: Math.min(3, 2000 / Math.max(base.width, base.height)) });
+      var canvas = document.createElement('canvas');
+      canvas.width = Math.round(vp.width); canvas.height = Math.round(vp.height);
+      var ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: ctx, viewport: vp, canvas: canvas }).promise;
+      var jpeg = canvas.toDataURL('image/jpeg', 0.85);
+      out.push({ text: text.replace(/\\s+/g, '').length < 20 ? null : text, jpeg: jpeg.slice(jpeg.indexOf(',') + 1), width: canvas.width, height: canvas.height });
+    }
+    return { pages: out, total: doc.numPages };
+  }
   async function handle(msg) {
     if (!msg || !msg.id) return;
     try {
-      if (msg.kind === 'pdfOpen') send(Object.assign({ id: msg.id }, await pdfOpen(msg.id, msg.base64)));
+      if (msg.kind === 'pdfPages') send(Object.assign({ id: msg.id }, await pdfPages(msg.id, msg.base64, msg.max)));
+      else if (msg.kind === 'pdfOpen') send(Object.assign({ id: msg.id }, await pdfOpen(msg.id, msg.base64)));
       else if (msg.kind === 'pdfPage') send(Object.assign({ id: msg.id }, await pdfPage(msg.id, msg.doc, msg.page, msg.ocr)));
       else if (msg.kind === 'pdfClose') {
         if (docs[msg.doc]) { docs[msg.doc].destroy(); delete docs[msg.doc]; }

@@ -1,7 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { SelectField } from '../../components/SelectField';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, Switch, View } from 'react-native';
+import { Linking, Platform, Pressable, Switch, View } from 'react-native';
 import { Text, TextInput } from '../../components/Text';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { DateField } from '../../components/DateField';
@@ -23,6 +23,7 @@ import { formatTags, parseTags, tagKey, tagsInUse, toggleTagText } from '../../l
 import { findDuplicates } from '../../lib/receipts';
 import { amountInput, formatMoney, parseAmount, toBase } from '../../lib/money';
 import { flagFor, geocodeAddress } from '../../lib/places';
+import { mapsUrl } from '../../lib/maps';
 import { parentHref } from '../../lib/nav';
 import { resolveCountryCode } from '../../lib/countries';
 import { currencyForCountry, proposedCurrency } from '../../lib/currencies';
@@ -31,6 +32,7 @@ import { fillMissingRates } from '../../lib/sync';
 import { findTemplate, markTemplateUsed, saveTemplate, sortTemplates, templateShare } from '../../lib/templates';
 import { frequencyLabel, generateRecurring, RECURRENCE_OPTIONS, templateFrom } from '../../lib/recurring';
 import { restoreExpense, trashExpense } from '../../lib/trash';
+import { dropPagesOf, hasMoreShared, sharedFor, sharedProgress, type SharedItem } from '../../lib/sharedReceipts';
 import type { Category, Expense, ExpenseTemplate, Place, RecurringFrequency } from '../../lib/types';
 import { categoryName, t } from '../../lib/i18n';
 import { fs } from '../../lib/theme';
@@ -71,13 +73,20 @@ const NO_PLACE: ExpensePlace = {
 /** Al deshacer los cambios, el formulario se vuelve a abrir desde cero con el gasto como estaba. */
 export default function ExpenseScreen() {
   const [round, setRound] = useState(0);
-  return <ExpenseForm key={round} onReverted={() => setRound((r) => r + 1)} />;
+  // cada recibo compartido de una tanda abre un formulario nuevo
+  const { shared } = useLocalSearchParams<{ shared?: string }>();
+  return <ExpenseForm key={`${round}-${shared ?? ''}`} onReverted={() => setRound((r) => r + 1)} />;
 }
 
 function ExpenseForm({ onReverted }: { onReverted: () => void }) {
   const version = useScreenStoreVersion();
-  const params = useLocalSearchParams<{ id: string; event?: string; group?: string; scan?: string; template?: string }>();
+  const params = useLocalSearchParams<{ id: string; event?: string; group?: string; scan?: string; template?: string; shared?: string }>();
   const isNew = params.id === 'new';
+  // recibo que llegó por el menú Compartir (HP Smart, Canon PRINT…) y cuál es de la tanda
+  const [sharedStart] = useState(() => (isNew && params.shared ? sharedFor(params.shared) : null));
+  const [sharedItem, setSharedItem] = useState<SharedItem | null>(sharedStart?.item ?? null);
+  const [sharedAt, setSharedAt] = useState(sharedStart?.at ?? null);
+  const [sharedPage, setSharedPage] = useState<{ page: number; pages: number; pdfUri: string } | null>(null);
   // un gasto nuevo se crea solo en cuanto tiene importe; desde ahí los cambios lo actualizan
   const createdId = useRef<string | null>(null);
   const [created, setCreated] = useState<string | null>(null);
@@ -675,6 +684,21 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
     }
   };
 
+  /** Guarda este gasto (si tiene importe) y abre el formulario del siguiente recibo compartido. */
+  const nextSharedForm = async () => {
+    await autosave.flush();
+    router.replace({ pathname: '/expense/[id]', params: { id: 'new', shared: String(Date.now()), ...(params.event ? { event: params.event } : {}), ...(params.group ? { group: params.group } : {}) } });
+  };
+
+  /** Las páginas del PDF eran un solo recibo: se lee entero y se quitan las demás de la cola. */
+  const readWholePdf = () => {
+    if (!sharedItem || !sharedPage) return;
+    dropPagesOf(sharedPage.pdfUri);
+    setSharedAt(sharedProgress());
+    setSharedPage(null);
+    setSharedItem({ kind: 'file', file: sharedItem.file, whole: true });
+  };
+
   const remove = () => {
     if (!existing) return;
     // va a la papelera con su recibo: se puede deshacer aquí mismo o recuperar desde Ajustes
@@ -737,7 +761,39 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
         </Card>
       ) : null}
       {isNew ? (
-        <ReceiptCapture onRead={applyReceipt} onAmount={(n) => setAmount(amountInput(n))} onStart={() => setScanned(false)} autoCamera={params.scan === 'camera'} countryCode={place.country_code} batch />
+        <>
+          {sharedAt ? (
+            <Card style={{ backgroundColor: colors.primarySoft }}>
+              <Text style={{ color: colors.text, fontWeight: '600' }}>
+                {sharedAt.total > 1 ? t('Recibo compartido {i} de {n}', { i: sharedAt.index, n: sharedAt.total }) : t('Recibo compartido')}
+                {sharedPage ? ` · ${t('página {p} de {n} del PDF', { p: sharedPage.page, n: sharedPage.pages })}` : ''}
+              </Text>
+              <Muted>
+                {hasMoreShared()
+                  ? t('Revisa los datos. Se guarda solo; luego pasa al siguiente. Si no escribes el importe, este recibo se salta.')
+                  : t('Revisa los datos: se guarda solo. Es el último recibo que compartiste.')}
+              </Muted>
+              <Row style={{ marginTop: 8, flexWrap: 'wrap' }}>
+                {hasMoreShared() ? (
+                  <Button small icon="chevronRight" title={t('Siguiente recibo')} onPress={() => void nextSharedForm()} />
+                ) : null}
+                {sharedPage ? (
+                  <Button small kind="secondary" icon="fileText" title={t('Es un solo recibo: leer el PDF entero')} onPress={readWholePdf} />
+                ) : null}
+              </Row>
+            </Card>
+          ) : null}
+          <ReceiptCapture
+            onRead={applyReceipt}
+            onAmount={(n) => setAmount(amountInput(n))}
+            onStart={() => setScanned(false)}
+            autoCamera={params.scan === 'camera'}
+            shared={sharedItem}
+            onSharedPage={setSharedPage}
+            countryCode={place.country_code}
+            batch
+          />
+        </>
       ) : null}
       {templates.length ? (
         <Card>
@@ -1149,13 +1205,35 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
             </Pressable>
           ) : null}
         </Pressable>
-        {place.address || place.postal_code ? (
-          <Muted style={{ marginTop: 6 }}>
-            <InlineIcon name="pin" size={13} />
-            {` ${[place.address, place.postal_code].filter(Boolean).join(', ')}`}
-            {place.latitude != null ? ` · ${t('en el mapa')}` : ''}
-          </Muted>
-        ) : null}
+        {place.address || place.postal_code ? (() => {
+          const address = [place.address, place.postal_code].filter(Boolean).join(', ');
+          // con coordenadas, el punto exacto; sin ellas, la app de mapas busca la dirección
+          const url = mapsUrl(
+            { latitude: place.latitude, longitude: place.longitude, label: [address, placeText].filter(Boolean).join(', ') },
+            Platform.OS,
+          );
+          const line = (
+            <Muted style={{ marginTop: 6 }}>
+              <InlineIcon name="pin" size={13} />
+              {` ${address}`}
+              {url ? (
+                <>
+                  {' · '}
+                  <Text style={{ color: colors.primary, textDecorationLine: 'underline' }}>{t('en el mapa')}</Text>
+                </>
+              ) : null}
+            </Muted>
+          );
+          return url ? (
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel={`${address}, ${t('Abrir en la app de mapas')}`}
+              onPress={() => { Linking.openURL(url).catch(() => {}); }}
+            >
+              {line}
+            </Pressable>
+          ) : line;
+        })() : null}
         {placeFromEvent && placeText ? (
           <Muted style={{ marginTop: 6 }}>{t('Según los lugares del evento en esta fecha.')}</Muted>
         ) : null}

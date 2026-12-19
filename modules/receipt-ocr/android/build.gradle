@@ -1,0 +1,21 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.arencinosa.gastos'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.receiptocr"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+dependencies {
+  // ML Kit de Google Play Services: el modelo lo baja el teléfono, no va en el APK
+  implementation 'com.google.android.gms:play-services-mlkit-text-recognition:19.0.2'
+  implementation 'androidx.exifinterface:exifinterface:1.4.1'
+}

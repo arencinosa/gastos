@@ -27,10 +27,12 @@ el formulario; tú los revisas antes de guardar.
 Todo se lee **en el dispositivo**, gratis y sin cuentas: el recibo no sale de tu móvil u ordenador.
 
 - En el APK, el texto de las fotos se saca con el OCR del teléfono: [ML Kit](https://developers.google.com/ml-kit/vision/text-recognition/v2)
-  en Android (el modelo lo descarga Google Play Services, no va dentro del APK) y Apple Vision en iOS. Tarda menos
-  de un segundo y no necesita conexión.
+  en Android (el modelo lo descarga Google Play Services al instalar la app, no va dentro del APK) y Apple Vision en
+  iOS. Tarda menos de un segundo y no necesita conexión. Si el modelo aún no está, se lee con Tesseract.
 - En la web y en Expo Go se usa [Tesseract](https://github.com/naptha/tesseract.js) (inglés, francés y español).
   Los PDF se leen con [pdf.js](https://mozilla.github.io/pdf.js/); si el PDF es escaneado, también con OCR.
+- En el APK (y en iOS) la foto se lee dos veces, tal cual y en negativo, para no perder lo que va en blanco sobre
+  negro (el total de Costco, por ejemplo). De la segunda lectura solo se añaden las líneas nuevas.
 - Cada línea leída lleva su posición en la foto. Con ella se rehacen las filas del recibo (el OCR del teléfono
   suele dar las etiquetas en una columna y los importes en otra) para que cada importe quede junto a su etiqueta.
 - La foto se lee a buena resolución (hasta 2400 px de lado) y se guarda una copia más pequeña con el gasto.
@@ -44,6 +46,31 @@ Todo se lee **en el dispositivo**, gratis y sin cuentas: el recibo no sale de tu
 - Tesseract corre en una vista web oculta en el móvil (Expo Go) y en un iframe oculto en la web. La primera vez se
   descargan el lector y los idiomas (unos 6 MB, de jsDelivr); después funciona sin conexión.
 - Con fotos torcidas, arrugadas o con poca luz puede fallar: revisa los datos antes de guardar.
+
+## Desde un escáner o desde otra app (menú Compartir)
+
+En Android, Gastos aparece en el menú **Compartir** para imágenes y PDF. Sirve para leer recibos escaneados con la
+impresora sin configurar nada en Gastos: la app del escáner hace el escaneo y Gastos solo recibe el archivo.
+
+1. Una sola vez: instala la app de tu impresora (HP Smart para las HP OfficeJet, Canon PRINT para la Pixma) y añade
+   la impresora estando en la misma wifi.
+2. Pon el recibo en el cristal o en el alimentador y escanea desde esa app. Puedes escanear varios seguidos.
+3. Toca **Compartir** y elige **Gastos**.
+4. Gastos abre un gasto nuevo y lee el recibo igual que una foto: revisa el importe, el comercio, la fecha y la
+   categoría. El gasto se guarda solo, con el recibo adjunto.
+5. Si compartiste varios, arriba se ve «Recibo compartido 2 de 5» y **Siguiente recibo** pasa al siguiente. Si no
+   escribes el importe de uno, ese se salta.
+
+- Un **PDF de varias páginas** se trata como varios recibos, uno por página (lo normal al escanear varios recibos
+  con el alimentador). Cada página se guarda como imagen con su gasto. Si en realidad era un recibo largo, **Es un
+  solo recibo: leer el PDF entero** lo lee entero, lo adjunta como PDF y quita sus demás páginas de la tanda.
+- Un PDF de una sola página se lee y se guarda como PDF, igual que con **PDF o correo**.
+- Si la página del PDF trae texto (PDF con OCR de la impresora, o una factura digital), se usa ese texto; si es
+  solo imagen, se lee con el OCR del teléfono.
+- Como mucho 30 recibos por vez, contando las páginas.
+- Funciona también con la galería, Archivos, el correo o cualquier app que comparta imágenes o PDF.
+- Solo en el APK de Android: en la web no existe el menú Compartir, en Expo Go no está el módulo nativo y en iOS
+  haría falta una extensión aparte (no incluida). Al ser un cambio nativo, hace falta instalar un APK nuevo.
 
 ## Recibos por correo
 
@@ -109,7 +136,8 @@ La pantalla tiene estas instrucciones por modelo (la de la 8022e, desplegada):
 ## Código
 
 - Lectura en el dispositivo: `src/lib/ocr.ts` (elige el lector), `modules/receipt-ocr` (módulo nativo: ML Kit en
-  Android, Apple Vision en iOS), `src/lib/nativeOcr.ts` (OCR y escáner nativos), `src/lib/ocrEngine.ts` (página con
+  `android/src/main/java/expo/modules/receiptocr/ReceiptOcrModule.kt`, Apple Vision en `ios/ReceiptOcrModule.swift`;
+  el `.gitignore` solo ignora las carpetas `android/` e `ios/` de la raíz, que genera `expo prebuild`), `src/lib/nativeOcr.ts` (OCR y escáner nativos), `src/lib/ocrEngine.ts` (página con
   Tesseract y pdf.js), `src/components/OcrHost.tsx` (WebView oculta), `src/lib/receiptLayout.ts` (filas e importes
   por posición) y `src/lib/receiptText.ts` (reglas y datos dudosos)
 - Validación, comercios y correos: `src/lib/receipts.ts`; duplicados: `src/lib/duplicates.ts`; archivos: `src/lib/receiptFiles.ts`
@@ -117,4 +145,8 @@ La pantalla tiene estas instrucciones por modelo (la de la 8022e, desplegada):
   `src/lib/scanReader.ts` (lectura de cada archivo, página a página), `src/lib/scanBatch.ts` (paso del formulario
   al lote) y `src/app/scans.tsx` (pantalla)
 - Pantalla: `src/components/ReceiptCapture.tsx`, `src/app/expense/[id].tsx`
+- Menú Compartir: [expo-share-intent](https://github.com/achorein/expo-share-intent) (filtros de Android en
+  `app.json`), `src/components/ShareReceiver.tsx` (recibe y abre el formulario), `src/lib/sharedReceipts.ts` (cola
+  de la tanda) y `openSharedReceipt` en `src/lib/receiptFiles.ts` (separa los PDF en páginas con `pdfPages` de
+  `src/lib/ocrEngine.ts`)
 - Pruebas: `src/lib/__tests__/receipts.test.ts`, `src/lib/__tests__/receiptBatch.test.ts`, `src/lib/__tests__/receiptText.test.ts`, `src/lib/__tests__/duplicates.test.ts`

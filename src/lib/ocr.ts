@@ -26,6 +26,16 @@ interface Reply {
   error?: string;
   progress?: OcrStage;
   [k: string]: unknown;
+  pages?: PdfPage[];
+  total?: number;
+}
+
+/** Una página de un PDF: su texto (si el PDF lo trae) y la página dibujada en JPEG. */
+export interface PdfPage {
+  text: string | null;
+  jpeg: string;
+  width: number;
+  height: number;
 }
 
 interface Pending {
@@ -126,6 +136,13 @@ async function recognizeInPage(input: { kind: 'image' | 'pdf'; base64: string },
   return { text: m.text ?? '', lines: Array.isArray(m.lines) ? m.lines : [], words: Array.isArray(m.words) ? (m.words as Box[]) : undefined };
 }
 
+/** Separa un PDF en páginas (como mucho `max`), cada una con su texto y su imagen. */
+export async function pdfPages(base64: string, max: number, onProgress?: (s: OcrStage) => void): Promise<{ pages: PdfPage[]; total: number }> {
+  const m = await askPage({ kind: 'pdfPages', base64, max }, onProgress);
+  const pages = Array.isArray(m.pages) ? m.pages : [];
+  return { pages, total: m.total ?? pages.length };
+}
+
 /** Manda un mensaje a la página del OCR y espera su respuesta. */
 async function askPage(msg: Record<string, unknown>, onProgress?: (s: OcrStage) => void): Promise<Reply> {
   await ensureHost();
@@ -165,7 +182,7 @@ export async function recognizeImage(image: { uri: string; base64: string | null
 }
 
 /** Una página de un PDF escaneado, recortada a lo que tiene tinta. */
-export type PdfPage =
+export type ScanPage =
   | { blank: true }
   | {
       blank?: false;
@@ -193,7 +210,7 @@ export async function openPdfPages(base64: string, onProgress?: (s: OcrStage) =>
   const count = Number(opened.count) || 0;
   return {
     count,
-    page: async (n: number, ocr: boolean, progress?: (s: OcrStage) => void): Promise<PdfPage> => {
+    page: async (n: number, ocr: boolean, progress?: (s: OcrStage) => void): Promise<ScanPage> => {
       const m = await askPage({ kind: 'pdfPage', doc, page: n, ocr }, progress);
       if (m.blank) return { blank: true };
       return {
