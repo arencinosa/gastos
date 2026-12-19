@@ -82,6 +82,21 @@ describe('lugares en el idioma de la app', () => {
     expect(localName('city', 'Valencia', 'ES', 'España')).toBe('Valence');
   });
 
+  it('sin país ni coordenadas no busca ni traduce: el nombre es ambiguo', async () => {
+    let calls = 0;
+    const fake = (async () => {
+      calls++;
+      return new Response(JSON.stringify([{ osm_type: 'relation', osm_id: 3, name: '安斗乡', lat: '30', lon: '110', namedetails: { name: '安斗乡' } }]));
+    }) as unknown as typeof fetch;
+    await configurePlaceNames({ kv: { getItem: async () => null, setItem: async () => undefined }, fetch: fake });
+    expect(localName('city', 'Anjou', null, null)).toBe('Anjou');
+    await new Promise((r) => setTimeout(r, 300));
+    expect(calls).toBe(0);
+    // aunque ya se hubiera aprendido mal antes
+    learnPlace('R3', 'city', null, { name: '安斗乡' }, '安斗乡', ['Anjou']);
+    expect(localName('city', 'Anjou', null, null)).toBe('Anjou');
+  });
+
   it('balances por ciudad en el idioma de la app', () => {
     learnPlace('R123', 'city', 'ES', VALENCIA, 'Valencia');
     applyLanguage('fr');
