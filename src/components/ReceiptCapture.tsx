@@ -348,7 +348,7 @@ export function ReceiptCapture({
 }
 
 /** El texto que sacó el lector, tal cual, para ver qué leyó y poder copiarlo. */
-function ReadTextViewer({ text, onClose }: { text: string; onClose: () => void }) {
+export function ReadTextViewer({ text, onClose }: { text: string; onClose: () => void }) {
   const [copied, setCopied] = useState(false);
   return (
     <Modal supportedOrientations={[...MODAL_ORIENTATIONS]} visible animationType="slide" onRequestClose={onClose}>
