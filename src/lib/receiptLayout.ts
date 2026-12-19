@@ -1,4 +1,4 @@
-import { amountsIn } from './receiptText';
+import { amountsIn, isTotalLabel } from './receiptText';
 
 /**
  * Posición de lo leído en la foto del recibo. El OCR nativo (ML Kit / Apple
@@ -81,6 +81,27 @@ export function amountSpots(lines: OcrLine[]): AmountSpot[] {
     spots.push({ value: nums[nums.length - 1], box: l.box });
   }
   return spots;
+}
+
+/**
+ * El total que se dedujo (p. ej. subtotal + impuestos) como importe que se puede
+ * tocar, si el lector no lo leyó en la foto: en muchos recibos va en blanco sobre
+ * negro («**** TOTAL ███368,16») y el OCR se lo salta o lo lee mal. Se marca a la
+ * derecha de la etiqueta del total; si no hay etiqueta, no se añade nada.
+ */
+export function withTotalSpot(spots: AmountSpot[], lines: OcrLine[], total: number | null | undefined): AmountSpot[] {
+  if (total == null || !(total > 0)) return spots;
+  const same = (n: number) => Math.abs(Math.abs(n) - total) <= 0.005;
+  if (spots.some((s) => same(s.value))) return spots;
+  // la última etiqueta del total (la de arriba suele ser la del ticket; la de abajo, la del pago)
+  const label = [...lines].reverse().find((l) => isTotalLabel(l.text));
+  if (!label) return spots;
+  const misread = amountsIn(label.text).length > 0;
+  const right = Math.min(1, Math.max(label.box.x + label.box.w + 0.15, ...spots.map((s) => s.box.x + s.box.w)));
+  const x = label.box.x + label.box.w + 0.01;
+  // si la línea ya traía un importe mal leído, ese sitio es el del total
+  const box = misread || right - x < 0.05 ? label.box : { x, y: label.box.y, w: right - x, h: label.box.h };
+  return [...spots.filter((s) => s.box !== label.box), { value: total, box }];
 }
 
 /** Franja vertical de la imagen (en fracciones del ancho) con un recibo. */

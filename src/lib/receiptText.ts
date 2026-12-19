@@ -42,6 +42,10 @@ export function amountsIn(line: string): number[] {
 
 const TOTAL_WORDS = words('grand[ -]?total|total|montant|importe|amount\\s+(due|paid|charged)|balance\\s+due|[àa]\\s+payer|a\\s+pagar|net\\s+[àa]\\s+payer|pay[ée]|cobrado|charged');
 const NOT_TOTAL = words('sub[ -]?total|sous[ -]?total|tps|tvq|gst|hst|pst|qst|tax(es)?|taxe?s?|iva|tip|propina|pourboire|saving|savings|[ée]conomi|discount|rabais|descuento|change|monnaie|rendu|cambio|points?|items?|articles?|art[íi]culos');
+/** Línea con la palabra del total («TOTAL», «Montant»…), sin ser subtotal, impuesto, propina… */
+export function isTotalLabel(line: string): boolean {
+  return TOTAL_WORDS.test(line) && (!NOT_TOTAL.test(line) || TAX_INCLUDED.test(line));
+}
 const TAX_INCLUDED = words('incl\\.?|inclus(es)?|included|incluid[oa]s?|ttc');
 const PAYMENT_WORDS = words('visa|master\\s*card|mastercard|amex|american express|d[ée]bit|interac|cr[ée]dit|credit|card|tarjeta|carte|cash|efectivo|comptant|apple\\s*pay|google\\s*pay');
 

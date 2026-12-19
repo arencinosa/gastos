@@ -9,7 +9,7 @@ import { recognizeImage, recognizeText, usesNativeOcr, type OcrStage } from '../
 import { loadPhoto } from '../lib/photos';
 import { openPdf, openSharedReceipt, pickReceiptDocument, pickReceiptImage, type PickedReceipt } from '../lib/receiptFiles';
 import type { SharedItem } from '../lib/sharedReceipts';
-import { amountSpots, findColumns, layoutBoxes, linesToRows, type AmountSpot } from '../lib/receiptLayout';
+import { amountSpots, findColumns, layoutBoxes, linesToRows, withTotalSpot, type AmountSpot, type OcrLine } from '../lib/receiptLayout';
 import { decodeText, toReceiptFields, type ReadingDoubt, type ReceiptFields, type ReceiptReading } from '../lib/receipts';
 import { parseReceiptText } from '../lib/receiptText';
 import { pickReceiptsOrBatch, startScanBatch } from '../lib/scanBatch';
@@ -50,6 +50,8 @@ interface PhotoSpots {
   uri: string;
   aspect: number; // alto / ancho
   spots: AmountSpot[];
+  /** Lo leído, para marcar después el total deducido si no está entre los importes. */
+  lines: OcrLine[];
 }
 
 /** Tarjeta para escanear un recibo (cámara, galería, PDF o correo) y rellenar el gasto. */
@@ -108,7 +110,7 @@ export function ReceiptCapture({
       // el OCR nativo agrupa por bloques: se rehacen las filas (etiqueta e importe juntos)
       text = usesNativeOcr() && r.lines.length ? linesToRows(r.lines) : r.text;
       const spots = amountSpots(r.lines);
-      if (spots.length) setPhoto({ uri: `data:image/jpeg;base64,${picked.base64}`, aspect: picked.ocr.height / picked.ocr.width, spots });
+      if (r.lines.length) setPhoto({ uri: `data:image/jpeg;base64,${picked.base64}`, aspect: picked.ocr.height / picked.ocr.width, spots, lines: r.lines });
     } else text = await recognizeText({ kind: picked.kind, base64: picked.base64 }, setStage);
     return parseReceiptText(text, {
       today: localDay(new Date()),
@@ -154,6 +156,12 @@ export function ReceiptCapture({
         return;
       }
       const fields = toReceiptFields(reading, store.all('categories'), store.all('merchants'));
+      // el total deducido también se puede tocar, aunque el lector no lo viera en la foto
+      setPhoto((p) => {
+        if (!p) return p;
+        const spots = withTotalSpot(p.spots, p.lines, fields.amount);
+        return spots.length ? { ...p, spots } : null;
+      });
       onRead({ fields, file, source, note });
       setStatus('done');
       const doubts = (reading.doubts ?? []).filter((d) => d !== 'total' || fields.amount != null);
@@ -217,12 +225,12 @@ export function ReceiptCapture({
           {t('La app lee en tu dispositivo el importe, la fecha y el comercio. Después puedes revisarlos y corregirlos.')}
         </Muted>
       )}
-      {photo && onAmount && status !== 'reading' ? (
+      {photo?.spots.length && onAmount && status !== 'reading' ? (
         <View style={{ marginTop: 8, alignItems: 'flex-start' }}>
           <Button small kind="secondary" icon="pointer" title={t('Elegir el total en la foto')} onPress={() => setPicking(true)} />
         </View>
       ) : null}
-      {photo && picking ? (
+      {photo?.spots.length && picking ? (
         <AmountPicker
           photo={photo}
           onClose={() => setPicking(false)}
