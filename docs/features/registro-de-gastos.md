@@ -10,7 +10,7 @@ o se puede completar después.
 | Campo | Detalle |
 | --- | --- |
 | Nombre | Lo principal en las listas. Autocompleta con nombres usados antes. A su izquierda está el ícono de la categoría elegida. |
-| Importe | Los **reembolsos** se anotan como importes negativos. |
+| Importe | Los **reembolsos** se anotan como importes negativos y se pueden vincular al gasto que devuelven (ver abajo). |
 | Moneda | Selector con banderas. Ver [Varias monedas](monedas.md). |
 | Categoría | Se elige pulsando el ícono junto al nombre, que despliega la lista. Ver [Categorías](categorias.md). Se propone la última usada con el mismo comercio. |
 | Comercio | Con autocompletado. Las variantes del mismo comercio ("MERCADONA 1234", "Mercadona") se agrupan. |
@@ -21,6 +21,24 @@ o se puede completar después.
 | Etiquetas | Libres, como `#deducible #trabajo`. Ver [Etiquetas](etiquetas.md). |
 
 Los gastos también pueden llegar de un extracto del banco, ya categorizados. Ver [Bancos y tarjetas](bancos-y-tarjetas.md).
+
+## Reembolsos
+
+Al marcar **Es un reembolso o devolución**, el formulario pide qué gasto devuelve: propone primero los del mismo
+comercio y por el mismo importe, de hasta un año antes, y si hay uno evidente lo sugiere con un toque. Al vincularlo,
+el reembolso toma la categoría y el evento del original si aún no tenía.
+
+Un reembolso vinculado **no cuenta en el mes en que entró**: se descuenta del gasto original, que pasa a contar solo
+lo que de verdad costó, en su fecha, su categoría y su evento (si se devolvió todo, deja de contar). Así se calculan
+el total del mes, el análisis, la comparación con el mes anterior, los balances, las tendencias, la proyección, los
+presupuestos y el informe mensual. En la lista, los dos se siguen viendo tal como ocurrieron: el reembolso lleva el
+ícono ↩ con la fecha del gasto que devuelve, y el original, el mismo ícono. Si el reembolso es en otra moneda, se
+compara en la moneda principal; mientras falte el tipo de cambio, cuenta en su fecha. Sin vincular, un reembolso
+cuenta en su propia fecha, como antes.
+
+Al importar un extracto, un abono por el importe exacto de una compra anterior del mismo comercio se vincula solo.
+
+El vínculo viaja cifrado dentro del gasto, así que no requiere migración.
 
 ## Plantillas
 

@@ -1,5 +1,6 @@
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
+import * as Clipboard from 'expo-clipboard';
+import { useCallback, useEffect, useState } from 'react';
 import { Platform, Pressable, Share, View } from 'react-native';
 import { Text } from '../../components/Text';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
@@ -23,6 +24,7 @@ import { useAutosave, type SaveResult } from '../../lib/autosave';
 import { restoreExpense, trashExpense } from '../../lib/trash';
 import { fs } from '../../lib/theme';
 import { Icon, InlineIcon } from '../../components/Icon';
+import { userError } from '../../lib/userError';
 
 /**
  * Enlace de invitación a la versión web (el código va tras "#" y no llega al servidor).
@@ -48,6 +50,14 @@ export default function GroupScreen() {
   const [editing, setEditing] = useState(false);
   // una confirmación pendiente («Confirmar: salir del grupo») no sobrevive a salir de la pantalla
   useFocusEffect(useCallback(() => () => setConfirm(null), []));
+  const [copied, setCopied] = useState(false);
+
+  // «Copiado» se queda un momento en el botón y luego vuelve a «Copiar código»
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
 
   if (!group)
     return (
@@ -62,7 +72,7 @@ export default function GroupScreen() {
     try {
       await fn();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(userError(e));
     } finally {
       setBusy(false);
     }
@@ -126,6 +136,11 @@ export default function GroupScreen() {
       else void nav?.clipboard?.writeText(message).catch(() => undefined);
     } else void Share.share({ message });
   };
+
+  const copyCode = (code: string) =>
+    void Clipboard.setStringAsync(code)
+      .then(() => setCopied(true))
+      .catch(() => setError(t('No se pudo copiar el código.')));
 
   return (
     <Screen>
@@ -259,9 +274,52 @@ export default function GroupScreen() {
         {invite ? (
           <View>
             <Label>{t('Código de invitación')}</Label>
-            <Text selectable style={{ fontSize: fs.lg, fontWeight: '700', color: colors.text, letterSpacing: 1, marginBottom: 8 }}>
-              {invite}
-            </Text>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 8,
+                backgroundColor: colors.bg,
+                borderColor: colors.border,
+                borderWidth: 1,
+                borderRadius: 10,
+                paddingVertical: 10,
+                paddingLeft: 14,
+                paddingRight: 8,
+                marginBottom: 8,
+              }}
+            >
+              <Text
+                selectable
+                style={{
+                  flex: 1,
+                  fontSize: fs.lg,
+                  fontWeight: '700',
+                  color: colors.text,
+                  letterSpacing: 1,
+                  fontFamily: Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' }),
+                }}
+              >
+                {invite}
+              </Text>
+              {copied ? <Text style={{ fontSize: fs.sm, color: colors.ok }}>{t('Copiado')}</Text> : null}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={copied ? t('Copiado') : t('Copiar código')}
+                onPress={() => copyCode(invite)}
+                hitSlop={6}
+                style={({ pressed }) => ({
+                  padding: 7,
+                  borderRadius: 8,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  backgroundColor: colors.card,
+                  opacity: pressed ? 0.6 : 1,
+                })}
+              >
+                <Icon name={copied ? 'check' : 'copy'} size={18} color={copied ? colors.ok : colors.muted} />
+              </Pressable>
+            </View>
             <Muted style={{ marginBottom: 8 }}>{t('Quien lo tenga puede entrar en el grupo durante 14 días. Envíalo solo a quien quieras invitar.')}</Muted>
             <Row style={{ flexWrap: 'wrap' }}>
               <Button small title={t('Compartir invitación')} onPress={() => share(invite)} />
@@ -385,7 +443,7 @@ function EditGroup({ group, onDone, onSaved }: { group: GroupInfo; onDone: () =>
       setError(null);
       return true;
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(userError(e));
       return false;
     }
   };

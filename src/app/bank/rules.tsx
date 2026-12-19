@@ -136,7 +136,8 @@ function RuleForm({ rule, onDone }: { rule?: BankRule; onDone: () => void }) {
             }}
           />
         ) : null}
-        {ruleId ? (
+        {/* una regla creada aquí ya se quita con «Descartar regla» */}
+        {ruleId && original ? (
           <Button
             kind="danger"
             title={t('Borrar')}

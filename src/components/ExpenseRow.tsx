@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 import { Text } from './Text';
 import { HintText } from './Hint';
 import { CategoryBadge, Icon, InlineIcon, type IconName } from './Icon';
-import { formatShortDay, localDay, localTime } from '../lib/dates';
+import { formatDay, formatShortDay, localDay, localTime } from '../lib/dates';
 import { effectiveListFields, isBankDescriptor, type ListField } from '../lib/listFields';
 import { flagFor } from '../lib/places';
 import { store } from '../lib/db';
@@ -16,6 +16,7 @@ import type { Expense } from '../lib/types';
 import { colors } from './ui';
 import { categoryName, t } from '../lib/i18n';
 import { fs, onColor, tabularNums } from '../lib/theme';
+import { localExpensePlace } from '../lib/placeNames';
 
 interface Seg {
   text: string;
@@ -34,6 +35,37 @@ function segContent(s: Seg) {
       {s.text ? ` ${s.text}` : ''}
     </>
   );
+}
+
+/** Gastos con algún reembolso vinculado; se recalcula solo cuando cambian los datos. */
+let refunded: { version: number; ids: Set<string> } | null = null;
+function refundedIds(): Set<string> {
+  const version = store.getVersion();
+  if (refunded?.version !== version) {
+    const ids = new Set<string>();
+    for (const r of store.map('expenses').values()) if (r.refund_of && !r.deleted_at && r.amount < 0) ids.add(r.refund_of);
+    refunded = { version, ids };
+  }
+  return refunded.ids;
+}
+
+/** Reembolso vinculado (cuenta en el gasto que devuelve) o gasto con reembolsos. */
+function refundSegs(e: Expense): Seg[] {
+  if (e.amount < 0 && e.refund_of) {
+    const o = store.get('expenses', e.refund_of);
+    if (!o || o.deleted_at) return [];
+    const name = o.name || store.get('merchants', o.merchant_id)?.name || o.merchant_name || t('Gasto');
+    return [
+      {
+        icon: 'undo',
+        text: formatShortDay(localDay(o.spent_at)),
+        hint: t('Devuelve «{name}» del {day}: no cuenta aquí, se descuenta de ese gasto.', { name, day: formatDay(localDay(o.spent_at)) }),
+      },
+    ];
+  }
+  if (e.amount > 0 && refundedIds().has(e.id))
+    return [{ icon: 'undo', text: '', hint: t('Tiene reembolsos: cuenta solo lo que queda.') }];
+  return [];
 }
 
 export function ExpenseRow({
@@ -71,7 +103,7 @@ export function ExpenseRow({
   const fields = effectiveListFields(store.settings.listFields, store.settings.listFieldsVersion).filter(
     (f) => !hide.includes(f) && (showEvent || f !== 'event'),
   );
-  const place = [e.city, e.city ? null : e.region, e.country && !e.city ? e.country : null].filter(Boolean).join(', ');
+  const place = localExpensePlace(e, false);
   const n = spreadDays(e);
   // los datos que se muestran como íconos llevan una explicación al tocarlos
   const parts: Record<ListField, Seg | null> = {
@@ -99,6 +131,7 @@ export function ExpenseRow({
     ...fields.map((f) => parts[f]).filter((x): x is Seg => !!x),
     ...(e.receipt_id ? [{ icon: 'receipt' as const, text: '', hint: t('Con recibo') }] : []),
     ...(e.recurring_id ? [{ icon: 'repeat' as const, text: '', hint: t('Gasto recurrente') }] : []),
+    ...refundSegs(e),
   ];
   // pendiente en el banco: más claro, como algo que aún no es del todo real
   const faded = e.pending ? { opacity: 0.5 } : null;

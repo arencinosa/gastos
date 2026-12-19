@@ -9,6 +9,7 @@ import { Donut, sliceColors, slicesOf } from '../../components/Analysis';
 import { GoalsSummary } from '../../components/Goals';
 import { BarRow, Card, colors, Muted, Row, Screen, styles } from '../../components/ui';
 import {
+  cityGroups,
   computeBalance,
   dailyAverage,
   DIMENSION_LABELS,
@@ -90,7 +91,7 @@ export default function BalancesScreen() {
     // para incluir reservas previas y pagos posteriores.
     const range = eventId ? {} : periodRange(period, from, to);
     const filter: BalanceFilter = { ...range, eventId, categoryId, scope, excludeEvents: excludedEventIds(store.all('events')) };
-    const lookups = { categories: store.map('categories'), merchants: store.map('merchants'), events: store.map('events') };
+    const lookups = { categories: store.map('categories'), merchants: store.map('merchants'), events: store.map('events'), cities: cityGroups(store.all('expenses'), store.all('events')) };
     return { result: computeBalance(store.all('expenses'), dim, lookups, filter, scopeValue(scope, myBase)), range };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v, period, from, to, eventId, categoryId, dim, scopeKey]);

@@ -16,6 +16,7 @@ import { supabase } from '../../lib/supabase';
 import { t } from '../../lib/i18n';
 import { fs } from '../../lib/theme';
 import { InlineIcon } from '../../components/Icon';
+import { userError } from '../../lib/userError';
 
 export default function GroupsScreen() {
   useScreenStoreVersion();
@@ -55,7 +56,7 @@ export default function GroupsScreen() {
       setCreating(false);
       router.push(`/group/${id}`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(userError(e));
     } finally {
       setBusy(null);
     }
@@ -70,7 +71,7 @@ export default function GroupsScreen() {
       setCode('');
       router.push(`/group/${id}`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(userError(e));
     } finally {
       setBusy(null);
     }

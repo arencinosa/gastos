@@ -51,7 +51,7 @@ Cada funcionalidad tiene su propio documento:
 | --- | --- |
 | [Registro de gastos](docs/features/registro-de-gastos.md) | Alta rápida con autocompletado, comercios, lugar automático, reembolsos, plantillas para gastos que se repiten, gastos repartidos en varios días y fuera del promedio, papelera para recuperar borrados |
 | [Gastos recurrentes](docs/features/gastos-recurrentes.md) | Alquiler, suscripciones y cuotas que se anotan solos cada semana, mes o año, con pausa, fecha de fin y cambios a las próximas repeticiones |
-| [Captura de recibos](docs/features/recibos.md) | Foto, PDF o correo leídos en el dispositivo, recibo cifrado junto al gasto, comercios normalizados y duplicados |
+| [Captura de recibos](docs/features/recibos.md) | Foto, PDF o correo leídos en el dispositivo, lotes de recibos escaneados a una carpeta o al correo, recibo cifrado junto al gasto, comercios normalizados y duplicados |
 | [Varias monedas](docs/features/monedas.md) | Moneda original y conversión a la principal con el tipo de cambio de la fecha |
 | [Etiquetas](docs/features/etiquetas.md) | Etiquetas libres como `#deducible`, para filtrar la lista, buscar y exportar |
 | [Categorías](docs/features/categorias.md) | Categorías de gasto e ingreso con íconos, editables y aprendidas por comercio |
@@ -173,6 +173,12 @@ CI (`.github/workflows/ci.yml`) ejecuta en cada pull request y en `main`: `npm c
 
 La app se distribuye sin tiendas: una web estática (que en iPhone se instala con "Añadir a pantalla de inicio") y
 un APK de Android.
+
+### Migraciones nuevas
+
+Créalas con `npm run migracion -- <nombre>`, que les da una versión que no choca con la de otras ramas, y sigue
+las reglas de [CLAUDE.md](CLAUDE.md): en una rama, solo añadir; nunca tocar una ya fusionada. La CI rechaza un PR
+con versiones repetidas o anteriores a la última de `main`.
 
 ### Antes de publicar
 
