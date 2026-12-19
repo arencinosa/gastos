@@ -5,8 +5,9 @@ web-build/
 *.log
 .env
 .env.local
-ios/
-android/
+# Carpetas nativas que genera «expo prebuild» (solo las de la raíz: modules/*/android e ios sí se suben)
+/ios/
+/android/
 coverage/
 
 # APK generados con eas build --local
