@@ -11,7 +11,7 @@ import { ReceiptCapture, ReceiptViewer, type PendingReceipt, type ReceiptResult 
 import { draftFromSplit, splitFromDraft, SplitEditor, type SplitDraft } from '../../components/SplitEditor';
 import { showUndo } from '../../components/Hint';
 import { Button, Card, Chip, ChipRow, colors, Field, Label, Muted, Row, Screen, styles } from '../../components/ui';
-import { addDays, combineLocal, formatDay, formatRange, isValidDay, isValidTime, localDay, localTime } from '../../lib/dates';
+import { addDays, combineLocal, formatDay, formatMonth, formatRange, isValidDay, isValidTime, localDay, localMonth, localTime } from '../../lib/dates';
 import { newId, store, useScreenStoreVersion } from '../../lib/db';
 import { placeFields, placeKey, placeLabel, placeOf, placesOnDay, samePlace, suggestEvent, suggestPlace } from '../../lib/events';
 import { fetchRate, fxKey } from '../../lib/fx';
@@ -21,6 +21,7 @@ import { photoBase64, savePhoto } from '../../lib/photos';
 import { usePhotoCleanup } from '../../lib/photoCleanup';
 import { formatTags, parseTags, tagKey, tagsInUse, toggleTagText } from '../../lib/tags';
 import { findDuplicates } from '../../lib/receipts';
+import { obviousOriginal, refundCandidates, refundsOf } from '../../lib/refunds';
 import { amountInput, formatMoney, parseAmount, toBase } from '../../lib/money';
 import { flagFor, geocodeAddress } from '../../lib/places';
 import { mapsUrl } from '../../lib/maps';
@@ -99,6 +100,8 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
   const [nameFocused, setNameFocused] = useState(false);
   const [amount, setAmount] = useState(existing ? amountInput(Math.abs(existing.amount)) : '');
   const [isRefund, setIsRefund] = useState(existing ? existing.amount < 0 : false);
+  // reembolso: el gasto que devuelve (no cuenta en su mes, se descuenta de ese)
+  const [refundOf, setRefundOf] = useState<string | null>(existing?.refund_of ?? null);
   const [chosenCurrency, setChosenCurrency] = useState<string | null>(existing?.currency ?? null);
   const [categoryId, setCategoryId] = useState<string | null>(existing?.category_id ?? null);
   // la lista de categorías se abre al pulsar el ícono junto al nombre
@@ -449,6 +452,38 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signed, day, time, currency, merchant, name, note, isNew, scanned, existing?.id, version]);
 
+  // Reembolso: gastos que puede estar devolviendo, y el evidente (mismo comercio e importe) para proponerlo.
+  const merchantOf = (e: Expense) => store.get('merchants', e.merchant_id)?.name ?? e.merchant_name ?? null;
+  const refundChoices = useMemo(() => {
+    if (!isRefund || !isValidDay(day)) return [];
+    const draft = { id: existing?.id, amount: signed ?? 0, currency, spent_at: combineLocal(day, isValidTime(time) ? time : '12:00'), merchant, name, category_id: categoryId };
+    const list = refundCandidates(draft, store.all('expenses'), merchantOf);
+    const linked = refundOf ? store.get('expenses', refundOf) : undefined;
+    // el ya vinculado se ve aunque no esté entre los propuestos
+    return linked && !list.some((e) => e.id === linked.id) ? [linked, ...list] : list;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isRefund, day, time, signed, currency, merchant, name, categoryId, refundOf, existing?.id, version]);
+  const refundGuess = useMemo(() => {
+    if (!isRefund || refundOf || signed == null || !isValidDay(day)) return null;
+    return obviousOriginal({ id: existing?.id, amount: signed, currency, spent_at: combineLocal(day, '23:59'), merchant, name }, store.all('expenses'), merchantOf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isRefund, refundOf, signed, currency, day, merchant, name, existing?.id, version]);
+  const refundedBy = existing && existing.amount > 0 ? refundsOf(existing.id, store.all('expenses')) : [];
+  const linkedTo = isRefund && refundOf ? store.get('expenses', refundOf) : undefined;
+  const expenseLabel = (e: Expense) =>
+    `${e.name || merchantOf(e) || t('Gasto')} · ${formatMoney(e.amount, e.currency)} · ${formatDay(localDay(e.spent_at))}`;
+  /** Vincula el reembolso a su gasto: si aún no tiene categoría ni evento, toma los del original. */
+  const linkRefund = (id: string | null) => {
+    setRefundOf(id);
+    const o = id ? store.get('expenses', id) : undefined;
+    if (!o) return;
+    if (!categoryId && o.category_id) setCategoryId(o.category_id);
+    if (!eventId && o.event_id) {
+      setEventTouched(true);
+      setEventId(o.event_id);
+    }
+  };
+
   const spreadN = Math.min(Math.max(Math.floor(Number(spreadText)) || 1, 1), 366);
   const spreadEnd = isValidDay(day) ? addDays(day, spreadN - 1) : null;
   /** Guarda el gasto (lo crea la primera vez). Se llama solo, un momento después de cada cambio. */
@@ -580,6 +615,7 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
       receipt_mime: finalReceiptId ? receiptMime : null,
       spread_days: spread && spreadN > 1 ? spreadN : null,
       exclude_from_average: noAverage || null,
+      refund_of: isRefund ? refundOf : null,
       ...sharedFields,
     };
     const series = store.get('recurring', existing?.recurring_id);
@@ -625,7 +661,7 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
 
   // Todo lo que se guarda: al cambiar algo, se guarda solo tras un momento.
   const formKey = JSON.stringify([
-    name, amount, isRefund, currency, rateText, categoryId, merchant, day, time, eventId, note, tagsText,
+    name, amount, isRefund, refundOf, currency, rateText, categoryId, merchant, day, time, eventId, note, tagsText,
     spread, spreadText, noAverage, place, groupId, paidBy, draft, receiptId, !!pendingReceipt, receiptMime, source, repeat, applyToSeries,
   ]);
   // mientras se escribe el comercio no se guarda (se crearía un comercio por cada letra)
@@ -672,7 +708,7 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
       const seriesNow = seriesBefore && store.get('recurring', seriesBefore.id);
       if (seriesBefore && seriesNow && JSON.stringify([seriesNow.template, seriesNow.time]) !== JSON.stringify([seriesBefore.template, seriesBefore.time]))
         store.update('recurring', seriesBefore.id, { template: seriesBefore.template, time: seriesBefore.time });
-      store.update('expenses', original.id, original);
+      store.update('expenses', original.id, { refund_of: null, ...original });
       onReverted();
     } else {
       if (id) {
@@ -926,6 +962,40 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
           <Switch value={isRefund} onValueChange={setIsRefund} />
           <Text style={{ color: colors.text }}>{t('Es un reembolso o devolución')}</Text>
         </Row>
+        {isRefund ? (
+          <View style={{ marginTop: 10 }}>
+            <SelectField
+              label={t('Devuelve el gasto')}
+              value={refundOf}
+              noneLabel={t('Ninguno')}
+              options={refundChoices.map((e) => ({
+                value: e.id,
+                label: expenseLabel(e),
+                emoji: store.get('categories', e.category_id)?.icon ?? e.category_snapshot?.icon ?? null,
+                color: store.get('categories', e.category_id)?.color ?? e.category_snapshot?.color ?? null,
+              }))}
+              onChange={linkRefund}
+            />
+            {refundGuess ? (
+              <Pressable onPress={() => linkRefund(refundGuess.id)}>
+                <Text style={{ color: colors.primary, marginBottom: 4 }}>
+                  {t('¿Devuelve «{name}» del {day}? Toca para vincularlo.', { name: refundGuess.name || merchantOf(refundGuess) || t('Gasto'), day: formatDay(localDay(refundGuess.spent_at)) })}
+                </Text>
+              </Pressable>
+            ) : null}
+            <Muted>
+              {linkedTo
+                ? t('No cuenta en el mes en que entró: se descuenta de ese gasto, en su mes ({month}).', { month: formatMonth(localMonth(linkedTo.spent_at)) })
+                : t('Sin vincular, cuenta en su propia fecha. Vincúlalo al gasto que devuelve para que se descuente de él, en su mes.')}
+            </Muted>
+          </View>
+        ) : refundedBy.length ? (
+          <Muted style={{ marginTop: 8 }}>
+            {t('Reembolsado: {list}. Cuenta solo lo que queda.', {
+              list: refundedBy.map((r) => `${formatMoney(r.amount, r.currency)} (${formatDay(localDay(r.spent_at))})`).join(', '),
+            })}
+          </Muted>
+        ) : null}
         {currency !== base ? (
           <View style={{ marginTop: 12 }}>
             <Row>
