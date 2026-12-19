@@ -28,8 +28,8 @@ el formulario; tú los revisas antes de guardar.
 Todo se lee **en el dispositivo**, gratis y sin cuentas: el recibo no sale de tu móvil u ordenador.
 
 - En el APK, el texto de las fotos se saca con el OCR del teléfono: [ML Kit](https://developers.google.com/ml-kit/vision/text-recognition/v2)
-  en Android (el modelo lo descarga Google Play Services, no va dentro del APK) y Apple Vision en iOS. Tarda menos
-  de un segundo y no necesita conexión.
+  en Android (el modelo lo descarga Google Play Services al instalar la app, no va dentro del APK) y Apple Vision en
+  iOS. Tarda menos de un segundo y no necesita conexión. Si el modelo aún no está, se lee con Tesseract.
 - En la web y en Expo Go se usa [Tesseract](https://github.com/naptha/tesseract.js) (inglés, francés y español).
   Los PDF se leen con [pdf.js](https://mozilla.github.io/pdf.js/); si el PDF es escaneado, también con OCR.
 - Cada línea leída lleva su posición en la foto. Con ella se rehacen las filas del recibo (el OCR del teléfono
@@ -119,7 +119,8 @@ impresora sin configurar nada en Gastos: la app del escáner hace el escaneo y G
 ## Código
 
 - Lectura en el dispositivo: `src/lib/ocr.ts` (elige el lector), `modules/receipt-ocr` (módulo nativo: ML Kit en
-  Android, Apple Vision en iOS), `src/lib/nativeOcr.ts` (OCR y escáner nativos), `src/lib/ocrEngine.ts` (página con
+  `android/src/main/java/expo/modules/receiptocr/ReceiptOcrModule.kt`, Apple Vision en `ios/ReceiptOcrModule.swift`;
+  el `.gitignore` solo ignora las carpetas `android/` e `ios/` de la raíz, que genera `expo prebuild`), `src/lib/nativeOcr.ts` (OCR y escáner nativos), `src/lib/ocrEngine.ts` (página con
   Tesseract y pdf.js), `src/components/OcrHost.tsx` (WebView oculta), `src/lib/receiptLayout.ts` (filas e importes
   por posición) y `src/lib/receiptText.ts` (reglas y datos dudosos)
 - Validación, comercios y correos: `src/lib/receipts.ts`; duplicados: `src/lib/duplicates.ts`; archivos: `src/lib/receiptFiles.ts`
