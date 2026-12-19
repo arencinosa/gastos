@@ -737,7 +737,7 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
         </Card>
       ) : null}
       {isNew ? (
-        <ReceiptCapture onRead={applyReceipt} onAmount={(n) => setAmount(amountInput(n))} onStart={() => setScanned(false)} autoCamera={params.scan === 'camera'} countryCode={place.country_code} />
+        <ReceiptCapture onRead={applyReceipt} onAmount={(n) => setAmount(amountInput(n))} onStart={() => setScanned(false)} autoCamera={params.scan === 'camera'} countryCode={place.country_code} compact />
       ) : null}
       {templates.length ? (
         <Card>
