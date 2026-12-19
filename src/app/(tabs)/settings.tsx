@@ -273,7 +273,7 @@ export default function SettingsScreen() {
             {Constants.expoConfig?.version ?? '—'}
           </Text>
         </Row>
-        <Muted style={{ marginTop: 4 }}>{t('Fecha y hora en que se publicó esta versión de la app.')}</Muted>
+        <Muted style={{ marginTop: 4 }}>{t('Fecha y hora (UTC) en que se publicó esta versión de la app y commit del que sale.')}</Muted>
       </Card>
     </Screen>
   );

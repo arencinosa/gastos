@@ -893,7 +893,7 @@ export const FR: Record<string, string> = {
   "Papelera": "Corbeille",
   "Acerca de": "À propos",
   "Versión": "Version",
-  "Fecha y hora en que se publicó esta versión de la app.": "Date et heure de publication de cette version de l’app.",
+  "Fecha y hora (UTC) en que se publicó esta versión de la app y commit del que sale.": "Date et heure (UTC) de publication de cette version de l’app, et commit d’origine.",
   "{name}: presupuesto del mes alcanzado": "{name} : budget du mois atteint",
   "{name}: {p} % del presupuesto del mes": "{name} : {p} % du budget du mois",
   "Este mes llevas {x} de {y} ({z} por encima).": "Ce mois-ci, vous avez dépensé {x} sur {y} ({z} de plus).",
