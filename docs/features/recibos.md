@@ -31,6 +31,8 @@ Todo se lee **en el dispositivo**, gratis y sin cuentas: el recibo no sale de tu
   iOS. Tarda menos de un segundo y no necesita conexión. Si el modelo aún no está, se lee con Tesseract.
 - En la web y en Expo Go se usa [Tesseract](https://github.com/naptha/tesseract.js) (inglés, francés y español).
   Los PDF se leen con [pdf.js](https://mozilla.github.io/pdf.js/); si el PDF es escaneado, también con OCR.
+- En el APK (y en iOS) la foto se lee dos veces, tal cual y en negativo, para no perder lo que va en blanco sobre
+  negro (el total de Costco, por ejemplo). De la segunda lectura solo se añaden las líneas nuevas.
 - Cada línea leída lleva su posición en la foto. Con ella se rehacen las filas del recibo (el OCR del teléfono
   suele dar las etiquetas en una columna y los importes en otra) para que cada importe quede junto a su etiqueta.
 - La foto se lee a buena resolución (hasta 2400 px de lado) y se guarda una copia más pequeña con el gasto.
