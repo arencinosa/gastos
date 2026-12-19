@@ -57,7 +57,10 @@ export function ReceiptCapture({
   onStart,
   autoCamera,
   countryCode,
+  onBatch,
 }: {
+  /** Enlace a la importación de varios recibos escaneados (solo al crear un gasto). */
+  onBatch?: () => void;
   onRead: (r: ReceiptResult) => void;
   /** El usuario tocó un importe en la foto: es el total. */
   onAmount?: (amount: number) => void;
@@ -174,6 +177,11 @@ export function ReceiptCapture({
           <Button small kind="secondary" icon="fileText" title={t('PDF o correo')} onPress={() => void handle(() => pickReceiptDocument(!usesNativeOcr()))} />
         </Row>
       )}
+      {status !== 'reading' && onBatch ? (
+        <Pressable accessibilityRole="link" onPress={onBatch} style={{ marginTop: 8 }}>
+          <Text style={{ color: colors.primary }}>{t('¿Muchos recibos escaneados? Impórtalos de una vez')}</Text>
+        </Pressable>
+      ) : null}
       {message ? (
         <Text style={{ marginTop: 8, color: status === 'error' ? colors.danger : colors.text }}>{message}</Text>
       ) : (
