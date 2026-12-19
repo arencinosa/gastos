@@ -22,7 +22,8 @@ import { usePhotoCleanup } from '../../lib/photoCleanup';
 import { formatTags, parseTags, tagKey, tagsInUse, toggleTagText } from '../../lib/tags';
 import { findDuplicates } from '../../lib/receipts';
 import { amountInput, formatMoney, parseAmount, toBase } from '../../lib/money';
-import { flagFor, geocodeAddress } from '../../lib/places';
+import { flagFor, geocodeAddress, merchantAt } from '../../lib/places';
+import { addressKey } from '../../lib/receiptText';
 import { parentHref } from '../../lib/nav';
 import { resolveCountryCode } from '../../lib/countries';
 import { currencyForCountry, proposedCurrency } from '../../lib/currencies';
@@ -119,6 +120,8 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
   });
   // dirección del recibo que se está situando en el mapa (para no pisar un lugar elegido después)
   const geocoding = useRef<string | null>(null);
+  /** Lo que el lector propuso como comercio y la dirección del recibo, para aprender de las correcciones al guardar. */
+  const receiptGuess = useRef<{ merchant: string | null; address: string | null; postalCode: string | null } | null>(null);
   const [placeOpen, setPlaceOpen] = useState(false);
   // En un gasto nuevo, mientras no se elija otro, el lugar sale del GPS o del evento.
   const [placeChosen, setPlaceChosen] = useState(!isNew);
@@ -346,7 +349,7 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
     if (m?.default_category_id && !categoryId) setCategoryId(m.default_category_id);
   };
 
-  const applyReceipt = ({ fields, file, source: src, note: subject }: ReceiptResult) => {
+  const applyReceipt = ({ fields, file, source: src, note: subject, text: readText }: ReceiptResult) => {
     if (file) {
       setPendingReceipt(file);
       setReceiptMime(file.mime);
@@ -354,6 +357,7 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
     setSource(src);
     if (subject && !note.trim()) setNote(subject);
     if (!fields) return;
+    receiptGuess.current = { merchant: fields.merchant, address: fields.address, postalCode: fields.postalCode };
     setScanned(true);
     setError(null);
     if (!isNew) {
@@ -401,6 +405,15 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
         geocoding.current = key;
         void geocodeAddress([fields.address, fields.postalCode, fields.city, country]).then((found) => {
           if (!found || geocoding.current !== key) return;
+          // qué comercio hay en esa dirección, si sale escrito en el recibo: confirma el leído y lo escribe bien
+          if (isNew && readText && found.latitude != null && found.longitude != null) {
+            const proposed = fields.merchant;
+            void merchantAt(found.latitude, found.longitude, readText.split('\n')).then((poi) => {
+              if (!poi || geocoding.current !== key) return;
+              setMerchant((m) => (m.trim() === (proposed ?? '').trim() ? poi : m));
+              if (receiptGuess.current) receiptGuess.current.merchant = poi;
+            });
+          }
           setChosenPlace((p) =>
             p.address === next.address && p.postal_code === next.postal_code
               ? {
@@ -517,6 +530,10 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
           default_category_id: categoryId,
         }).id;
       }
+      // aprender del recibo: la dirección de este comercio, para reconocerlo por ella la próxima vez
+      const guess = receiptGuess.current;
+      const addr = guess ? addressKey(guess.address, guess.postalCode) : null;
+      if (addr) learnFromReceipt(merchantId, [addr]);
     }
 
     const validRate = currency === base ? 1 : rate && rate > 0 ? rate : null;
@@ -1245,4 +1262,23 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
       ) : null}
     </Screen>
   );
+}
+
+/**
+ * Guarda en el comercio la dirección de un recibo, para reconocerlo la próxima
+ * vez por ella. Una dirección es de un solo comercio: si la tenía otro (un
+ * nombre a medio escribir mientras se guardaba solo, o un local que cambió de
+ * dueño), pasa a este.
+ */
+function learnFromReceipt(merchantId: string, aliases: string[]) {
+  const me = store.get('merchants', merchantId);
+  if (!me) return;
+  const mine = new Set(me.receipt_aliases ?? []);
+  const fresh = aliases.filter((a) => !mine.has(a));
+  if (!fresh.length) return;
+  for (const other of store.all('merchants')) {
+    if (other.id === merchantId || !other.receipt_aliases?.some((a) => fresh.includes(a))) continue;
+    store.update('merchants', other.id, { receipt_aliases: other.receipt_aliases.filter((a) => !fresh.includes(a)) });
+  }
+  store.update('merchants', merchantId, { receipt_aliases: [...mine, ...fresh] });
 }

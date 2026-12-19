@@ -16,7 +16,8 @@ el formulario; tú los revisas antes de guardar.
   postal), la **ciudad** y el **país**, y se sugiere la **categoría**. Si ya tienes un comercio equivalente, se usa el
   tuyo con su categoría.
 - La dirección del recibo se guarda con el gasto (cifrada) y se buscan sus coordenadas en OpenStreetMap, para poder
-  ver más adelante los gastos en un mapa. Solo se envía la dirección, nunca el importe ni otros datos.
+  ver más adelante los gastos en un mapa y para confirmar el comercio (ver [Cómo se lee](#cómo-se-lee)). Solo se
+  envía la dirección (y luego sus coordenadas), nunca el importe ni otros datos.
 - En el APK, **Cámara** abre el escáner de documentos del teléfono: encuentra los bordes del recibo, corrige la
   perspectiva, recorta y quita sombras antes de leerlo (en Expo Go y en la web se usa la cámara normal).
 - Si algo no cuadra (por ejemplo, el total no es el subtotal más los impuestos) o no se encuentra la fecha o el
@@ -42,9 +43,14 @@ Todo se lee **en el dispositivo**, gratis y sin cuentas: el recibo no sale de tu
   solo cuenta si no hay país ni «$» junto a los importes (el OCR a veces lee una «C» o un «$» como «€»).
 - La fecha se reconoce en muchos formatos: 2026-12-13, 13/12/2026, 12/13/26, 26/12/13, «13 déc. 2026»,
   «13-Dec-26», «Dec 13, 2026» y también sin año («13 DEC»).
-- El comercio, por orden: el remitente (correos), uno de tus comercios que salga en el recibo, la letra más grande de
-  la cabecera (el nombre o el logo), la línea que coincide con la web impresa (www.…), una cadena conocida y, si no,
-  la primera línea que parece un nombre.
+- El comercio, por orden: el remitente (correos), el comercio cuya dirección ya conoces (de un recibo anterior), uno
+  de tus comercios que salga en el recibo, la letra más grande de la cabecera (el nombre o el logo), la línea que
+  coincide con la web impresa (www.…), una cadena conocida y, si no, la primera línea que parece un nombre.
+- Cuando se encuentran las coordenadas de la dirección, se pregunta a OpenStreetMap (Overpass) qué comercios hay a
+  menos de 80 m. Si uno de ellos sale escrito en el recibo, se usa con su nombre bien escrito («CoSTCO» → «Costco»),
+  salvo que ya hayas cambiado el comercio. Solo se envían las coordenadas.
+- Al guardar un gasto leído de un recibo, su comercio recuerda la dirección del recibo (cifrada, con el comercio).
+  La próxima vez, un recibo con esa dirección se reconoce aunque el nombre no se lea.
 - Luego unas reglas buscan el total («Total», «Montant», «Importe»…, sin subtotales ni impuestos), la fecha en
   varios formatos, la hora, el comercio (las primeras líneas que no son dirección ni teléfono; en los correos, el
   remitente), la moneda y el país (códigos postales, TPS/TVQ, símbolos), y adivinan la categoría por palabras clave.

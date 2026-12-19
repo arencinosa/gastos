@@ -180,7 +180,7 @@ describe('comercio: detección por el propio recibo', () => {
     const { parseReceiptText } = await import('../receiptText');
     const r = parseReceiptText('Bienvenue\nCAISSE 3\nBOUL. ST-LAURENT #503\nMarche Jean Talon Fruits\nTOTAL 12,00', {
       ...hints,
-      knownMerchants: ['Metro', 'Marché Jean-Talon'],
+      knownMerchants: [{ name: 'Metro' }, { name: 'Marché Jean-Talon' }],
     });
     expect(r.merchant).toBe('Marché Jean-Talon');
   });
@@ -203,5 +203,38 @@ describe('comercio: detección por el propio recibo', () => {
     const { parseReceiptText } = await import('../receiptText');
     const r = parseReceiptText('Cafe Central\nBoulangerie Dupont\nTOTAL 5,00\nwww.boulangeriedupont.com\nPaiement Moneris', hints);
     expect(r.merchant).toBe('Boulangerie Dupont');
+  });
+});
+
+describe('comercio: dirección aprendida y OpenStreetMap', () => {
+  const hints = { today: '2026-12-19', baseCurrency: 'CAD', countryCode: 'CA' };
+  it('una dirección aprendida de otro recibo manda', async () => {
+    const { addressKey, parseReceiptText } = await import('../receiptText');
+    const text = 'Releue de transaction\n8425, rue Notre-Dame E\nMontreal QC H1L 3L1\nTOTAL 10,11';
+    const first = parseReceiptText(text, hints);
+    const key = addressKey(first.address, first.postal_code)!;
+    expect(key).toMatch(/^addr:/);
+    const r = parseReceiptText(text, { ...hints, knownMerchants: [{ name: 'Esso Couche-Tard', aliases: [key] }] });
+    expect(r.merchant).toBe('Esso Couche-Tard');
+  });
+
+  it('el comercio de OpenStreetMap que sale escrito en el recibo', async () => {
+    const { poiInReceipt } = await import('../places');
+    const lines = ['CoSTCO', 'WHOLESALE', '300 Rue Bridge', 'Montreal QC'];
+    expect(poiInReceipt(['Banque Nationale', 'Costco', 'Costco Gas'], lines)).toBe('Costco');
+    expect(poiInReceipt(['Couche-Tard', 'Esso'], ['ESSO COUCHETARD', '8425 rue Notre-Dame'])).toBe('Couche-Tard');
+    expect(poiInReceipt(['Tim Hortons'], lines)).toBeNull();
+  });
+
+  it('pregunta a Overpass solo por las coordenadas', async () => {
+    const { merchantAt } = await import('../places');
+    let body = '';
+    const fake = (async (_url: string, init?: RequestInit) => {
+      body = decodeURIComponent(String(init?.body));
+      return new Response(JSON.stringify({ elements: [{ tags: { name: 'Costco', shop: 'wholesale' } }] }));
+    }) as typeof fetch;
+    expect(await merchantAt(45.48, -73.55, ['COSTCO WHOLESALE'], fake)).toBe('Costco');
+    expect(body).toContain('around:80,45.480000,-73.550000');
+    expect(body).not.toMatch(/costco/i);
   });
 });

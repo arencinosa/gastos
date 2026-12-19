@@ -31,6 +31,8 @@ export interface ReceiptResult {
   source: 'receipt' | 'email';
   /** Texto para la nota (p. ej. asunto del correo). */
   note: string | null;
+  /** Lo que sacó el lector, línea a línea: para confirmar el comercio con lo que hay en la dirección. */
+  text?: string | null;
 }
 
 const utf8ToB64 = (s: string) => toB64(new TextEncoder().encode(s));
@@ -96,7 +98,7 @@ export function ReceiptCapture({
   const started = useRef(false);
 
   /** Lectura en el dispositivo: OCR o texto del PDF/correo, y reglas. */
-  const readOnDevice = async (picked: PickedReceipt): Promise<{ reading: ReceiptReading; file?: PendingReceipt }> => {
+  const readOnDevice = async (picked: PickedReceipt): Promise<{ reading: ReceiptReading; file?: PendingReceipt; text: string }> => {
     let file: PendingReceipt | undefined;
     let ocrLines: { text: string; box: { y: number; h: number } }[] | undefined;
     let text: string;
@@ -133,7 +135,7 @@ export function ReceiptCapture({
     } else text = await recognizeText({ kind: picked.kind, base64: picked.base64 }, setStage);
     setReadText(text);
     const reading = parseReceiptText(text, {
-      knownMerchants: store.all('merchants').map((m) => m.name),
+      knownMerchants: store.all('merchants').map((m) => ({ name: m.name, aliases: m.receipt_aliases })),
       ocrLines,
       today: localDay(new Date()),
       baseCurrency: store.settings.baseCurrency,
@@ -141,7 +143,7 @@ export function ReceiptCapture({
       from,
       subject,
     });
-    return { reading, file };
+    return { reading, file, text };
   };
 
   const handle = async (pick: () => Promise<PickedReceipt | null>) => {
@@ -174,7 +176,7 @@ export function ReceiptCapture({
         return;
       }
       const fields = toReceiptFields(reading, store.all('categories'), store.all('merchants'));
-      onRead({ fields, file, source, note });
+      onRead({ fields, file, source, note, text: read.text });
       setStatus('done');
       const doubts = (reading.doubts ?? []).filter((d) => d !== 'total' || fields.amount != null);
       setMessage(

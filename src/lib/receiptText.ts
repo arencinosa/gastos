@@ -15,8 +15,8 @@ export interface TextHints {
   /** Remitente y asunto, si viene de un correo. */
   from?: string | null;
   subject?: string | null;
-  /** Comercios que el usuario ya tiene: si uno sale en el recibo, es ese. */
-  knownMerchants?: string[];
+  /** Comercios que el usuario ya tiene (con lo aprendido de sus recibos): si uno sale en el recibo, es ese. */
+  knownMerchants?: { name: string; aliases?: string[] | null }[];
   /** Líneas leídas con su sitio en la foto (alto relativo): el nombre suele ser la letra más grande de arriba. */
   ocrLines?: { text: string; box: { y: number; h: number } }[];
 }
@@ -229,7 +229,9 @@ export function findStreet(lines: string[]): string | null {
       if (!CA_POSTAL.test(next) && !US_ZIP.test(next) && !new RegExp(`\\b(${CA_PROVINCES})\\b`, 'i').test(next)) continue;
     }
     // si la ciudad viene en la misma línea ("..., Montréal, QC"), solo la calle
-    const street = l.split(',')[0].trim();
+    // «8425, rue Notre-Dame»: la coma tras el número no separa la ciudad
+    const parts = l.split(',');
+    const street = (/\p{L}/u.test(parts[0]) ? parts[0] : `${parts[0]} ${parts[1] ?? ''}`).replace(/\s+/g, ' ').trim();
     if (street.length >= 5) return titleCase(street);
   }
   return null;
@@ -370,6 +372,18 @@ const BRANDS = new RegExp(
   'i',
 );
 
+/** Clave con la que se recuerda la dirección de un comercio: calle y código postal normalizados. */
+export function addressKey(street: string | null | undefined, postal: string | null | undefined): string | null {
+  if (!street || !postal) return null;
+  const key = normalizeMerchant(`${street} ${postal}`);
+  return key.length >= 8 ? `addr:${key}` : null;
+}
+
+function merchantAtAddress(street: string | null, postal: string | null, known: NonNullable<TextHints['knownMerchants']>): string | null {
+  const key = addressKey(street, postal);
+  return key ? (known.find((m) => m.aliases?.includes(key))?.name ?? null) : null;
+}
+
 /** ¿Puede esta línea ser el nombre del comercio? (no es dirección, teléfono, importe, saludo…) */
 function merchantLike(l: string): boolean {
   const letters = (l.match(/\p{L}/gu) ?? []).length;
@@ -380,9 +394,9 @@ function merchantLike(l: string): boolean {
 const tidyMerchant = (l: string) => l.replace(/[*=_~]+/g, ' ').replace(/\s+/g, ' ').trim();
 
 /** Uno de los comercios del usuario escrito en las primeras líneas («COSTCO WHOLESALE #503» → «Costco»). */
-function knownMerchantIn(lines: string[], known: string[]): string | null {
+function knownMerchantIn(lines: string[], known: NonNullable<TextHints['knownMerchants']>): string | null {
   const names = known
-    .map((name) => ({ name, norm: normalizeMerchant(name) }))
+    .flatMap((m) => [m.name, ...(m.aliases ?? []).filter((a) => !a.startsWith('addr:'))].map((n) => ({ name: m.name, norm: normalizeMerchant(n) })))
     .filter((m) => m.norm.length >= 4)
     .sort((a, b) => b.norm.length - a.norm.length); // el más largo primero: «Metro Plus» antes que «Metro»
   for (const l of lines.slice(0, 15)) {
@@ -522,7 +536,11 @@ export function parseReceiptText(raw: string, hints: TextHints): ReceiptReading 
   const frenchOrSpanish = words('montant|merci|re[çc]u|taxes?|gracias|importe|fecha|tps|tvq').test(all) && !words('thank you|receipt|amount').test(all);
   const preferDayFirst = frenchOrSpanish || !['US', 'CA'].includes(country ?? hints.countryCode ?? '');
   const total = findTotal(fixedLines);
-  const merchant = findMerchant(lines, hints);
+  const street = findStreet(text.split('\n').map((l) => l.trim()).filter(Boolean));
+  const postal = findPostalCode(all, country);
+  // un comercio cuya dirección ya se aprendió de otro recibo manda sobre lo que se deduce del texto
+  const byAddress = hints.knownMerchants?.length ? merchantAtAddress(street, postal, hints.knownMerchants) : null;
+  const merchant = byAddress ?? findMerchant(lines, hints);
   const date = findDate(all, hints.today, preferDayFirst);
   const doubts: ReadingDoubt[] = [];
   if (!total?.sure) doubts.push('total');
@@ -541,8 +559,8 @@ export function parseReceiptText(raw: string, hints: TextHints): ReceiptReading 
     country_code: country,
     city: findCity(lines, country),
     // sin cleanLine, que quitaría el número del final ("Calle Mayor 12")
-    address: findStreet(text.split('\n').map((l) => l.trim()).filter(Boolean)),
-    postal_code: findPostalCode(all, country),
+    address: street,
+    postal_code: postal,
     is_refund: findRefund(fixedLines, hints.subject),
     doubts,
   };
