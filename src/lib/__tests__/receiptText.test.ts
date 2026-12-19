@@ -307,3 +307,24 @@ describe('total ilegible', () => {
     expect(r.doubts ?? []).not.toContain('total');
   });
 });
+
+describe('país y código postal de Canadá', () => {
+  const costco = (cityLine: string) => `COSTCO\nWHOLESALE\nAnjou #1446\n9401 Blvd des sciences\n${cityLine}\nSOUS-TOTAL 363,52\n**** TOTAL 368,16`;
+
+  it('lee el código postal aunque el OCR cambie el 0 por una O', () => {
+    const r = parseReceiptText(costco('Anjou, QC H1J OA6'), { today: '2026-12-13', baseCurrency: 'EUR' });
+    expect(r.postal_code).toBe('H1J 0A6');
+    expect(r.country_code).toBe('CA');
+    expect(r.city).toBe('Anjou');
+  });
+
+  it('con «Ciudad, QC» sabe que es Canadá aunque el código postal no se lea', () => {
+    const r = parseReceiptText(costco('Anjou, QC HiJ 0Ab'), { today: '2026-12-13', baseCurrency: 'EUR' });
+    expect(r.country_code).toBe('CA');
+    expect(parseReceiptText(costco('Anjou, QC'), { today: '2026-12-13', baseCurrency: 'EUR' }).country_code).toBe('CA');
+  });
+
+  it('no toma por provincia un «ON» cualquiera', () => {
+    expect(parseReceiptText('SALMON ON SALE\nTOTAL 12,00', { today: '2026-12-13', baseCurrency: 'EUR' }).country_code).toBeNull();
+  });
+});

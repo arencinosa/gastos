@@ -187,6 +187,9 @@ export function localName(
 ): string {
   if (kind === 'country') return countryName(country_code, country ?? name) ?? name;
   const code = resolveCountryCode(country_code, country);
+  // Sin país ni coordenadas, el nombre es ambiguo («Anjou» está en Quebec y en
+  // Francia, y Nominatim puede dar un pueblo de China): se muestra tal cual.
+  if (!code && (latitude == null || longitude == null)) return name;
   const a = alias(kind, code, name);
   const id = data.aliases[a];
   const found = id ? data.names[id]?.[lang()] : undefined;

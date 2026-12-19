@@ -1,7 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { SelectField } from '../../components/SelectField';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, Switch, View } from 'react-native';
+import { Linking, Platform, Pressable, Switch, View } from 'react-native';
 import { Text, TextInput } from '../../components/Text';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { DateField } from '../../components/DateField';
@@ -23,6 +23,7 @@ import { formatTags, parseTags, tagKey, tagsInUse, toggleTagText } from '../../l
 import { findDuplicates } from '../../lib/receipts';
 import { amountInput, formatMoney, parseAmount, toBase } from '../../lib/money';
 import { flagFor, geocodeAddress } from '../../lib/places';
+import { mapsUrl } from '../../lib/maps';
 import { parentHref } from '../../lib/nav';
 import { resolveCountryCode } from '../../lib/countries';
 import { currencyForCountry, proposedCurrency } from '../../lib/currencies';
@@ -1203,13 +1204,35 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
             </Pressable>
           ) : null}
         </Pressable>
-        {place.address || place.postal_code ? (
-          <Muted style={{ marginTop: 6 }}>
-            <InlineIcon name="pin" size={13} />
-            {` ${[place.address, place.postal_code].filter(Boolean).join(', ')}`}
-            {place.latitude != null ? ` · ${t('en el mapa')}` : ''}
-          </Muted>
-        ) : null}
+        {place.address || place.postal_code ? (() => {
+          const address = [place.address, place.postal_code].filter(Boolean).join(', ');
+          // con coordenadas, el punto exacto; sin ellas, la app de mapas busca la dirección
+          const url = mapsUrl(
+            { latitude: place.latitude, longitude: place.longitude, label: [address, placeText].filter(Boolean).join(', ') },
+            Platform.OS,
+          );
+          const line = (
+            <Muted style={{ marginTop: 6 }}>
+              <InlineIcon name="pin" size={13} />
+              {` ${address}`}
+              {url ? (
+                <>
+                  {' · '}
+                  <Text style={{ color: colors.primary, textDecorationLine: 'underline' }}>{t('en el mapa')}</Text>
+                </>
+              ) : null}
+            </Muted>
+          );
+          return url ? (
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel={`${address}, ${t('Abrir en la app de mapas')}`}
+              onPress={() => { Linking.openURL(url).catch(() => {}); }}
+            >
+              {line}
+            </Pressable>
+          ) : line;
+        })() : null}
         {placeFromEvent && placeText ? (
           <Muted style={{ marginTop: 6 }}>{t('Según los lugares del evento en esta fecha.')}</Muted>
         ) : null}
