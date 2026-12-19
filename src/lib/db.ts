@@ -4,6 +4,8 @@ import { useIsFocused } from 'expo-router';
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { createRowPersistence } from './localDb';
 import { onLeave } from './leave';
+import { configurePlaceNames } from './placeNames';
+import { APP_HEADERS } from './places';
 import { LocalStore } from './store';
 import { getThemeVersion, subscribeTheme } from './theme';
 
@@ -12,6 +14,9 @@ export const store = new LocalStore(AsyncStorage, undefined, createRowPersistenc
 // Al pasar a segundo plano o cerrar la pestaña se escribe ya lo pendiente, sin esperar al guardado diferido.
 // Va en una microtarea para que antes guarden los formularios abiertos (ver useAutosave).
 onLeave(() => void Promise.resolve().then(() => store.flush()));
+
+// nombres de los lugares en el idioma de la app: al llegar, se vuelve a pintar
+void configurePlaceNames({ kv: AsyncStorage, headers: APP_HEADERS, onChange: () => store.refresh() });
 
 export const newId = (): string => randomUUID();
 

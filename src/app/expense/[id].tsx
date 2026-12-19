@@ -1,7 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { SelectField } from '../../components/SelectField';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, Switch, View } from 'react-native';
+import { Linking, Platform, Pressable, Switch, View } from 'react-native';
 import { Text, TextInput } from '../../components/Text';
 import { hasAutoRate } from '../../lib/currencies';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
@@ -12,9 +12,9 @@ import { ReceiptCapture, ReceiptViewer, type PendingReceipt, type ReceiptResult 
 import { draftFromSplit, splitFromDraft, SplitEditor, type SplitDraft } from '../../components/SplitEditor';
 import { showUndo } from '../../components/Hint';
 import { Button, Card, Chip, ChipRow, colors, Field, Label, Muted, Row, Screen, styles } from '../../components/ui';
-import { addDays, combineLocal, formatDay, formatRange, isValidDay, isValidTime, localDay, localTime } from '../../lib/dates';
+import { addDays, combineLocal, formatDay, formatMonth, formatRange, isValidDay, isValidTime, localDay, localMonth, localTime } from '../../lib/dates';
 import { newId, store, useScreenStoreVersion } from '../../lib/db';
-import { placeFields, placeKey, placeLabel, placeOf, placesOnDay, suggestEvent, suggestPlace } from '../../lib/events';
+import { placeFields, placeKey, placeLabel, placeOf, placesOnDay, samePlace, suggestEvent, suggestPlace } from '../../lib/events';
 import { fetchRate, fxKey } from '../../lib/fx';
 import { currentPlace } from '../../lib/location';
 import { normalizeMerchant } from '../../lib/merchants';
@@ -22,15 +22,19 @@ import { photoBase64, savePhoto } from '../../lib/photos';
 import { usePhotoCleanup } from '../../lib/photoCleanup';
 import { formatTags, parseTags, tagKey, tagsInUse, toggleTagText } from '../../lib/tags';
 import { findDuplicates } from '../../lib/receipts';
+import { obviousOriginal, refundCandidates, refundsOf } from '../../lib/refunds';
 import { amountInput, formatMoney, parseAmount, toBase } from '../../lib/money';
 import { flagFor, geocodeAddress } from '../../lib/places';
+import { mapsUrl } from '../../lib/maps';
 import { parentHref } from '../../lib/nav';
 import { resolveCountryCode } from '../../lib/countries';
+import { currencyForCountry, proposedCurrency } from '../../lib/currencies';
 import { validateSplit } from '../../lib/splits';
 import { fillMissingRates } from '../../lib/sync';
 import { findTemplate, markTemplateUsed, saveTemplate, sortTemplates, templateShare } from '../../lib/templates';
 import { frequencyLabel, generateRecurring, RECURRENCE_OPTIONS, templateFrom } from '../../lib/recurring';
 import { restoreExpense, trashExpense } from '../../lib/trash';
+import { dropPagesOf, hasMoreShared, sharedFor, sharedProgress, type SharedItem } from '../../lib/sharedReceipts';
 import type { Category, Expense, ExpenseTemplate, Place, RecurringFrequency } from '../../lib/types';
 import { categoryName, t } from '../../lib/i18n';
 import { fs } from '../../lib/theme';
@@ -39,6 +43,8 @@ import { IconButton } from '../../components/IconPicker';
 import { NewCategoryForm } from '../../components/NewCategory';
 import { AutosaveNote } from '../../components/AutosaveNote';
 import { useAutosave, type SaveResult } from '../../lib/autosave';
+import { localExpensePlace } from '../../lib/placeNames';
+import { userError } from '../../lib/userError';
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
@@ -69,13 +75,20 @@ const NO_PLACE: ExpensePlace = {
 /** Al deshacer los cambios, el formulario se vuelve a abrir desde cero con el gasto como estaba. */
 export default function ExpenseScreen() {
   const [round, setRound] = useState(0);
-  return <ExpenseForm key={round} onReverted={() => setRound((r) => r + 1)} />;
+  // cada recibo compartido de una tanda abre un formulario nuevo
+  const { shared } = useLocalSearchParams<{ shared?: string }>();
+  return <ExpenseForm key={`${round}-${shared ?? ''}`} onReverted={() => setRound((r) => r + 1)} />;
 }
 
 function ExpenseForm({ onReverted }: { onReverted: () => void }) {
   const version = useScreenStoreVersion();
-  const params = useLocalSearchParams<{ id: string; event?: string; group?: string; scan?: string; template?: string }>();
+  const params = useLocalSearchParams<{ id: string; event?: string; group?: string; scan?: string; template?: string; shared?: string }>();
   const isNew = params.id === 'new';
+  // recibo que llegó por el menú Compartir (HP Smart, Canon PRINT…) y cuál es de la tanda
+  const [sharedStart] = useState(() => (isNew && params.shared ? sharedFor(params.shared) : null));
+  const [sharedItem, setSharedItem] = useState<SharedItem | null>(sharedStart?.item ?? null);
+  const [sharedAt, setSharedAt] = useState(sharedStart?.at ?? null);
+  const [sharedPage, setSharedPage] = useState<{ page: number; pages: number; pdfUri: string } | null>(null);
   // un gasto nuevo se crea solo en cuanto tiene importe; desde ahí los cambios lo actualizan
   const createdId = useRef<string | null>(null);
   const [created, setCreated] = useState<string | null>(null);
@@ -88,6 +101,8 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
   const [nameFocused, setNameFocused] = useState(false);
   const [amount, setAmount] = useState(existing ? amountInput(Math.abs(existing.amount)) : '');
   const [isRefund, setIsRefund] = useState(existing ? existing.amount < 0 : false);
+  // reembolso: el gasto que devuelve (no cuenta en su mes, se descuenta de ese)
+  const [refundOf, setRefundOf] = useState<string | null>(existing?.refund_of ?? null);
   const [chosenCurrency, setChosenCurrency] = useState<string | null>(existing?.currency ?? null);
   const [categoryId, setCategoryId] = useState<string | null>(existing?.category_id ?? null);
   // la lista de categorías se abre al pulsar el ícono junto al nombre
@@ -209,8 +224,16 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
   const draft = group
     ? (splitDraft ?? draftFromSplit(existing?.group_id === group.id ? existing.split : null, group))
     : null;
-  // Moneda: la elegida; si no, la del evento; si no, la última usada.
-  const currency = chosenCurrency ?? eventCur ?? store.settings.lastCurrency ?? base;
+  // Moneda: la elegida o leída del recibo; si no, la del lugar; si no, la del evento, la última o la principal.
+  // En un gasto ya guardado, la suya (chosenCurrency empieza con ella).
+  const placeCountry = isNew ? resolveCountryCode(place.country_code, place.country) : null;
+  const currency = proposedCurrency({
+    chosen: chosenCurrency,
+    placeCountry,
+    eventCurrency: eventCur,
+    last: store.settings.lastCurrency,
+    base,
+  });
   // sin conversión automática (p. ej. CUP) no se busca el tipo de cambio: se escribe a mano
   const autoRate = hasAutoRate(currency) && hasAutoRate(base);
 
@@ -432,6 +455,38 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signed, day, time, currency, merchant, name, note, isNew, scanned, existing?.id, version]);
 
+  // Reembolso: gastos que puede estar devolviendo, y el evidente (mismo comercio e importe) para proponerlo.
+  const merchantOf = (e: Expense) => store.get('merchants', e.merchant_id)?.name ?? e.merchant_name ?? null;
+  const refundChoices = useMemo(() => {
+    if (!isRefund || !isValidDay(day)) return [];
+    const draft = { id: existing?.id, amount: signed ?? 0, currency, spent_at: combineLocal(day, isValidTime(time) ? time : '12:00'), merchant, name, category_id: categoryId };
+    const list = refundCandidates(draft, store.all('expenses'), merchantOf);
+    const linked = refundOf ? store.get('expenses', refundOf) : undefined;
+    // el ya vinculado se ve aunque no esté entre los propuestos
+    return linked && !list.some((e) => e.id === linked.id) ? [linked, ...list] : list;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isRefund, day, time, signed, currency, merchant, name, categoryId, refundOf, existing?.id, version]);
+  const refundGuess = useMemo(() => {
+    if (!isRefund || refundOf || signed == null || !isValidDay(day)) return null;
+    return obviousOriginal({ id: existing?.id, amount: signed, currency, spent_at: combineLocal(day, '23:59'), merchant, name }, store.all('expenses'), merchantOf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isRefund, refundOf, signed, currency, day, merchant, name, existing?.id, version]);
+  const refundedBy = existing && existing.amount > 0 ? refundsOf(existing.id, store.all('expenses')) : [];
+  const linkedTo = isRefund && refundOf ? store.get('expenses', refundOf) : undefined;
+  const expenseLabel = (e: Expense) =>
+    `${e.name || merchantOf(e) || t('Gasto')} · ${formatMoney(e.amount, e.currency)} · ${formatDay(localDay(e.spent_at))}`;
+  /** Vincula el reembolso a su gasto: si aún no tiene categoría ni evento, toma los del original. */
+  const linkRefund = (id: string | null) => {
+    setRefundOf(id);
+    const o = id ? store.get('expenses', id) : undefined;
+    if (!o) return;
+    if (!categoryId && o.category_id) setCategoryId(o.category_id);
+    if (!eventId && o.event_id) {
+      setEventTouched(true);
+      setEventId(o.event_id);
+    }
+  };
+
   const spreadN = Math.min(Math.max(Math.floor(Number(spreadText)) || 1, 1), 366);
   const spreadEnd = isValidDay(day) ? addDays(day, spreadN - 1) : null;
   /** Guarda el gasto (lo crea la primera vez). Se llama solo, un momento después de cada cambio. */
@@ -486,7 +541,7 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
         }
       }
     } catch (e) {
-      return fail(e instanceof Error ? e.message : String(e));
+      return fail(userError(e));
     }
 
     let merchantId: string | null = null;
@@ -563,6 +618,7 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
       receipt_mime: finalReceiptId ? receiptMime : null,
       spread_days: spread && spreadN > 1 ? spreadN : null,
       exclude_from_average: noAverage || null,
+      refund_of: isRefund ? refundOf : null,
       ...sharedFields,
     };
     const series = store.get('recurring', existing?.recurring_id);
@@ -608,7 +664,7 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
 
   // Todo lo que se guarda: al cambiar algo, se guarda solo tras un momento.
   const formKey = JSON.stringify([
-    name, amount, isRefund, currency, rateText, categoryId, merchant, day, time, eventId, note, tagsText,
+    name, amount, isRefund, refundOf, currency, rateText, categoryId, merchant, day, time, eventId, note, tagsText,
     spread, spreadText, noAverage, place, groupId, paidBy, draft, receiptId, !!pendingReceipt, receiptMime, source, repeat, applyToSeries,
   ]);
   // mientras se escribe el comercio no se guarda (se crearía un comercio por cada letra)
@@ -655,7 +711,7 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
       const seriesNow = seriesBefore && store.get('recurring', seriesBefore.id);
       if (seriesBefore && seriesNow && JSON.stringify([seriesNow.template, seriesNow.time]) !== JSON.stringify([seriesBefore.template, seriesBefore.time]))
         store.update('recurring', seriesBefore.id, { template: seriesBefore.template, time: seriesBefore.time });
-      store.update('expenses', original.id, original);
+      store.update('expenses', original.id, { refund_of: null, ...original });
       onReverted();
     } else {
       if (id) {
@@ -665,6 +721,21 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
       }
       close(params);
     }
+  };
+
+  /** Guarda este gasto (si tiene importe) y abre el formulario del siguiente recibo compartido. */
+  const nextSharedForm = async () => {
+    await autosave.flush();
+    router.replace({ pathname: '/expense/[id]', params: { id: 'new', shared: String(Date.now()), ...(params.event ? { event: params.event } : {}), ...(params.group ? { group: params.group } : {}) } });
+  };
+
+  /** Las páginas del PDF eran un solo recibo: se lee entero y se quitan las demás de la cola. */
+  const readWholePdf = () => {
+    if (!sharedItem || !sharedPage) return;
+    dropPagesOf(sharedPage.pdfUri);
+    setSharedAt(sharedProgress());
+    setSharedPage(null);
+    setSharedItem({ kind: 'file', file: sharedItem.file, whole: true });
   };
 
   const remove = () => {
@@ -708,9 +779,7 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
       onPress={() => pickCat(categoryId === c.id ? null : c.id)}
     />
   );
-  const placeText = [place.city, place.region && !place.city ? place.region : null, place.country]
-    .filter(Boolean)
-    .join(', ');
+  const placeText = localExpensePlace(place);
   const badgeCat = (categoryId ? store.get('categories', categoryId) : null) ?? (categoryId === existing?.category_id ? existing?.category_snapshot : null);
 
   return (
@@ -731,7 +800,39 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
         </Card>
       ) : null}
       {isNew ? (
-        <ReceiptCapture onRead={applyReceipt} onAmount={(n) => setAmount(amountInput(n))} onStart={() => setScanned(false)} autoCamera={params.scan === 'camera'} countryCode={place.country_code} />
+        <>
+          {sharedAt ? (
+            <Card style={{ backgroundColor: colors.primarySoft }}>
+              <Text style={{ color: colors.text, fontWeight: '600' }}>
+                {sharedAt.total > 1 ? t('Recibo compartido {i} de {n}', { i: sharedAt.index, n: sharedAt.total }) : t('Recibo compartido')}
+                {sharedPage ? ` · ${t('página {p} de {n} del PDF', { p: sharedPage.page, n: sharedPage.pages })}` : ''}
+              </Text>
+              <Muted>
+                {hasMoreShared()
+                  ? t('Revisa los datos. Se guarda solo; luego pasa al siguiente. Si no escribes el importe, este recibo se salta.')
+                  : t('Revisa los datos: se guarda solo. Es el último recibo que compartiste.')}
+              </Muted>
+              <Row style={{ marginTop: 8, flexWrap: 'wrap' }}>
+                {hasMoreShared() ? (
+                  <Button small icon="chevronRight" title={t('Siguiente recibo')} onPress={() => void nextSharedForm()} />
+                ) : null}
+                {sharedPage ? (
+                  <Button small kind="secondary" icon="fileText" title={t('Es un solo recibo: leer el PDF entero')} onPress={readWholePdf} />
+                ) : null}
+              </Row>
+            </Card>
+          ) : null}
+          <ReceiptCapture
+            onRead={applyReceipt}
+            onAmount={(n) => setAmount(amountInput(n))}
+            onStart={() => setScanned(false)}
+            autoCamera={params.scan === 'camera'}
+            shared={sharedItem}
+            onSharedPage={setSharedPage}
+            countryCode={place.country_code}
+            batch
+          />
+        </>
       ) : null}
       {templates.length ? (
         <Card>
@@ -857,13 +958,47 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
               setChosenCurrency(c);
               setManualRate(null);
             }}
-            suggested={[eventCur, base, store.settings.lastCurrency, 'USD']}
+            suggested={[currencyForCountry(placeCountry), eventCur, base, store.settings.lastCurrency, 'USD']}
           />
         </Row>
         <Row style={{ marginTop: 10 }}>
           <Switch value={isRefund} onValueChange={setIsRefund} />
           <Text style={{ color: colors.text }}>{t('Es un reembolso o devolución')}</Text>
         </Row>
+        {isRefund ? (
+          <View style={{ marginTop: 10 }}>
+            <SelectField
+              label={t('Devuelve el gasto')}
+              value={refundOf}
+              noneLabel={t('Ninguno')}
+              options={refundChoices.map((e) => ({
+                value: e.id,
+                label: expenseLabel(e),
+                emoji: store.get('categories', e.category_id)?.icon ?? e.category_snapshot?.icon ?? null,
+                color: store.get('categories', e.category_id)?.color ?? e.category_snapshot?.color ?? null,
+              }))}
+              onChange={linkRefund}
+            />
+            {refundGuess ? (
+              <Pressable onPress={() => linkRefund(refundGuess.id)}>
+                <Text style={{ color: colors.primary, marginBottom: 4 }}>
+                  {t('¿Devuelve «{name}» del {day}? Toca para vincularlo.', { name: refundGuess.name || merchantOf(refundGuess) || t('Gasto'), day: formatDay(localDay(refundGuess.spent_at)) })}
+                </Text>
+              </Pressable>
+            ) : null}
+            <Muted>
+              {linkedTo
+                ? t('No cuenta en el mes en que entró: se descuenta de ese gasto, en su mes ({month}).', { month: formatMonth(localMonth(linkedTo.spent_at)) })
+                : t('Sin vincular, cuenta en su propia fecha. Vincúlalo al gasto que devuelve para que se descuente de él, en su mes.')}
+            </Muted>
+          </View>
+        ) : refundedBy.length ? (
+          <Muted style={{ marginTop: 8 }}>
+            {t('Reembolsado: {list}. Cuenta solo lo que queda.', {
+              list: refundedBy.map((r) => `${formatMoney(r.amount, r.currency)} (${formatDay(localDay(r.spent_at))})`).join(', '),
+            })}
+          </Muted>
+        ) : null}
         {currency !== base ? (
           <View style={{ marginTop: 12 }}>
             <Row>
@@ -1145,20 +1280,44 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
             </Pressable>
           ) : null}
         </Pressable>
-        {place.address || place.postal_code ? (
-          <Muted style={{ marginTop: 6 }}>
-            <InlineIcon name="pin" size={13} />
-            {` ${[place.address, place.postal_code].filter(Boolean).join(', ')}`}
-            {place.latitude != null ? ` · ${t('en el mapa')}` : ''}
-          </Muted>
-        ) : null}
+        {place.address || place.postal_code ? (() => {
+          const address = [place.address, place.postal_code].filter(Boolean).join(', ');
+          // con coordenadas, el punto exacto; sin ellas, la app de mapas busca la dirección
+          const url = mapsUrl(
+            { latitude: place.latitude, longitude: place.longitude, label: [address, placeText].filter(Boolean).join(', ') },
+            Platform.OS,
+          );
+          const line = (
+            <Muted style={{ marginTop: 6 }}>
+              <InlineIcon name="pin" size={13} />
+              {` ${address}`}
+              {url ? (
+                <>
+                  {' · '}
+                  <Text style={{ color: colors.primary, textDecorationLine: 'underline' }}>{t('en el mapa')}</Text>
+                </>
+              ) : null}
+            </Muted>
+          );
+          return url ? (
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel={`${address}, ${t('Abrir en la app de mapas')}`}
+              onPress={() => { Linking.openURL(url).catch(() => {}); }}
+            >
+              {line}
+            </Pressable>
+          ) : line;
+        })() : null}
         {placeFromEvent && placeText ? (
           <Muted style={{ marginTop: 6 }}>{t('Según los lugares del evento en esta fecha.')}</Muted>
         ) : null}
         {(() => {
           const current = placeOf(place);
-          const seen = new Set(current ? [placeKey(current)] : []);
-          const others = dayPlaces.filter((p) => !seen.has(placeKey(p)) && seen.add(placeKey(p)));
+          const others: Place[] = [];
+          for (const p of dayPlaces) {
+            if (!(current && samePlace(current, p)) && !others.some((x) => samePlace(x, p))) others.push(p);
+          }
           return others.length ? (
             <View style={{ marginTop: 8 }}>
               <Muted style={{ marginBottom: 6 }}>{t('Lugares del evento en esta fecha:')}</Muted>
@@ -1220,7 +1379,8 @@ function ExpenseForm({ onReverted }: { onReverted: () => void }) {
           />
         </View>
       ) : null}
-      {existing ? (
+      {/* un gasto creado en este formulario ya se quita con «Descartar gasto»: no se repite el botón */}
+      {existing && original ? (
         <View style={{ marginTop: 12 }}>
           <Button kind="danger" title={t('Eliminar gasto')} onPress={remove} />
         </View>

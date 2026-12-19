@@ -1,18 +1,21 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { File, Paths } from 'expo-file-system';
+import { Directory, File, Paths } from 'expo-file-system';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { Platform } from 'react-native';
 import { fromB64, openBytes, sealBytes, toB64 } from './crypto';
+import { fetchWithTimeout } from './fetchTimeout';
 import { store } from './db';
 import { activeKey, groupKey } from './keyring';
 import { supabase } from './supabase';
 import { t } from './i18n';
+import type { KV } from './rowStore';
 
 /**
  * Fotos de eventos y recibos (imagen o PDF). Se reducen, se cifran en el
  * dispositivo y se suben a Supabase Storage como bytes ilegibles.
- * En el dispositivo se guarda una copia descifrada para verlas sin conexión.
+ * En el dispositivo se guarda una copia descifrada para verlas sin conexión; al cerrar sesión se borra
+ * (clearLocalPhotos), y las que aún no se han subido se guardan antes cifradas (pendingStash).
  */
 const BUCKET = 'photos';
 const memory = new Map<string, string>(); // id -> base64 JPEG
@@ -133,7 +136,7 @@ export async function loadPhoto(
   if (!supabase || !key) return null;
   const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(pathFor(ownerId, id, groupId), 60);
   if (error || !data) return null;
-  const res = await fetch(data.signedUrl);
+  const res = await fetchWithTimeout(45_000)(data.signedUrl);
   if (!res.ok) return null;
   const sealed = new Uint8Array(await res.arrayBuffer());
   try {
@@ -160,3 +163,53 @@ export async function deletePhoto(id: string, ownerId: string, groupId?: string 
   }
   if (supabase) await supabase.storage.from(BUCKET).remove([pathFor(ownerId, id, groupId)]);
 }
+
+const WEB_PREFIX = 'gastos:photo:';
+const isCopy = (name: string) => name.startsWith('photo-') && name.endsWith('.b64');
+
+/** Borra todas las copias descifradas de fotos y recibos del dispositivo (al cerrar sesión). */
+export async function clearLocalPhotos(): Promise<void> {
+  memory.clear();
+  if (Platform.OS === 'web') {
+    const keys = (await AsyncStorage.getAllKeys().catch(() => [] as readonly string[])).filter((k) => k.startsWith(WEB_PREFIX));
+    if (keys.length) await AsyncStorage.multiRemove(keys).catch(() => undefined);
+    return;
+  }
+  for (const f of Paths.document.list()) {
+    if (f instanceof File && isCopy(f.name)) {
+      try {
+        f.delete();
+      } catch {
+        // si no se puede borrar una, se sigue con las demás
+      }
+    }
+  }
+}
+
+/** Archivos con las fotos sin subir, cifradas, que se conservan tras cerrar sesión. */
+const sealedDir = () => new Directory(Paths.document, 'pendiente');
+const sealedFile = (key: string) => new File(sealedDir(), key.replace(/[^A-Za-z0-9-]/g, '_'));
+
+const sealedBlobs: KV =
+  Platform.OS === 'web'
+    ? AsyncStorage
+    : {
+        async getItem(key) {
+          const f = sealedFile(key);
+          return f.exists ? f.text() : null;
+        },
+        async setItem(key, value) {
+          const d = sealedDir();
+          if (!d.exists) d.create();
+          const f = sealedFile(key);
+          if (!f.exists) f.create();
+          await f.write(value);
+        },
+        async removeItem(key) {
+          const f = sealedFile(key);
+          if (f.exists) f.delete();
+        },
+      };
+
+/** Acceso a las copias locales de las fotos, para guardar cifradas las que no se han subido. */
+export const localPhotos = { read: cacheGet, write: cachePut, sealed: sealedBlobs };

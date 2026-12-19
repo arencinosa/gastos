@@ -2,7 +2,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { Text } from '../components/Text';
 import { ExpenseSections } from '../components/ExpenseSections';
 import { Card, colors, Muted, Screen } from '../components/ui';
-import { dimensionKey, filterExpenses, isIncome, scopeValue, type Dimension, type Scope } from '../lib/balances';
+import { cityGroups, dimensionKey, filterExpenses, isIncome, scopeValue, type Dimension, type Scope } from '../lib/balances';
 import { formatDay } from '../lib/dates';
 import { expandSpread, mergeParts } from '../lib/spread';
 import { store, useScreenStoreVersion } from '../lib/db';
@@ -29,7 +29,7 @@ export default function BreakdownScreen() {
     /** 'me' (por defecto) o el id de un grupo. */
     scope?: string;
   }>();
-  const lookups = { categories: store.map('categories'), merchants: store.map('merchants'), events: store.map('events') };
+  const lookups = { categories: store.map('categories'), merchants: store.map('merchants'), events: store.map('events'), cities: cityGroups(store.all('expenses'), store.all('events')) };
   const ev = p.event && p.event !== 'none' ? store.get('events', p.event) : undefined;
   const group = p.scope && p.scope !== 'me' ? store.group(p.scope) : undefined;
   const scope: Scope | undefined = group

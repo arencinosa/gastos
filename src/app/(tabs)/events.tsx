@@ -15,6 +15,7 @@ import { formatMoney, plural, round2 } from '../../lib/money';
 import { t } from '../../lib/i18n';
 import { fs } from '../../lib/theme';
 import { EVENT_KIND_ICONS, InlineIcon } from '../../components/Icon';
+import { localPlaceName } from '../../lib/placeNames';
 
 const STATUS_LABEL: Record<EventStatus, string> = { active: 'En curso', upcoming: 'Próximos', past: 'Pasados' };
 
@@ -100,7 +101,7 @@ export default function EventsScreen() {
                         </Muted>
                         {(ev.places ?? []).length ? (
                           <Text style={{ color: colors.muted, fontSize: fs.sm }} numberOfLines={1}>
-                            {[...new Set((ev.places ?? []).map((p) => `${flagFor(p.country_code, p.country)} ${p.name}`))].join(', ')}
+                            {[...new Set((ev.places ?? []).map((p) => `${flagFor(p.country_code, p.country)} ${localPlaceName(p)}`))].join(', ')}
                           </Text>
                         ) : null}
                       </View>

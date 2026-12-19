@@ -10,6 +10,7 @@ import { duplicateReason, type DupItem, type DuplicateReason } from './duplicate
 import { suggestEvent } from './events';
 import { normalizeMerchant } from './merchants';
 import { round2 } from './money';
+import { obviousOriginal } from './refunds';
 import type { LocalStore } from './store';
 import type { BankAccount, BankRule, Category, Expense } from './types';
 
@@ -264,7 +265,7 @@ function noonOf(day: string): string {
 }
 
 /** Busca o crea el comercio y recuerda su categoría. */
-function merchantFor(store: LocalStore, name: string, categoryId: string | null, newId: () => string): string | null {
+export function merchantFor(store: LocalStore, name: string, categoryId: string | null, newId: () => string): string | null {
   const key = normalizeMerchant(name);
   if (!key) return null;
   const found = store.all('merchants').find((m) => m.normalized_name === key && !m.group_id);
@@ -365,6 +366,15 @@ export function applyImport(
     const amount = amountOf(p, p.categoryId);
     const same = account.currency === opts.baseCurrency;
     const name = p.name.trim() || p.txn.description;
+    // un reembolso por el importe exacto de una compra del mismo comercio se vincula a ella
+    const refundOf =
+      amount < 0
+        ? obviousOriginal(
+            { amount, currency: account.currency, spent_at: noonOf(p.txn.date), name },
+            store.all('expenses'),
+            (e) => store.get('merchants', e.merchant_id)?.name ?? e.merchant_name ?? null,
+          )
+        : null;
     store.insert('expenses', {
       id: opts.newId(),
       name,
@@ -388,6 +398,7 @@ export function applyImport(
       source: 'bank',
       bank_ref: p.key,
       ...(p.txn.pending ? { pending: true } : {}),
+      ...(refundOf ? { refund_of: refundOf.id } : {}),
     });
     sum.created++;
     const corrected = p.suggested.action === 'ignore' || p.suggested.categoryId !== p.categoryId;
