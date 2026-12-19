@@ -7,6 +7,8 @@ import { Platform } from 'react-native';
 import { toB64 } from './crypto';
 import { t } from './i18n';
 import { scanReceipt } from './nativeOcr';
+import type { ScannedPage } from './networkScanner';
+import type { Box } from './receiptLayout';
 import { decodeText, looksLikeEmail, parseEmail, type ParsedEmail } from './receipts';
 
 /** Archivo de recibo elegido por el usuario, listo para leer y guardar. */
@@ -18,6 +20,8 @@ export type PickedReceipt =
       mime: 'image/jpeg';
       /** Copia grande para leer: archivo (OCR nativo) y base64 (Tesseract). */
       ocr: { uri: string; base64: string | null; width: number; height: number };
+      /** Página entera de un escáner: el recibo ocupa solo una parte y se recorta tras leerla. */
+      fromScanner?: boolean;
     }
   | { kind: 'pdf'; base64: string; mime: 'application/pdf'; name: string }
   | { kind: 'email'; email: ParsedEmail; name: string };
@@ -77,6 +81,36 @@ export async function pickReceiptImage(source: 'camera' | 'library', needsBase64
   const res = source === 'camera' ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
   if (res.canceled || !res.assets?.[0]) return null;
   return prepareImage(res.assets[0].uri, needsBase64);
+}
+
+/** Lo escaneado en un escáner de la red, listo para leer como una foto o un PDF. */
+export async function pickScannedPage(page: ScannedPage, needsBase64 = true): Promise<PickedReceipt | null> {
+  if (page.mime === 'application/pdf') {
+    const bytes = await new File(page.uri).bytes();
+    if (bytes.length > MAX_BYTES) throw new Error(t('El archivo es demasiado grande (máximo 20 MB).'));
+    return { kind: 'pdf', base64: toB64(bytes), mime: 'application/pdf', name: 'escaneo.pdf' };
+  }
+  const picked = await prepareImage(page.uri, needsBase64);
+  return picked && { ...picked, fromScanner: true };
+}
+
+/**
+ * Recorta el recibo de una página escaneada (`box`, en fracciones de la
+ * imagen) y devuelve la copia que se guarda con el gasto.
+ */
+export async function cropReceipt(picked: Extract<PickedReceipt, { kind: 'image' }>, box: Box): Promise<{ base64: string; aspect: number }> {
+  const { width, height } = picked.ocr;
+  const crop = {
+    originX: Math.round(box.x * width),
+    originY: Math.round(box.y * height),
+    width: Math.max(1, Math.round(box.w * width)),
+    height: Math.max(1, Math.round(box.h * height)),
+  };
+  const ctx = ImageManipulator.manipulate(picked.ocr.uri).crop(crop);
+  if (crop.width > STORED_WIDTH) ctx.resize({ width: STORED_WIDTH });
+  const out = await (await ctx.renderAsync()).saveAsync({ compress: 0.75, format: SaveFormat.JPEG, base64: true });
+  if (!out.base64) throw new Error('crop');
+  return { base64: out.base64, aspect: crop.height / crop.width };
 }
 
 async function readAsset(asset: DocumentPicker.DocumentPickerAsset): Promise<Uint8Array> {

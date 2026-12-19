@@ -7,7 +7,9 @@ el formulario; tú los revisas antes de guardar.
 
 ## Escanear
 
-- Al crear un gasto, o con el botón de la cámara de la lista, elige **Cámara**, **Galería** o **PDF o correo**.
+- Al crear un gasto, o con el botón de la cámara de la lista, elige **Cámara**, **Galería**, **PDF o correo** o
+  **Escáner** (este último solo en el APK, ver [Escáner de la red](#escáner-de-la-red)).
+  En un gasto nuevo son una fila de iconos encima del nombre, para que se vean aunque el teclado ocupe media pantalla.
 - Se leen el **importe**, la **moneda**, la **fecha y hora**, el **comercio**, la **dirección** (calle y código
   postal), la **ciudad** y el **país**, y se sugiere la **categoría**. Si ya tienes un comercio equivalente, se usa el
   tuyo con su categoría.
@@ -45,6 +47,27 @@ Todo se lee **en el dispositivo**, gratis y sin cuentas: el recibo no sale de tu
   descargan el lector y los idiomas (unos 6 MB, de jsDelivr); después funciona sin conexión.
 - Con fotos torcidas, arrugadas o con poca luz puede fallar: revisa los datos antes de guardar.
 
+## Escáner de la red
+
+Con **Escáner**, la app le pide el escaneo directamente a un escáner o impresora multifunción del mismo wifi, sin la
+app del fabricante. Funciona con los que hablan **eSCL** (también llamado AirScan o «AirPrint para escanear»), que
+traen casi todas las impresoras con wifi desde 2014, por ejemplo la HP OfficeJet 8022e.
+
+- La primera vez busca los escáneres del wifi (unos segundos) y elige solo si hay uno. También se puede escribir la
+  dirección IP de la impresora (sale en su pantalla, en los ajustes de red). El escáner elegido se recuerda en el
+  dispositivo.
+- Se escanea lo que hay en el **cristal** (el papel de los recibos se atasca en el alimentador), en gris y a 300 ppp.
+  Si el escáner no tiene cristal, se usa el alimentador.
+- La página escaneada pasa por la misma lectura que una foto. Después se recorta al trozo con texto, para que la
+  copia guardada con el gasto sea el recibo y no la página entera.
+- Solo en el APK y en la app de iOS: en la web, el navegador no deja que una página https hable con la impresora
+  (http y sin permiso para peticiones de otros sitios). Por eso el APK permite conexiones http (`usesCleartextTraffic`)
+  e iOS pide permiso para la red local.
+- Escáneres sin eSCL (por ejemplo, impresoras HP de antes de 2013 que solo escanean con HP Smart o por USB) no
+  aparecen en la búsqueda y la dirección escrita da «No encontré un escáner compatible».
+- La búsqueda prueba las direcciones de la subred del wifi (como mucho 254) sin descubrimiento mDNS, para no añadir
+  módulos nativos.
+
 ## Recibos por correo
 
 - Guarda el correo como `.eml` (o el PDF del recibo) y elígelo con **PDF o correo**.
@@ -77,5 +100,7 @@ Todo se lee **en el dispositivo**, gratis y sin cuentas: el recibo no sale de tu
   Tesseract y pdf.js), `src/components/OcrHost.tsx` (WebView oculta), `src/lib/receiptLayout.ts` (filas e importes
   por posición) y `src/lib/receiptText.ts` (reglas y datos dudosos)
 - Validación, comercios y correos: `src/lib/receipts.ts`; duplicados: `src/lib/duplicates.ts`; archivos: `src/lib/receiptFiles.ts`
+- Escáner de la red: `src/lib/escl.ts` (protocolo eSCL, sin red), `src/lib/networkScanner.ts` (búsqueda y escaneo),
+  `src/components/NetworkScannerSheet.tsx` (elegir escáner)
 - Pantalla: `src/components/ReceiptCapture.tsx`, `src/app/expense/[id].tsx`
-- Pruebas: `src/lib/__tests__/receipts.test.ts`, `src/lib/__tests__/receiptText.test.ts`, `src/lib/__tests__/duplicates.test.ts`
+- Pruebas: `src/lib/__tests__/escl.test.ts`, `src/lib/__tests__/receipts.test.ts`, `src/lib/__tests__/receiptText.test.ts`, `src/lib/__tests__/duplicates.test.ts`

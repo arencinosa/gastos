@@ -11,7 +11,11 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.arencinosa.gastos",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "Gastos usa tu ubicación para anotar el país y la ciudad de cada gasto."
+        "NSLocationWhenInUseUsageDescription": "Gastos usa tu ubicación para anotar el país y la ciudad de cada gasto.",
+        "NSLocalNetworkUsageDescription": "Gastos busca escáneres en tu wifi para escanear recibos.",
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        }
       }
     },
     "android": {
@@ -73,9 +77,9 @@
         "react-native-document-scanner-plugin",
         {
           "cameraPermission": "Gastos usa la cámara para fotografiar recibos y leer sus datos."
-          }
-        ],
-        [
+        }
+      ],
+      [
         "expo-build-properties",
         {
           "android": {
@@ -84,7 +88,8 @@
             ],
             "enableMinifyInReleaseBuilds": true,
             "enableShrinkResourcesInReleaseBuilds": true,
-            "useLegacyPackaging": true
+            "useLegacyPackaging": true,
+            "usesCleartextTraffic": true
           }
         }
       ]
