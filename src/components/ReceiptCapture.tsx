@@ -9,9 +9,10 @@ import { recognizeImage, recognizeText, usesNativeOcr, type OcrStage } from '../
 import { loadPhoto } from '../lib/photos';
 import { openPdf, openSharedReceipt, pickReceiptDocument, pickReceiptImage, type PickedReceipt } from '../lib/receiptFiles';
 import type { SharedItem } from '../lib/sharedReceipts';
-import { amountSpots, linesToRows, type AmountSpot } from '../lib/receiptLayout';
+import { amountSpots, findColumns, layoutBoxes, linesToRows, type AmountSpot } from '../lib/receiptLayout';
 import { decodeText, toReceiptFields, type ReadingDoubt, type ReceiptFields, type ReceiptReading } from '../lib/receipts';
 import { parseReceiptText } from '../lib/receiptText';
+import { pickReceiptsOrBatch, startScanBatch } from '../lib/scanBatch';
 import { Button, Card, colors, Label, MODAL_ORIENTATIONS, Muted, Row } from './ui';
 import { radius } from '../lib/theme';
 import { userError } from '../lib/userError';
@@ -60,7 +61,10 @@ export function ReceiptCapture({
   shared,
   onSharedPage,
   countryCode,
+  batch,
 }: {
+  /** Al elegir varios recibos (o un PDF escaneado de varias páginas), pasar a la importación en lote. */
+  batch?: boolean;
   onRead: (r: ReceiptResult) => void;
   /** El usuario tocó un importe en la foto: es el total. */
   onAmount?: (amount: number) => void;
@@ -82,7 +86,7 @@ export function ReceiptCapture({
   const started = useRef(false);
 
   /** Lectura en el dispositivo: OCR o texto del PDF/correo, y reglas. */
-  const readOnDevice = async (picked: PickedReceipt): Promise<ReceiptReading> => {
+  const readOnDevice = async (picked: PickedReceipt): Promise<ReceiptReading | null> => {
     let text: string;
     let from: string | null = null;
     let subject: string | null = null;
@@ -96,6 +100,11 @@ export function ReceiptCapture({
       text = picked.text; // página de un PDF que ya trae el texto
     } else if (picked.kind === 'image') {
       const r = await recognizeImage(picked.ocr, setStage);
+      // varios recibos en la misma foto: se pasa a la importación en lote, que los separa
+      if (batch && findColumns(layoutBoxes(r)).length > 1) {
+        startScanBatch([{ name: 'recibos.jpg', uri: picked.ocr.uri, mime: 'image/jpeg', size: null }]);
+        return null;
+      }
       // el OCR nativo agrupa por bloques: se rehacen las filas (etiqueta e importe juntos)
       text = usesNativeOcr() && r.lines.length ? linesToRows(r.lines) : r.text;
       const spots = amountSpots(r.lines);
@@ -134,6 +143,10 @@ export function ReceiptCapture({
     onStart?.();
     try {
       const reading = await readOnDevice(picked);
+      if (!reading) {
+        setStatus('idle');
+        return;
+      }
       if (!reading.is_receipt) {
         onRead({ fields: null, file, source, note });
         setStatus('error');
@@ -194,7 +207,7 @@ export function ReceiptCapture({
         <Row style={{ flexWrap: 'wrap' }}>
           <Button small icon="camera" title={t('Cámara')} onPress={() => void handle(() => pickReceiptImage('camera', !usesNativeOcr()))} />
           <Button small kind="secondary" icon="image" title={t('Galería')} onPress={() => void handle(() => pickReceiptImage('library', !usesNativeOcr()))} />
-          <Button small kind="secondary" icon="fileText" title={t('PDF o correo')} onPress={() => void handle(() => pickReceiptDocument(!usesNativeOcr()))} />
+          <Button small kind="secondary" icon="fileText" title={t('PDF o correo')} onPress={() => void handle(() => (batch ? pickReceiptsOrBatch(!usesNativeOcr()) : pickReceiptDocument(!usesNativeOcr())))} />
         </Row>
       )}
       {message ? (
@@ -280,7 +293,10 @@ export function ReceiptViewer({
   ownerId,
   groupId,
   pending,
+  thumbnail,
 }: {
+  /** En lugar del botón, la miniatura del recibo: tocarla lo abre. */
+  thumbnail?: { width: number; height: number };
   receiptId: string | null;
   mime: string;
   ownerId: string | null;
@@ -317,7 +333,17 @@ export function ReceiptViewer({
 
   return (
     <>
-      <Button small kind="secondary" icon="receipt" title={loading ? t('Abriendo…') : t('Ver recibo')} onPress={() => void show()} disabled={loading} />
+      {thumbnail && pending ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={t('Ver recibo')} onPress={() => void show()}>
+          <Image
+            source={{ uri: `data:${pending.mime};base64,${pending.base64}` }}
+            style={{ ...thumbnail, borderRadius: radius.xs, backgroundColor: colors.border }}
+            resizeMode="cover"
+          />
+        </Pressable>
+      ) : (
+        <Button small kind="secondary" icon="receipt" title={loading ? t('Abriendo…') : t('Ver recibo')} onPress={() => void show()} disabled={loading} />
+      )}
       {error ? <Text style={{ color: colors.danger, marginTop: 4 }}>{error}</Text> : null}
       <Modal supportedOrientations={[...MODAL_ORIENTATIONS]} visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
         <View style={{ flex: 1, backgroundColor: text ? colors.bg : '#000', paddingTop: Platform.OS === 'ios' ? 50 : 16 }}>

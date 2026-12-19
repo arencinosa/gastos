@@ -264,7 +264,7 @@ function noonOf(day: string): string {
 }
 
 /** Busca o crea el comercio y recuerda su categoría. */
-function merchantFor(store: LocalStore, name: string, categoryId: string | null, newId: () => string): string | null {
+export function merchantFor(store: LocalStore, name: string, categoryId: string | null, newId: () => string): string | null {
   const key = normalizeMerchant(name);
   if (!key) return null;
   const found = store.all('merchants').find((m) => m.normalized_name === key && !m.group_id);

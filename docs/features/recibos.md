@@ -77,6 +77,42 @@ impresora sin configurar nada en Gastos: la app del escáner hace el escaneo y G
 - Guarda el correo como `.eml` (o el PDF del recibo) y elígelo con **PDF o correo**.
 - La app extrae el texto, el remitente, el asunto, la fecha y los PDF adjuntos. El asunto va a la nota.
 
+## Recibos escaneados en lote
+
+Para pasar muchos recibos de una vez con la impresora, al crear un gasto se toca **PDF o correo** y se eligen
+**varios archivos**: la app pasa sola a la pantalla **Recibos escaneados**. También pasa ahí con un solo PDF
+**escaneado** de varias páginas (sin texto propio, como los del alimentador automático); un PDF con texto de varias
+páginas, como una factura larga recibida por correo, se lee como un solo recibo.
+
+- Se escanean los recibos a una **carpeta** o al **correo** (mejor con el alimentador automático, un recibo por
+  página). En la pantalla del lote se pueden añadir más con **Elegir archivos** o **Elegir carpeta** (en la web de
+  un ordenador, toda la carpeta del escáner con sus subcarpetas).
+- Valen PDF, JPG y PNG, y correos guardados (`.eml`) con los escaneos adjuntos, que es lo que manda la impresora con
+  «Escanear a correo».
+- Con **Un recibo por página** (activado por defecto), cada página de un PDF es un recibo. Las páginas en blanco (el
+  dorso al escanear a doble cara) se saltan. Cada página se recorta a lo que tiene tinta, así que un recibo pequeño
+  escaneado en el cristal no se guarda como una hoja entera. Un PDF de una sola página se guarda tal cual.
+- Todo se lee **en el dispositivo**, igual que un recibo suelto: OCR nativo en el APK y Tesseract y pdf.js en la web.
+  Nada pasa por un servidor antes de cifrarse.
+- La lista muestra cada recibo con su miniatura, el importe, la fecha, el comercio y la categoría, que se pueden
+  corregir; al tocar la miniatura se abre el recibo. Se marcan solos los que tienen importe y no parecen repetidos.
+- Avisa de los **posibles duplicados** con las mismas reglas de siempre: con gastos ya registrados (por ejemplo, al
+  volver a importar la misma carpeta) y dentro del lote (el mismo recibo escaneado dos veces). Esos quedan sin marcar.
+- **Crear N gastos** crea un gasto por recibo marcado, con el recibo cifrado adjunto, el comercio (que aprende su
+  categoría), el lugar del recibo y el evento si la fecha cae en un viaje. Sin hora en el recibo, se pone a mediodía.
+  Los importes en otra moneda se convierten en la siguiente sincronización.
+
+### Preparar la impresora
+
+La pantalla tiene estas instrucciones por modelo (la de la 8022e, desplegada):
+
+- **HP OfficeJet Pro 8022e**: no tiene «Escanear a carpeta de red» ni «a correo» en el panel. Se crea un atajo
+  (*Shortcut*) en la app HP Smart que guarde en Google Drive, Dropbox u OneDrive, o que mande un correo, en PDF, y se
+  lanza desde el panel. Desde un ordenador con el programa de HP también sirve «Escanear a ordenador».
+- **HP OfficeJet 6500A Plus**: en su página web (la IP de la impresora en el navegador), **Escanear a carpeta de red**
+  (una carpeta compartida del ordenador) o **Escanear a correo electrónico** (servidor de salida y dirección).
+- Los recibos pequeños o arrugados pueden atascarse en el alimentador: pegados a una hoja o en el cristal.
+
 ## El recibo se guarda con el gasto
 
 - La foto, el PDF o el texto del correo se guarda **cifrado** con la misma clave que el gasto (la del
@@ -105,9 +141,12 @@ impresora sin configurar nada en Gastos: la app del escáner hace el escaneo y G
   Tesseract y pdf.js), `src/components/OcrHost.tsx` (WebView oculta), `src/lib/receiptLayout.ts` (filas e importes
   por posición) y `src/lib/receiptText.ts` (reglas y datos dudosos)
 - Validación, comercios y correos: `src/lib/receipts.ts`; duplicados: `src/lib/duplicates.ts`; archivos: `src/lib/receiptFiles.ts`
+- Lote de escaneos: `src/lib/receiptBatch.ts` (lógica pura: páginas en blanco, duplicados, gasto de cada recibo),
+  `src/lib/scanReader.ts` (lectura de cada archivo, página a página), `src/lib/scanBatch.ts` (paso del formulario
+  al lote) y `src/app/scans.tsx` (pantalla)
 - Pantalla: `src/components/ReceiptCapture.tsx`, `src/app/expense/[id].tsx`
 - Menú Compartir: [expo-share-intent](https://github.com/achorein/expo-share-intent) (filtros de Android en
   `app.json`), `src/components/ShareReceiver.tsx` (recibe y abre el formulario), `src/lib/sharedReceipts.ts` (cola
   de la tanda) y `openSharedReceipt` en `src/lib/receiptFiles.ts` (separa los PDF en páginas con `pdfPages` de
   `src/lib/ocrEngine.ts`)
-- Pruebas: `src/lib/__tests__/receipts.test.ts`, `src/lib/__tests__/receiptText.test.ts`, `src/lib/__tests__/duplicates.test.ts`
+- Pruebas: `src/lib/__tests__/receipts.test.ts`, `src/lib/__tests__/receiptBatch.test.ts`, `src/lib/__tests__/receiptText.test.ts`, `src/lib/__tests__/duplicates.test.ts`
