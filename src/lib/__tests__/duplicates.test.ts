@@ -24,6 +24,9 @@ describe('cuándo dos gastos parecen el mismo', () => {
 
   it('mismo importe y comercio en fechas cercanas', () => {
     expect(duplicateReason(base, { ...base, spent_at: '2026-03-11T20:00:00.000Z' })).toBe('same');
+    // a la misma hora es casi seguro el mismo recibo
+    expect(duplicateReason(base, { ...base, spent_at: '2026-03-10T15:01:00.000Z' })).toBe('exact');
+    expect(duplicateReason(base, { ...base, merchant: null })).toBe('same');
     expect(duplicateReason(base, { ...base, merchant: 'Lyft' })).toBeNull();
     expect(duplicateReason(base, { ...base, currency: 'USD' })).toBeNull();
     expect(duplicateReason(base, { ...base, amount: -18.4 })).toBeNull();

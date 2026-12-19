@@ -1,7 +1,8 @@
 import * as DocumentPicker from 'expo-document-picker';
-import { File, Paths } from 'expo-file-system';
+import { Directory, File, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
+import * as IntentLauncher from 'expo-intent-launcher';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 import { toB64 } from './crypto';
@@ -271,7 +272,26 @@ export function dropCached(uri: string): void {
   }
 }
 
-/** Abre un recibo en PDF: en web, en otra pestaña; en el móvil, con el visor del sistema. */
+
+/** Carpeta de la caché para los PDF descifrados mientras se ven. */
+const OPEN_DIR = 'recibos-abiertos';
+
+/** Borra las copias descifradas de recibos que se abrieron para verlos (al iniciar la app y antes de abrir otro). */
+export function clearOpenedReceipts(): void {
+  if (Platform.OS === 'web') return;
+  try {
+    const dir = new Directory(Paths.cache, OPEN_DIR);
+    if (dir.exists) dir.delete();
+  } catch {
+    // se intentará la próxima vez
+  }
+}
+
+/**
+ * Abre un recibo en PDF: en web, en otra pestaña; en Android, en el visor de PDF (si no hay ninguno, con
+ * «Compartir»); en iOS, con la hoja del sistema, que lo previsualiza. La copia descifrada se borra al volver en iOS;
+ * en Android, la próxima vez o al iniciar la app (algunos visores devuelven el control antes de haberlo leído).
+ */
 export async function openPdf(dataUri: string, name = 'recibo.pdf'): Promise<void> {
   const b64 = dataUri.slice(dataUri.indexOf(',') + 1);
   if (Platform.OS === 'web') {
@@ -283,9 +303,24 @@ export async function openPdf(dataUri: string, name = 'recibo.pdf'): Promise<voi
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
     return;
   }
-  const f = new File(Paths.cache, name.replace(/[^\w.-]+/g, '_'));
-  if (f.exists) f.delete();
+  clearOpenedReceipts();
+  const dir = new Directory(Paths.cache, OPEN_DIR);
+  dir.create();
+  const f = new File(dir, name.replace(/[^\w.-]+/g, '_'));
   f.create();
-  await f.write(b64, { encoding: 'base64' });
-  await Sharing.shareAsync(f.uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: t('Recibo') });
+  try {
+    await f.write(b64, { encoding: 'base64' });
+    if (Platform.OS === 'android') {
+      try {
+        // FLAG_GRANT_READ_URI_PERMISSION: el visor puede leer el archivo; la promesa se cumple al volver de él
+        await IntentLauncher.startActivityAsync('android.intent.action.VIEW', { data: f.contentUri, type: 'application/pdf', flags: 1 });
+        return;
+      } catch {
+        // sin visor de PDF instalado: se ofrece compartirlo
+      }
+    }
+    await Sharing.shareAsync(f.uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: t('Recibo') });
+  } finally {
+    if (Platform.OS === 'ios') clearOpenedReceipts();
+  }
 }

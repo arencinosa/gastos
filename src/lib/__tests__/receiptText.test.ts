@@ -241,6 +241,16 @@ describe('moneda, fecha y dirección del recibo', () => {
     expect([es.address, es.postal_code, es.city]).toEqual(['Calle Mayor 12', '28013', 'Madrid']);
   });
 
+  it('foto con ruido del OCR antes del nombre y «St» mal leído', () => {
+    const r = parseReceiptText('Vof LT\nLa Cantina\n2022 Stanley Si\nMontreal QC H3A 1R6\n13/11/2026 13:23\nTotal 65,51', ca);
+    expect(r.merchant).toBe('La Cantina');
+    expect(r.address).toBe('2022 Stanley St');
+    // un nombre corto de verdad sigue valiendo si no hay otro
+    expect(parseReceiptText('IGA\nTotal 12,00', ca).merchant).toBe('IGA');
+    // «Si» en medio de un nombre no se toca
+    expect(parseReceiptText('X\n12 Rue Si Bon\nMontreal QC H3A 1R6\nTotal 1,00', ca).address).toBe('12 Rue Si Bon');
+  });
+
   it('no toma un teléfono ni un número de transacción por la calle', () => {
     const r = parseReceiptText('CAFE\n514 508 4111\nTransaction 1413018\nTotal 5,00', ca);
     expect(r.address).toBeNull();
