@@ -88,7 +88,8 @@ export async function push(sb: SupabaseClient, store: LocalStore, keyFor: KeyFor
       if (!sealed) continue;
       const { error } = await sb
         .from(t)
-        .update({ payload: sealed.payload, updated_at: sealed.updated_at, deleted_at: sealed.deleted_at, group_id: sealed.group_id })
+        // ni el dueño ni el grupo de una fila ajena se cambian (el servidor lo rechaza)
+        .update({ payload: sealed.payload, updated_at: sealed.updated_at, deleted_at: sealed.deleted_at })
         .eq('id', r.id);
       if (error) throw new Error(`Error al subir ${t}: ${error.message}`);
       store.markPushed(t, [r]);

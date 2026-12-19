@@ -425,7 +425,7 @@ export const EN: Record<string, string> = {
   "Sol peruano": "Peruvian sol",
   "Solo mío": "Just mine",
   "Solo quien creó el evento puede cambiar con quién se comparte.": "Only the event's creator can change who it's shared with.",
-  "Solo quien creó el gasto puede sacarlo del grupo.": "Only the expense's creator can remove it from the group.",
+  "Solo quien creó el gasto puede cambiarlo de grupo.": "Only the expense's creator can move it to another group.",
   "Solo yo": "Just me",
   "Suma: {a} de {b}": "Total: {a} of {b}",
   "Séquel israelí": "Israeli shekel",
