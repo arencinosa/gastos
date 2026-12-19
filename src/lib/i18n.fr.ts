@@ -1067,4 +1067,11 @@ export const FR: Record<string, string> = {
   "El escáner rechazó el escaneo (error {n}).": "Le numériseur a refusé la numérisation (erreur {n}).",
   "El escáner no devolvió ninguna página. ¿Está el recibo en el cristal?": "Le numériseur n'a renvoyé aucune page. Le reçu est-il sur la vitre ?",
   "El escáner tardó demasiado en responder.": "Le numériseur a mis trop de temps à répondre.",
+  "Recibo compartido {i} de {n}": "Reçu partagé {i} sur {n}",
+  "Recibo compartido": "Reçu partagé",
+  "página {p} de {n} del PDF": "page {p} sur {n} du PDF",
+  "Revisa los datos. Se guarda solo; luego pasa al siguiente. Si no escribes el importe, este recibo se salta.": "Vérifiez les données. L’enregistrement est automatique ; passez ensuite au suivant. Sans montant, ce reçu est ignoré.",
+  "Revisa los datos: se guarda solo. Es el último recibo que compartiste.": "Vérifiez les données : l’enregistrement est automatique. C’est le dernier reçu partagé.",
+  "Siguiente recibo": "Reçu suivant",
+  "Es un solo recibo: leer el PDF entero": "C’est un seul reçu : lire tout le PDF",
 };

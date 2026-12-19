@@ -9,7 +9,8 @@ import { t } from '../lib/i18n';
 import { recognizeImage, recognizeText, usesNativeOcr, type OcrStage } from '../lib/ocr';
 import { loadPhoto } from '../lib/photos';
 import { canUseNetworkScanner, scanFrom, type NetworkScanner } from '../lib/networkScanner';
-import { cropReceipt, openPdf, pickReceiptDocument, pickReceiptImage, pickScannedPage, type PickedReceipt } from '../lib/receiptFiles';
+import { cropReceipt, openPdf, openSharedReceipt, pickReceiptDocument, pickReceiptImage, pickScannedPage, type PickedReceipt } from '../lib/receiptFiles';
+import type { SharedItem } from '../lib/sharedReceipts';
 import { amountSpots, inFrame, linesToRows, textBounds, type AmountSpot } from '../lib/receiptLayout';
 import { decodeText, toReceiptFields, type ReadingDoubt, type ReceiptFields, type ReceiptReading } from '../lib/receipts';
 import { parseReceiptText } from '../lib/receiptText';
@@ -58,6 +59,8 @@ export function ReceiptCapture({
   onAmount,
   onStart,
   autoCamera,
+  shared,
+  onSharedPage,
   countryCode,
 }: {
   onRead: (r: ReceiptResult) => void;
@@ -66,9 +69,14 @@ export function ReceiptCapture({
   /** Empieza una lectura nueva: el formulario quita el aviso de la anterior. */
   onStart?: () => void;
   autoCamera?: boolean;
+  /** Recibo que llegó por el menú Compartir: se lee en cuanto cambia. */
+  shared?: SharedItem | null;
+  /** Qué página de un PDF de varias se está leyendo (null si no es el caso). */
+  onSharedPage?: (p: { page: number; pages: number; pdfUri: string } | null) => void;
   countryCode?: string | null;
 }) {
-  const [status, setStatus] = useState<'idle' | 'reading' | 'done' | 'error'>('idle');
+  // un recibo compartido ya está elegido: se lee desde el principio (separar un PDF lleva un rato)
+  const [status, setStatus] = useState<'idle' | 'reading' | 'done' | 'error'>(shared ? 'reading' : 'idle');
   const [message, setMessage] = useState<string | null>(null);
   const [stage, setStage] = useState<OcrStage | null>(null);
   const [photo, setPhoto] = useState<PhotoSpots | null>(null);
@@ -90,6 +98,8 @@ export function ReceiptCapture({
       for (const pdf of picked.email.pdfs.slice(0, 2)) pdfTexts.push(await recognizeText({ kind: 'pdf', base64: pdf.base64 }, setStage));
       // la fecha del correo sirve si el recibo no trae otra
       text = [picked.email.text, ...pdfTexts, picked.email.date ?? ''].join('\n\n');
+    } else if (picked.kind === 'image' && picked.text) {
+      text = picked.text; // página de un PDF que ya trae el texto
     } else if (picked.kind === 'image') {
       const r = await recognizeImage(picked.ocr, setStage);
       // el OCR nativo agrupa por bloques: se rehacen las filas (etiqueta e importe juntos)
@@ -132,7 +142,11 @@ export function ReceiptCapture({
       setMessage(userError(e));
       return;
     }
-    if (!picked) return;
+    if (!picked) {
+      setStatus((st) => (st === 'reading' ? 'idle' : st));
+      return;
+    }
+    if (onSharedPage) onSharedPage(picked.kind === 'image' ? (picked.page ?? null) : null);
     let file = fileFor(picked);
     const source = picked.kind === 'email' ? 'email' : 'receipt';
     const note = picked.kind === 'email' ? picked.email.subject : null;
@@ -189,6 +203,15 @@ export function ReceiptCapture({
     void handle(() => pickReceiptImage('camera', !usesNativeOcr()));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoCamera]);
+
+  // Desde el menú Compartir (HP Smart, Canon PRINT…): se lee el recibo que toca.
+  const sharedRead = useRef<SharedItem | null>(null);
+  useEffect(() => {
+    if (!shared || sharedRead.current === shared) return;
+    sharedRead.current = shared;
+    void handle(() => openSharedReceipt(shared, !usesNativeOcr(), setStage));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shared]);
 
   return (
     <Card>

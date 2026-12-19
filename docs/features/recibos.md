@@ -66,6 +66,30 @@ traen casi todas las impresoras con wifi desde 2014, por ejemplo la HP OfficeJet
   aparecen en la búsqueda y la dirección escrita da «No encontré un escáner compatible».
 - La búsqueda prueba las direcciones de la subred del wifi (como mucho 254) sin descubrimiento mDNS, para no añadir
   módulos nativos.
+## Desde un escáner o desde otra app (menú Compartir)
+
+En Android, Gastos aparece en el menú **Compartir** para imágenes y PDF. Sirve para leer recibos escaneados con la
+impresora sin configurar nada en Gastos: la app del escáner hace el escaneo y Gastos solo recibe el archivo.
+
+1. Una sola vez: instala la app de tu impresora (HP Smart para las HP OfficeJet, Canon PRINT para la Pixma) y añade
+   la impresora estando en la misma wifi.
+2. Pon el recibo en el cristal o en el alimentador y escanea desde esa app. Puedes escanear varios seguidos.
+3. Toca **Compartir** y elige **Gastos**.
+4. Gastos abre un gasto nuevo y lee el recibo igual que una foto: revisa el importe, el comercio, la fecha y la
+   categoría. El gasto se guarda solo, con el recibo adjunto.
+5. Si compartiste varios, arriba se ve «Recibo compartido 2 de 5» y **Siguiente recibo** pasa al siguiente. Si no
+   escribes el importe de uno, ese se salta.
+
+- Un **PDF de varias páginas** se trata como varios recibos, uno por página (lo normal al escanear varios recibos
+  con el alimentador). Cada página se guarda como imagen con su gasto. Si en realidad era un recibo largo, **Es un
+  solo recibo: leer el PDF entero** lo lee entero, lo adjunta como PDF y quita sus demás páginas de la tanda.
+- Un PDF de una sola página se lee y se guarda como PDF, igual que con **PDF o correo**.
+- Si la página del PDF trae texto (PDF con OCR de la impresora, o una factura digital), se usa ese texto; si es
+  solo imagen, se lee con el OCR del teléfono.
+- Como mucho 30 recibos por vez, contando las páginas.
+- Funciona también con la galería, Archivos, el correo o cualquier app que comparta imágenes o PDF.
+- Solo en el APK de Android: en la web no existe el menú Compartir, en Expo Go no está el módulo nativo y en iOS
+  haría falta una extensión aparte (no incluida). Al ser un cambio nativo, hace falta instalar un APK nuevo.
 
 ## Recibos por correo
 
@@ -103,3 +127,8 @@ traen casi todas las impresoras con wifi desde 2014, por ejemplo la HP OfficeJet
   `src/components/NetworkScannerSheet.tsx` (elegir escáner)
 - Pantalla: `src/components/ReceiptCapture.tsx`, `src/app/expense/[id].tsx`
 - Pruebas: `src/lib/__tests__/escl.test.ts`, `src/lib/__tests__/receipts.test.ts`, `src/lib/__tests__/receiptText.test.ts`, `src/lib/__tests__/duplicates.test.ts`
+- Menú Compartir: [expo-share-intent](https://github.com/achorein/expo-share-intent) (filtros de Android en
+  `app.json`), `src/components/ShareReceiver.tsx` (recibe y abre el formulario), `src/lib/sharedReceipts.ts` (cola
+  de la tanda) y `openSharedReceipt` en `src/lib/receiptFiles.ts` (separa los PDF en páginas con `pdfPages` de
+  `src/lib/ocrEngine.ts`)
+- Pruebas: `src/lib/__tests__/receipts.test.ts`, `src/lib/__tests__/receiptText.test.ts`, `src/lib/__tests__/duplicates.test.ts`

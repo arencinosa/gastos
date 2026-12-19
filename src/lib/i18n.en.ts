@@ -1067,4 +1067,11 @@ export const EN: Record<string, string> = {
   "El escáner rechazó el escaneo (error {n}).": "The scanner refused the scan (error {n}).",
   "El escáner no devolvió ninguna página. ¿Está el recibo en el cristal?": "The scanner returned no page. Is the receipt on the glass?",
   "El escáner tardó demasiado en responder.": "The scanner took too long to respond.",
+  "Recibo compartido {i} de {n}": "Shared receipt {i} of {n}",
+  "Recibo compartido": "Shared receipt",
+  "página {p} de {n} del PDF": "PDF page {p} of {n}",
+  "Revisa los datos. Se guarda solo; luego pasa al siguiente. Si no escribes el importe, este recibo se salta.": "Check the details. It saves on its own; then go to the next one. If you leave the amount empty, this receipt is skipped.",
+  "Revisa los datos: se guarda solo. Es el último recibo que compartiste.": "Check the details: it saves on its own. This is the last receipt you shared.",
+  "Siguiente recibo": "Next receipt",
+  "Es un solo recibo: leer el PDF entero": "It's one receipt: read the whole PDF",
 };
