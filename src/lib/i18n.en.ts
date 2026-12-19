@@ -974,6 +974,7 @@ export const EN: Record<string, string> = {
   "Toca el importe que es el total.": "Tap the amount that is the total.",
   "Usaré {x} como total.": "I'll use {x} as the total.",
   "en el mapa": "on the map",
+  "Abrir en la app de mapas": "Open in the maps app",
   "Aún pendientes en el banco (en camino): {n}": "Still pending at the bank (on the way): {n}",
   "Pendientes que el banco ya confirmó: {n}": "Pending ones the bank has now posted: {n}",
   "Pendiente en el banco": "Pending at the bank",
