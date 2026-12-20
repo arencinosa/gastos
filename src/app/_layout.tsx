@@ -33,6 +33,7 @@ import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
 import { Inter_700Bold_Italic } from '@expo-google-fonts/inter/700Bold_Italic';
 import { Inter_800ExtraBold } from '@expo-google-fonts/inter/800ExtraBold';
 import { clearOpenedReceipts } from '../lib/receiptFiles';
+import { UpdateGate } from '../components/UpdateGate';
 
 setDeviceLanguage(getLocales()[0]?.languageCode);
 
@@ -181,8 +182,10 @@ export default function RootLayout() {
   const [fontsLoaded, fontsError] = useFonts(FONTS);
   return (
     <SafeAreaProvider>
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+      {/* si hay una actualización publicada, se aplica antes de abrir */}
+      <UpdateGate fontsReady={fontsLoaded || !!fontsError}>
       <SessionProvider>
-        <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
         {/* si la fuente no carga, se sigue con la del sistema */}
         <Gate fontsReady={fontsLoaded || !!fontsError} />
         <ShareReceiver />
@@ -191,6 +194,7 @@ export default function RootLayout() {
         <AlertHost />
         <AppLockOverlay />
       </SessionProvider>
+      </UpdateGate>
     </SafeAreaProvider>
   );
 }

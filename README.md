@@ -241,7 +241,11 @@ o x86 no podrá instalarlo; para eso, añade su arquitectura a `buildArchs`.
 #### Actualizaciones sin recompilar (EAS Update)
 
 Los cambios que son solo de JavaScript (pantallas, textos, lógica) no necesitan un APK nuevo: se publican con
-EAS Update y la app los descarga al abrirse y los aplica la siguiente vez que se abre.
+EAS Update. Al abrirse, la app busca si hay una actualización y, si la hay, la descarga y se recarga antes de
+mostrarse, así que se abre ya al día (también un APK recién instalado que sea anterior a la actualización).
+Mientras, muestra «Buscando actualizaciones…» o «Descargando la actualización…»; si tarda más de 3 segundos,
+deja seguir esperando o entrar ya y aplicarla la próxima vez que se abra. Sin conexión entra directamente. Solo hace
+falta un APK nuevo cuando cambia la parte nativa (ver abajo).
 
 ```bash
 npx eas-cli@latest update --channel preview --environment preview --message "Qué cambia"
