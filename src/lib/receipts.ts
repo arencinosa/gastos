@@ -72,7 +72,8 @@ export function toReceiptFields(
   if (merchant) {
     const known = matchMerchant(merchant, merchants) ?? (r.merchant_raw ? matchMerchant(r.merchant_raw, merchants) : null);
     if (known) {
-      merchant = known.name;
+      // un comercio guardado tal como lo leyó el OCR («CoSTCO») se muestra bien escrito
+      merchant = ocrCase(known.name) ? prettyMerchant(known.name) : known.name;
       merchantCategory = known.default_category_id;
     }
   }
@@ -109,6 +110,16 @@ const SMALL_WORDS = new Set(['de', 'del', 'la', 'el', 'los', 'las', 'y', 'du', '
 const BUSINESS_SUFFIX = /\b(inc|ltd|ltee|ltée|llc|corp|co|s\.?a\.?|s\.?l\.?|gmbh)\.?$/i;
 
 /**
+ * «CoSTCO»: mayúsculas con una o dos minúsculas sueltas, como las deja el OCR
+ * (una C pequeña leída como «o»). Se trata como un nombre en mayúsculas.
+ */
+export function ocrCase(s: string): boolean {
+  const upper = (s.match(/[A-ZÀ-Þ]/g) ?? []).length;
+  const lower = (s.match(/[a-zß-ÿ]/g) ?? []).length;
+  return lower > 0 && lower <= 2 && upper >= lower * 3;
+}
+
+/**
  * Nombre legible de un comercio a partir del texto de un recibo o del banco:
  * "MERCADONA 1234" -> "Mercadona", "TIM HORTONS #0412" -> "Tim Hortons",
  * "SQ *CAFE OLIMPICO" -> "Cafe Olimpico". Si ya tiene mayúsculas y minúsculas, se respeta.
@@ -132,7 +143,7 @@ export function prettyMerchant(raw: string): string {
     const lower = (w.match(/\p{Ll}/gu) ?? []).length;
     return lower > 0 && upper > lower && /\p{Ll}/u.test(w.slice(1)) ? w.toUpperCase() : w;
   });
-  const mixed = /[a-zà-ÿ]/.test(s) && /[A-ZÀ-Þ]/.test(s);
+  const mixed = /[a-zß-ÿ]/.test(s) && /[A-ZÀ-Þ]/.test(s) && !ocrCase(s);
   if (mixed) return s;
   return s
     .toLowerCase()

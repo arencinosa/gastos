@@ -1,12 +1,15 @@
 import * as DocumentPicker from 'expo-document-picker';
-import { File, Paths } from 'expo-file-system';
+import { Directory, File, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
+import * as IntentLauncher from 'expo-intent-launcher';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 import { toB64 } from './crypto';
 import { t } from './i18n';
 import { scanReceipt } from './nativeOcr';
+import type { ScannedPage } from './networkScanner';
+import type { Box } from './receiptLayout';
 import { pdfPages, type OcrStage } from './ocr';
 import { decodeText, looksLikeEmail, parseEmail, type ParsedEmail } from './receipts';
 import { addPages, MAX_SHARED, type SharedItem } from './sharedReceipts';
@@ -20,6 +23,8 @@ export type PickedReceipt =
       mime: 'image/jpeg';
       /** Copia grande para leer: archivo (OCR nativo) y base64 (Tesseract). */
       ocr: { uri: string; base64: string | null; width: number; height: number };
+      /** Página entera de un escáner: el recibo ocupa solo una parte y se recorta tras leerla. */
+      fromScanner?: boolean;
       /** Página de un PDF que ya trae su texto: se usa en vez del OCR. */
       text?: string | null;
       /** Página de un PDF de varias que llegó por Compartir. */
@@ -112,6 +117,36 @@ export async function pickReceiptImage(source: 'camera' | 'library', needsBase64
   return prepareImage(res.assets[0].uri, needsBase64);
 }
 
+/** Lo escaneado en un escáner de la red, listo para leer como una foto o un PDF. */
+export async function pickScannedPage(page: ScannedPage, needsBase64 = true): Promise<PickedReceipt | null> {
+  if (page.mime === 'application/pdf') {
+    const bytes = await new File(page.uri).bytes();
+    if (bytes.length > MAX_BYTES) throw new Error(t('El archivo es demasiado grande (máximo 20 MB).'));
+    return { kind: 'pdf', base64: toB64(bytes), mime: 'application/pdf', name: 'escaneo.pdf' };
+  }
+  const picked = await prepareImage(page.uri, needsBase64);
+  return picked && { ...picked, fromScanner: true };
+}
+
+/**
+ * Recorta el recibo de una página escaneada (`box`, en fracciones de la
+ * imagen) y devuelve la copia que se guarda con el gasto.
+ */
+export async function cropReceipt(picked: Extract<PickedReceipt, { kind: 'image' }>, box: Box): Promise<{ base64: string; aspect: number }> {
+  const { width, height } = picked.ocr;
+  const crop = {
+    originX: Math.round(box.x * width),
+    originY: Math.round(box.y * height),
+    width: Math.max(1, Math.round(box.w * width)),
+    height: Math.max(1, Math.round(box.h * height)),
+  };
+  const ctx = ImageManipulator.manipulate(picked.ocr.uri).crop(crop);
+  if (crop.width > STORED_WIDTH) ctx.resize({ width: STORED_WIDTH });
+  const out = await (await ctx.renderAsync()).saveAsync({ compress: 0.75, format: SaveFormat.JPEG, base64: true });
+  if (!out.base64) throw new Error('crop');
+  return { base64: out.base64, aspect: crop.height / crop.width };
+}
+
 /** Archivo elegido de los del dispositivo (o de una carpeta, en la web), aún sin leer. */
 export interface ReceiptFile {
   name: string;
@@ -140,7 +175,10 @@ async function readFile(f: ReceiptFile): Promise<Uint8Array> {
 
 const RECEIPT_TYPES = ['application/pdf', 'image/*', 'message/rfc822', 'text/plain', 'text/html', '.eml'];
 
-/** PDF, imagen o correo guardado (.eml) desde los archivos del dispositivo. */
+/**
+ * Un archivo del dispositivo: imagen (también desde Fotos o la galería, que salen
+ * en el mismo selector), PDF o correo guardado (.eml). Se distingue por su tipo.
+ */
 export async function pickReceiptDocument(needsBase64 = true): Promise<PickedReceipt | null> {
   const res = await DocumentPicker.getDocumentAsync({ type: RECEIPT_TYPES, copyToCacheDirectory: true, multiple: false, base64: false });
   if (res.canceled || !res.assets?.[0]) return null;
@@ -271,7 +309,26 @@ export function dropCached(uri: string): void {
   }
 }
 
-/** Abre un recibo en PDF: en web, en otra pestaña; en el móvil, con el visor del sistema. */
+
+/** Carpeta de la caché para los PDF descifrados mientras se ven. */
+const OPEN_DIR = 'recibos-abiertos';
+
+/** Borra las copias descifradas de recibos que se abrieron para verlos (al iniciar la app y antes de abrir otro). */
+export function clearOpenedReceipts(): void {
+  if (Platform.OS === 'web') return;
+  try {
+    const dir = new Directory(Paths.cache, OPEN_DIR);
+    if (dir.exists) dir.delete();
+  } catch {
+    // se intentará la próxima vez
+  }
+}
+
+/**
+ * Abre un recibo en PDF: en web, en otra pestaña; en Android, en el visor de PDF (si no hay ninguno, con
+ * «Compartir»); en iOS, con la hoja del sistema, que lo previsualiza. La copia descifrada se borra al volver en iOS;
+ * en Android, la próxima vez o al iniciar la app (algunos visores devuelven el control antes de haberlo leído).
+ */
 export async function openPdf(dataUri: string, name = 'recibo.pdf'): Promise<void> {
   const b64 = dataUri.slice(dataUri.indexOf(',') + 1);
   if (Platform.OS === 'web') {
@@ -283,9 +340,24 @@ export async function openPdf(dataUri: string, name = 'recibo.pdf'): Promise<voi
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
     return;
   }
-  const f = new File(Paths.cache, name.replace(/[^\w.-]+/g, '_'));
-  if (f.exists) f.delete();
+  clearOpenedReceipts();
+  const dir = new Directory(Paths.cache, OPEN_DIR);
+  dir.create();
+  const f = new File(dir, name.replace(/[^\w.-]+/g, '_'));
   f.create();
-  await f.write(b64, { encoding: 'base64' });
-  await Sharing.shareAsync(f.uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: t('Recibo') });
+  try {
+    await f.write(b64, { encoding: 'base64' });
+    if (Platform.OS === 'android') {
+      try {
+        // FLAG_GRANT_READ_URI_PERMISSION: el visor puede leer el archivo; la promesa se cumple al volver de él
+        await IntentLauncher.startActivityAsync('android.intent.action.VIEW', { data: f.contentUri, type: 'application/pdf', flags: 1 });
+        return;
+      } catch {
+        // sin visor de PDF instalado: se ofrece compartirlo
+      }
+    }
+    await Sharing.shareAsync(f.uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: t('Recibo') });
+  } finally {
+    if (Platform.OS === 'ios') clearOpenedReceipts();
+  }
 }

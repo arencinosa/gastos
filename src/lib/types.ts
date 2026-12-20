@@ -35,6 +35,12 @@ export interface Merchant extends SyncRow {
   name: string;
   normalized_name: string;
   default_category_id: string | null;
+  /**
+   * Lo aprendido de los recibos de este comercio: sus direcciones normalizadas
+   * («addr:8425 rue notre dame h1l 3l1»), para reconocerlo por ellas aunque el
+   * nombre no se lea. Viaja cifrado, sin migración.
+   */
+  receipt_aliases?: string[] | null;
 }
 
 /** Un lugar: país, región o ciudad. */

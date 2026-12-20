@@ -1,4 +1,5 @@
 import { lang } from './i18n';
+import { normalizeMerchant } from './merchants';
 import { resolveCountryCode } from './countries';
 import { learnPlace } from './placeNames';
 import type { Place } from './types';
@@ -180,6 +181,51 @@ export async function geocodeAddress(parts: (string | null | undefined)[], fetch
   if (q.length < 4) return null;
   try {
     return (await searchPlaces(q, fetchFn)).find((p) => p.latitude != null && p.longitude != null) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * De los comercios que hay junto a un punto (según OpenStreetMap), el que sale
+ * escrito en el recibo: el que aparece antes en sus líneas y, a igualdad, el de
+ * nombre más largo («Esso» y «Couche-Tard» en la misma gasolinera). Sirve para
+ * confirmar el comercio leído y escribirlo bien («CoSTCO» → «Costco»).
+ */
+export function poiInReceipt(names: string[], lines: string[]): string | null {
+  const top = lines.slice(0, 20).map((l) => ` ${normalizeMerchant(l)} `);
+  const compactTop = top.map((l) => l.replace(/[^a-z0-9]/g, ''));
+  let best: { name: string; line: number; len: number } | null = null;
+  for (const name of new Set(names)) {
+    const norm = normalizeMerchant(name);
+    const compact = norm.replace(/[^a-z0-9]/g, '');
+    if (compact.length < 3) continue;
+    // la palabra entera, o pegada en el OCR («COUCHETARD»)
+    const line = top.findIndex((l, i) => l.includes(` ${norm} `) || (compact.length >= 5 && compactTop[i].includes(compact)));
+    if (line < 0) continue;
+    if (!best || line < best.line || (line === best.line && compact.length > best.len)) best = { name, line, len: compact.length };
+  }
+  return best?.name ?? null;
+}
+
+/**
+ * El comercio del recibo según lo que hay en su dirección. Se pregunta a
+ * OpenStreetMap (Overpass) por los comercios a menos de 80 m de las coordenadas
+ * de la dirección del recibo, que ya se buscaron para el mapa: solo se envían
+ * esas coordenadas. Sin conexión o sin coincidencia, null.
+ */
+export async function merchantAt(latitude: number, longitude: number, lines: string[], fetchFn: typeof fetch = fetch): Promise<string | null> {
+  const q = `[out:json][timeout:10];nwr(around:80,${latitude.toFixed(6)},${longitude.toFixed(6)})[name][~"^(shop|amenity|craft|tourism|leisure|office)$"~"."];out tags 40;`;
+  try {
+    const res = await fetchFn('https://overpass-api.de/api/interpreter', {
+      method: 'POST',
+      headers: { ...APP_HEADERS, 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: `data=${encodeURIComponent(q)}`,
+    });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { elements?: { tags?: Record<string, string> }[] };
+    const names = (body.elements ?? []).flatMap((e) => [e.tags?.name, e.tags?.brand].filter((n): n is string => !!n));
+    return poiInReceipt(names, lines);
   } catch {
     return null;
   }

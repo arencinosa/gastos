@@ -1,4 +1,5 @@
 import { currencyForCountry } from './currencies';
+import { normalizeMerchant } from './merchants';
 import type { ReadingDoubt, ReceiptReading } from './receipts';
 
 /**
@@ -14,6 +15,10 @@ export interface TextHints {
   /** Remitente y asunto, si viene de un correo. */
   from?: string | null;
   subject?: string | null;
+  /** Comercios que el usuario ya tiene (con lo aprendido de sus recibos): si uno sale en el recibo, es ese. */
+  knownMerchants?: { name: string; aliases?: string[] | null }[];
+  /** Líneas leídas con su sitio en la foto (alto relativo): el nombre suele ser la letra más grande de arriba. */
+  ocrLines?: { text: string; box: { y: number; h: number } }[];
 }
 
 /** Palabras completas también con acentos (el \b de JS solo entiende ASCII). */
@@ -329,7 +334,9 @@ export function findStreet(lines: string[]): string | null {
       .trim()
       .replace(/^[^\p{L}\p{N}]+/u, '')
       .replace(/^\p{L}\s+(?=\d)/u, '') // letra suelta del OCR delante: "o 5685 CHEMIN…"
-      .replace(/[^\p{L}\p{N}.)]+$/u, '');
+      .replace(/[^\p{L}\p{N}.)]+$/u, '')
+      // el OCR lee «St» como «Si» o «5t» al final de la calle ("2022 Stanley Si")
+      .replace(/^(\d.*?\s)(?:S[il1|]|5t)\.?(?=,|$)/, '$1St');
     if (LINK.test(l) || amountsIn(l).length || /\d{3}[\s.-]\d{3}[\s.-]\d{4}/.test(l)) continue;
     if ((l.match(/\d/g) ?? []).length > 6) continue;
     // la línea de la ciudad ("4 MONTREAL, QC H3T 1Y8"), sin palabra de calle, no es la calle
@@ -343,7 +350,9 @@ export function findStreet(lines: string[]): string | null {
       if (!CA_POSTAL.test(next) && !US_ZIP.test(next) && !new RegExp(`\\b(${CA_PROVINCES})\\b`, 'i').test(next)) continue;
     }
     // si la ciudad viene en la misma línea ("..., Montréal, QC"), solo la calle
-    const street = l.split(',')[0].trim();
+    // «8425, rue Notre-Dame»: la coma tras el número no separa la ciudad
+    const parts = l.split(',');
+    const street = (/\p{L}/u.test(parts[0]) ? parts[0] : `${parts[0]} ${parts[1] ?? ''}`).replace(/\s+/g, ' ').trim();
     if (street.length >= 5) return titleCase(street);
   }
   return null;
@@ -485,6 +494,84 @@ const LINK = /www\.|https?:|@/i;
 const DANGLING = /(?<![\p{L}\d])(?:de|du|des|of|for|del|la|le|the|pour|para)\s*$/iu;
 const ADDRESS = /^\d+[A-Za-z]?[\s,]+\S+|\b(st|street|rue|ave|av|avenue|blvd|boul|road|rd|calle|c\/|chemin|ch\.)\b\.?/i;
 
+const BRANDS = new RegExp(
+  `\\b(${['costco', 'esso', 'shell', 'petro-?canada', 'ultramar', 'couche-?tard', 'tim hortons', 'walmart', 'dollarama', 'jean coutu', 'pharmaprix', 'canadian tire', 'ikea', 'starbucks', "mcdonald'?s", 'provigo', 'loblaws', 'home depot'].join('|')})\\b`,
+  'i',
+);
+
+/** Clave con la que se recuerda la dirección de un comercio: calle y código postal normalizados. */
+export function addressKey(street: string | null | undefined, postal: string | null | undefined): string | null {
+  if (!street || !postal) return null;
+  const key = normalizeMerchant(`${street} ${postal}`);
+  return key.length >= 8 ? `addr:${key}` : null;
+}
+
+function merchantAtAddress(street: string | null, postal: string | null, known: NonNullable<TextHints['knownMerchants']>): string | null {
+  const key = addressKey(street, postal);
+  return key ? (known.find((m) => m.aliases?.includes(key))?.name ?? null) : null;
+}
+
+/** ¿Puede esta línea ser el nombre del comercio? (no es dirección, teléfono, importe, saludo…) */
+function merchantLike(l: string): boolean {
+  const letters = (l.match(/\p{L}/gu) ?? []).length;
+  if (letters < 3 || letters < l.replace(/\s/g, '').length * 0.5) return false;
+  // título partido en dos líneas ("RELEVÉ DE" / "TRANSACTION"): la primera acaba en preposición
+  if (DANGLING.test(l)) return false;
+  return !(NOT_MERCHANT.test(l) || LINK.test(l) || amountsIn(l).length || ADDRESS.test(l) || TOTAL_WORDS.test(l) || CA_POSTAL.test(l) || US_ZIP.test(l));
+}
+
+const tidyMerchant = (l: string) => l.replace(/[*=_~]+/g, ' ').replace(/\s+/g, ' ').trim();
+
+/** Uno de los comercios del usuario escrito en las primeras líneas («COSTCO WHOLESALE #503» → «Costco»). */
+function knownMerchantIn(lines: string[], known: NonNullable<TextHints['knownMerchants']>): string | null {
+  const names = known
+    .flatMap((m) => [m.name, ...(m.aliases ?? []).filter((a) => !a.startsWith('addr:'))].map((n) => ({ name: m.name, norm: normalizeMerchant(n) })))
+    .filter((m) => m.norm.length >= 4)
+    .sort((a, b) => b.norm.length - a.norm.length); // el más largo primero: «Metro Plus» antes que «Metro»
+  for (const l of lines.slice(0, 15)) {
+    const norm = ` ${normalizeMerchant(l)} `;
+    const hit = names.find((m) => norm.includes(` ${m.norm} `));
+    if (hit) return hit.name;
+  }
+  return null;
+}
+
+/**
+ * La línea de letra más grande en la parte de arriba del recibo: el nombre o el
+ * logo. Solo si destaca de verdad (un tercio más alta que la letra normal).
+ */
+function prominentLine(ocr: NonNullable<TextHints['ocrLines']>): string | null {
+  const usable = ocr.filter((l) => l.text.trim() && l.box.h > 0);
+  if (usable.length < 4) return null;
+  const heights = usable.map((l) => l.box.h).sort((a, b) => a - b);
+  const median = heights[Math.floor(heights.length / 2)];
+  const top = Math.min(...usable.map((l) => l.box.y));
+  const bottom = Math.max(...usable.map((l) => l.box.y + l.box.h));
+  const limit = top + (bottom - top) * 0.3;
+  const best = usable
+    .filter((l) => l.box.y <= limit && merchantLike(tidyMerchant(l.text)))
+    .sort((a, b) => b.box.h - a.box.h)[0];
+  return best && best.box.h >= median * 1.33 ? tidyMerchant(best.text) : null;
+}
+
+/** Dominios que salen en los recibos y no son del comercio (pagos, redes, encuestas). */
+const NOT_SHOP_DOMAIN = /facebook|instagram|twitter|tiktok|youtube|google|gmail|hotmail|outlook|yahoo|apple|paypal|moneris|square|clover|lightspeed|touchbistro|toasttab|shopify|givex|globalpay|interac|visa|mastercard|amex|survey|feedback|sondage|encuesta|tell|canada\.ca|gouv|gob\.|revenu/i;
+
+/** La web del comercio impresa en el recibo («www.costco.ca» → «costco»). */
+function domainName(text: string): string | null {
+  for (const m of text.matchAll(/\b(?:www\.)?([a-z0-9][a-z0-9-]{2,30})\.(?:com|ca|qc\.ca|fr|es|mx|com\.mx|net|org|shop|store)\b/gi)) {
+    if (NOT_SHOP_DOMAIN.test(m[0])) continue;
+    return m[1].replace(/-/g, ' ');
+  }
+  return null;
+}
+
+/**
+ * El comercio, por orden de confianza: el remitente (correos), uno que el
+ * usuario ya tiene, la letra más grande de arriba, la línea que coincide con la
+ * web impresa en el recibo, una cadena conocida, la primera línea que parece un
+ * nombre y, si no hay ninguna, la web.
+ */
 function findMerchant(lines: string[], hints: TextHints): string | null {
   const from = hints.from?.replace(/<[^>]*>/g, '').replace(/"/g, '').trim();
   if (from) {
@@ -494,15 +581,73 @@ function findMerchant(lines: string[], hints: TextHints): string | null {
       .trim();
     if (name.length >= 2 && !/@/.test(name)) return name;
   }
-  for (const l of lines.slice(0, 8)) {
-    const letters = (l.match(/\p{L}/gu) ?? []).length;
-    if (letters < 3 || letters < l.replace(/\s/g, '').length * 0.5) continue;
-    // título partido en dos líneas ("RELEVÉ DE" / "TRANSACTION"): la primera acaba en preposición
-    if (DANGLING.test(l)) continue;
-    if (NOT_MERCHANT.test(l) || LINK.test(l) || amountsIn(l).length || ADDRESS.test(l) || TOTAL_WORDS.test(l) || CA_POSTAL.test(l) || US_ZIP.test(l)) continue;
-    return l.replace(/[*=_~]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const known = hints.knownMerchants?.length ? knownMerchantIn(lines, hints.knownMerchants) : null;
+  if (known) return known;
+  const prominent = hints.ocrLines ? prominentLine(hints.ocrLines) : null;
+  if (prominent) return prominent;
+  // la línea de arriba que coincide con la web del recibo («BOULANGERIE DUPONT» y www.boulangeriedupont.com)
+  const domain = domainName(lines.join('\n'));
+  const compact = (x: string) => normalizeMerchant(x).replace(/[^a-z0-9]/g, '');
+  const byDomain = domain && lines.slice(0, 15).find((l) => merchantLike(l) && compact(l).length >= 3 && compact(domain).includes(compact(l)));
+  if (byDomain) return tidyMerchant(byDomain);
+  // la cabecera: el nombre que se repite más abajo o que va justo encima de la dirección
+  const head = headCandidate(lines);
+  if (head && head.score >= 2) return tidyMerchant(head.line);
+  // cadenas cuyo nombre a menudo va en un logo que el OCR no lee como el primer renglón
+  for (const l of lines.slice(0, 15)) {
+    const brand = BRANDS.exec(l);
+    if (brand) return brand[0];
   }
-  return null;
+  // El OCR de una foto lee a veces el logo o una mancha como palabras sueltas cortas («Vof LT»). Se prefiere una
+  // línea con una palabra de verdad (4 letras o más, con vocal); si no hay, la de la cabecera (p. ej. «IGA»).
+  const realWord = (l: string) => (l.match(/\p{L}{4,}/gu) ?? []).some((w) => /[aeiouyàâäéèêëíïîóôöúùûü]/i.test(w));
+  if (head && !realWord(head.line)) {
+    const real = lines.slice(0, 8).find((l) => merchantLike(l) && realWord(l));
+    if (real) return tidyMerchant(real);
+  }
+  if (head) return tidyMerchant(head.line);
+  return domain;
+}
+
+const HEAD_STOPWORDS = new Set(['the', 'and', 'des', 'les', 'del', 'los', 'las', 'inc', 'ltd', 'ltée', 'ltee', 'cie', 'store', 'shop', 'magasin', 'tienda']);
+const isAddressLine = (l: string) => ADDRESS.test(l) || CA_POSTAL.test(l) || US_ZIP.test(l);
+
+/**
+ * La línea de la cabecera (lo que va antes de la dirección) que más parece el
+ * comercio, con su puntuación: +2 por cada palabra de su nombre que se repite más
+ * abajo («ESSO COUCHE-TARD» … «Only Esso and Mobil», «Merci de votre visite chez
+ * X»), +1 si va justo encima de la dirección, +1 si es la primera, −2 si lleva un
+ * número de tienda («Anjou #1446», el nombre de la sucursal). A igualdad, la de
+ * más arriba.
+ */
+function headCandidate(lines: string[]): { line: string; score: number } | null {
+  const first = lines.slice(0, 12);
+  const addr = first.findIndex(isAddressLine);
+  const end = addr > 0 ? addr : Math.min(8, first.length);
+  const below = lines.slice(addr > 0 ? addr + 1 : end).join('\n').toLowerCase();
+  // justo encima de la dirección, sin contar separadores («*******»)
+  let above = -1;
+  for (let i = end - 1; i >= 0; i--) {
+    if ((first[i].match(/\p{L}/gu) ?? []).length >= 3) {
+      above = i;
+      break;
+    }
+  }
+  let best: { line: string; score: number } | null = null;
+  let firstCandidate = true;
+  for (let i = 0; i < end; i++) {
+    const l = first[i];
+    if (!merchantLike(l)) continue;
+    const names = (l.toLowerCase().match(/\p{L}{3,}/gu) ?? []).filter((w) => !HEAD_STOPWORDS.has(w));
+    const repeated = new Set(names.filter((w) => new RegExp(`(?<!\\p{L})${w}(?!\\p{L})`, 'u').test(below)));
+    let score = Math.min(2, repeated.size) * 2;
+    if (addr > 0 && i === above) score += 1;
+    if (firstCandidate) score += 1;
+    if (/#\s*\d+/.test(l)) score -= 2;
+    firstCandidate = false;
+    if (!best || score > best.score) best = { line: l, score };
+  }
+  return best;
 }
 
 /* ------------------------------- reembolso -------------------------------- */
@@ -571,7 +716,11 @@ export function parseReceiptText(raw: string, hints: TextHints): ReceiptReading 
   const frenchOrSpanish = words('montant|merci|re[çc]u|taxes?|gracias|importe|fecha|tps|tvq').test(all) && !words('thank you|receipt|amount').test(all);
   const preferDayFirst = frenchOrSpanish || !['US', 'CA'].includes(country ?? hints.countryCode ?? '');
   const total = findTotal(fixedLines);
-  const merchant = findMerchant(lines, hints);
+  const street = findStreet(text.split('\n').map((l) => l.trim()).filter(Boolean));
+  const postal = findPostalCode(all, country);
+  // un comercio cuya dirección ya se aprendió de otro recibo manda sobre lo que se deduce del texto
+  const byAddress = hints.knownMerchants?.length ? merchantAtAddress(street, postal, hints.knownMerchants) : null;
+  const merchant = byAddress ?? findMerchant(lines, hints);
   const date = findDate(all, hints.today, preferDayFirst);
   const doubts: ReadingDoubt[] = [];
   if (!total?.sure) doubts.push('total');
@@ -592,8 +741,8 @@ export function parseReceiptText(raw: string, hints: TextHints): ReceiptReading 
     country_code: country,
     city: findCity(lines, country),
     // sin cleanLine, que quitaría el número del final ("Calle Mayor 12")
-    address: findStreet(text.split('\n').map((l) => l.trim()).filter(Boolean)),
-    postal_code: findPostalCode(all, country),
+    address: street,
+    postal_code: postal,
     is_refund: findRefund(fixedLines, hints.subject),
     doubts,
   };

@@ -84,6 +84,25 @@ export function amountSpots(lines: OcrLine[]): AmountSpot[] {
 }
 
 /**
+ * Rectángulo que ocupa el texto leído, con un margen. Sirve para recortar un
+ * recibo pequeño en una página escaneada entera. Null si no hay texto.
+ */
+export function textBounds(lines: OcrLine[], margin = 0.03): Box | null {
+  const boxes = lines.filter((l) => l.text.trim().length > 1 && l.box.w > 0 && l.box.h > 0).map((l) => l.box);
+  if (!boxes.length) return null;
+  const x0 = Math.max(0, Math.min(...boxes.map((b) => b.x)) - margin);
+  const y0 = Math.max(0, Math.min(...boxes.map((b) => b.y)) - margin);
+  const x1 = Math.min(1, Math.max(...boxes.map((b) => b.x + b.w)) + margin);
+  const y1 = Math.min(1, Math.max(...boxes.map((b) => b.y + b.h)) + margin);
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
+/** Un rectángulo de la imagen entera, en fracciones del recorte `frame`. */
+export function inFrame(box: Box, frame: Box): Box {
+  return { x: (box.x - frame.x) / frame.w, y: (box.y - frame.y) / frame.h, w: box.w / frame.w, h: box.h / frame.h };
+}
+
+/**
  * El total que se dedujo (p. ej. subtotal + impuestos) como importe que se puede
  * tocar, si el lector no lo leyó en la foto: en muchos recibos va en blanco sobre
  * negro («**** TOTAL ███368,16») y el OCR se lo salta o lo lee mal. Se marca a la

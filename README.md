@@ -31,7 +31,7 @@ qué se fue el dinero: por día, mes, viaje, categoría, país, ciudad o comerci
 | Backend | [Supabase](https://supabase.com): Postgres con seguridad por fila (RLS), Auth, Storage y Realtime |
 | Cifrado | [`@noble/ciphers`](https://github.com/paulmillr/noble-ciphers) (XChaCha20-Poly1305), [`@noble/hashes`](https://github.com/paulmillr/noble-hashes) (scrypt), [`@noble/curves`](https://github.com/paulmillr/noble-curves) (X25519) |
 | Almacenamiento local | SQLite con `expo-sqlite`, una fila por registro (móvil) / localStorage (web); claves en Keychain/Keystore con `expo-secure-store` |
-| Servicios externos | [Frankfurter](https://frankfurter.dev) (tipos de cambio del BCE), OpenStreetMap ([Nominatim](https://nominatim.org) y [Photon](https://photon.komoot.io)) para lugares, jsDelivr (Tesseract y pdf.js para leer recibos) |
+| Servicios externos | [Frankfurter](https://frankfurter.dev) (tipos de cambio del BCE), OpenStreetMap ([Nominatim](https://nominatim.org) y [Photon](https://photon.komoot.io) para lugares, [Overpass](https://overpass-api.de) para el comercio de un recibo), jsDelivr (Tesseract y pdf.js para leer recibos) |
 | Calidad | Vitest, ESLint (`eslint-config-expo`), `tsc`, GitHub Actions |
 | Distribución | `expo export` para la web, [EAS Build](https://docs.expo.dev/build/introduction/) para el APK |
 
@@ -190,7 +190,8 @@ con versiones repetidas o anteriores a la última de `main`.
    [Informe mensual](docs/features/informe-mensual.md#puesta-en-marcha-del-envío-automático)).
 3. Comprueba que la confirmación por correo esté activada y que la URL de la web esté en **Authentication → URL
    Configuration**.
-4. Sube `version` en `app.json` si quieres distinguir la versión.
+4. No hace falta tocar la versión: `app.config.js` la pone con la fecha y hora de cada compilación, actualización o
+   exportación web y el commit (`2026.12.19.2354.f64a938`, en UTC; `APP_VERSION` la fija a mano y `APP_COMMIT` da el commit si el servidor no trae `.git` ni lo dice en una variable conocida) y se ve en Ajustes → Acerca de.
 5. Pasa las comprobaciones: `npm run typecheck && npm run lint && npm test`.
 
 ### Web

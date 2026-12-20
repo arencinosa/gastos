@@ -155,3 +155,98 @@ describe('correos de recibos', () => {
     expect(looksLikeEmail('hola, esto no es un correo')).toBe(false);
   });
 });
+
+describe('comercio en recibos escaneados', () => {
+  it('«CoSTCO» del OCR pasa a «Costco»; los nombres con mayúsculas y minúsculas se respetan', async () => {
+    const { prettyMerchant } = await import('../receipts');
+    expect(prettyMerchant('CoSTCO')).toBe('Costco');
+    expect(prettyMerchant('McDonald’s')).toBe('McDonald’s');
+    expect(prettyMerchant('Café Olimpico')).toBe('Café Olimpico');
+  });
+
+  it('cadena conocida aunque no vaya en la primera línea, y sin tomar «Relevé de…» como comercio', async () => {
+    const { parseReceiptText } = await import('../receiptText');
+    const hints = { today: '2026-12-19', baseCurrency: 'CAD', countryCode: 'CA' };
+    const r = parseReceiptText('Releue de transaction\n1234 RUE PRINCIPALE\nMONTREAL QC H3T 1Y8\nESSO 4521\nTOTAL 10,11', hints);
+    expect(r.merchant).toMatch(/^esso$/i);
+    const r2 = parseReceiptText('Relevé de compte\nBOULANGERIE DUPONT\nTOTAL 5,00', hints);
+    expect(r2.merchant).toBe('BOULANGERIE DUPONT');
+  });
+});
+
+describe('comercio: detección por el propio recibo', () => {
+  const hints = { today: '2026-12-19', baseCurrency: 'CAD', countryCode: 'CA' };
+  it('uno de los comercios del usuario, aunque no vaya en la primera línea', async () => {
+    const { parseReceiptText } = await import('../receiptText');
+    const r = parseReceiptText('Bienvenue\nCAISSE 3\nBOUL. ST-LAURENT #503\nMarche Jean Talon Fruits\nTOTAL 12,00', {
+      ...hints,
+      knownMerchants: [{ name: 'Metro' }, { name: 'Marché Jean-Talon' }],
+    });
+    expect(r.merchant).toBe('Marché Jean-Talon');
+  });
+
+  it('la letra más grande de arriba gana a la primera línea', async () => {
+    const { parseReceiptText } = await import('../receiptText');
+    const ocrLines = [
+      { text: 'Merci de votre visite', box: { y: 0.02, h: 0.02 } },
+      { text: 'LA CANTINA', box: { y: 0.05, h: 0.05 } },
+      { text: '123 RUE ST-DENIS', box: { y: 0.11, h: 0.02 } },
+      { text: 'Tacos 12,00', box: { y: 0.3, h: 0.02 } },
+      { text: 'TOTAL 12,00', box: { y: 0.4, h: 0.02 } },
+      { text: 'Serveur: Ana', box: { y: 0.45, h: 0.02 } },
+    ];
+    const r = parseReceiptText(ocrLines.map((l) => l.text).join('\n'), { ...hints, ocrLines });
+    expect(r.merchant).toBe('LA CANTINA');
+  });
+
+  it('la línea que coincide con la web del recibo', async () => {
+    const { parseReceiptText } = await import('../receiptText');
+    const r = parseReceiptText('Cafe Central\nBoulangerie Dupont\nTOTAL 5,00\nwww.boulangeriedupont.com\nPaiement Moneris', hints);
+    expect(r.merchant).toBe('Boulangerie Dupont');
+  });
+});
+
+describe('comercio: dirección aprendida y OpenStreetMap', () => {
+  const hints = { today: '2026-12-19', baseCurrency: 'CAD', countryCode: 'CA' };
+  it('una dirección aprendida de otro recibo manda', async () => {
+    const { addressKey, parseReceiptText } = await import('../receiptText');
+    const text = 'Releue de transaction\n8425, rue Notre-Dame E\nMontreal QC H1L 3L1\nTOTAL 10,11';
+    const first = parseReceiptText(text, hints);
+    const key = addressKey(first.address, first.postal_code)!;
+    expect(key).toMatch(/^addr:/);
+    const r = parseReceiptText(text, { ...hints, knownMerchants: [{ name: 'Esso Couche-Tard', aliases: [key] }] });
+    expect(r.merchant).toBe('Esso Couche-Tard');
+  });
+
+  it('el comercio de OpenStreetMap que sale escrito en el recibo', async () => {
+    const { poiInReceipt } = await import('../places');
+    const lines = ['CoSTCO', 'WHOLESALE', '300 Rue Bridge', 'Montreal QC'];
+    expect(poiInReceipt(['Banque Nationale', 'Costco', 'Costco Gas'], lines)).toBe('Costco');
+    expect(poiInReceipt(['Couche-Tard', 'Esso'], ['ESSO COUCHETARD', '8425 rue Notre-Dame'])).toBe('Couche-Tard');
+    expect(poiInReceipt(['Tim Hortons'], lines)).toBeNull();
+  });
+
+  it('pregunta a Overpass solo por las coordenadas', async () => {
+    const { merchantAt } = await import('../places');
+    let body = '';
+    const fake = (async (_url: string, init?: RequestInit) => {
+      body = decodeURIComponent(String(init?.body));
+      return new Response(JSON.stringify({ elements: [{ tags: { name: 'Costco', shop: 'wholesale' } }] }));
+    }) as typeof fetch;
+    expect(await merchantAt(45.48, -73.55, ['COSTCO WHOLESALE'], fake)).toBe('Costco');
+    expect(body).toContain('around:80,45.480000,-73.550000');
+    expect(body).not.toMatch(/costco/i);
+  });
+});
+
+describe('comercio guardado tal como lo leyó el OCR', () => {
+  it('«CoSTCO» guardado se propone como «Costco»; «IKEA» se respeta', () => {
+    const cats = [cat('c1', 'Mercado')];
+    const f = toReceiptFields({ merchant: 'COSTCO WHOLESALE', merchant_raw: 'COSTCO' }, cats, [
+      { name: 'CoSTCO', normalized_name: 'costco', default_category_id: null },
+    ]);
+    expect(f.merchant).toBe('Costco');
+    const g = toReceiptFields({ merchant: 'IKEA' }, cats, [{ name: 'IKEA', normalized_name: 'ikea', default_category_id: null }]);
+    expect(g.merchant).toBe('IKEA');
+  });
+});
