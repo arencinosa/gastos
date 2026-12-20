@@ -64,6 +64,7 @@ import PlaneIcon from 'lucide-react-native/icons/plane';
 import PresentationIcon from 'lucide-react-native/icons/presentation';
 import PlusIcon from 'lucide-react-native/icons/plus';
 import PointerIcon from 'lucide-react-native/icons/pointer';
+import PrinterIcon from 'lucide-react-native/icons/printer';
 import ReceiptIcon from 'lucide-react-native/icons/receipt';
 import RepeatIcon from 'lucide-react-native/icons/repeat';
 import SettingsIcon from 'lucide-react-native/icons/settings';
@@ -145,6 +146,7 @@ const ICONS = {
   ban: BanIcon,
   bank: LandmarkIcon,
   pointer: PointerIcon,
+  printer: PrinterIcon,
   mail: MailIcon,
   globe: GlobeIcon,
   spread: ArrowLeftRightIcon,

@@ -1,15 +1,29 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import { Text } from './Text';
+import type { IconName } from './Icon';
+import { NetworkScannerSheet } from './NetworkScannerSheet';
 import { fromB64, toB64 } from '../lib/crypto';
 import { localDay } from '../lib/dates';
 import { store } from '../lib/db';
 import { t } from '../lib/i18n';
 import { recognizeImage, recognizeText, usesNativeOcr, type OcrStage } from '../lib/ocr';
 import { loadPhoto } from '../lib/photos';
-import { openPdf, openSharedReceipt, pickReceiptDocument, pickReceiptImage, type PickedReceipt } from '../lib/receiptFiles';
+import { canUseNetworkScanner, scanFrom, type NetworkScanner } from '../lib/networkScanner';
+import { cropReceipt, openPdf, openSharedReceipt, pickReceiptDocument, pickReceiptImage, pickScannedPage, type PickedReceipt } from '../lib/receiptFiles';
 import type { SharedItem } from '../lib/sharedReceipts';
-import { amountSpots, findColumns, layoutBoxes, linesToRows, withTotalSpot, type AmountSpot, type OcrLine } from '../lib/receiptLayout';
+import {
+  amountSpots,
+  findColumns,
+  inFrame,
+  layoutBoxes,
+  linesToRows,
+  textBounds,
+  withTotalSpot,
+  type AmountSpot,
+  type OcrLine,
+} from '../lib/receiptLayout';
 import { decodeText, toReceiptFields, type ReadingDoubt, type ReceiptFields, type ReceiptReading } from '../lib/receipts';
 import { parseReceiptText } from '../lib/receiptText';
 import { pickReceiptsOrBatch, startScanBatch } from '../lib/scanBatch';
@@ -29,6 +43,8 @@ export interface ReceiptResult {
   source: 'receipt' | 'email';
   /** Texto para la nota (p. ej. asunto del correo). */
   note: string | null;
+  /** Lo que sacó el lector, línea a línea: para confirmar el comercio con lo que hay en la dirección. */
+  text?: string | null;
 }
 
 const utf8ToB64 = (s: string) => toB64(new TextEncoder().encode(s));
@@ -54,7 +70,10 @@ interface PhotoSpots {
   lines: OcrLine[];
 }
 
-/** Tarjeta para escanear un recibo (cámara, galería, PDF o correo) y rellenar el gasto. */
+/**
+ * Tarjeta para leer un recibo y rellenar el gasto. Las opciones son por método
+ * (escáner, cámara, archivo); el formato (foto, PDF o correo) lo detecta la app.
+ */
 export function ReceiptCapture({
   onRead,
   onAmount,
@@ -63,6 +82,8 @@ export function ReceiptCapture({
   shared,
   onSharedPage,
   countryCode,
+  compact,
+  more,
   batch,
 }: {
   /** Al elegir varios recibos (o un PDF escaneado de varias páginas), pasar a la importación en lote. */
@@ -78,6 +99,13 @@ export function ReceiptCapture({
   /** Qué página de un PDF de varias se está leyendo (null si no es el caso). */
   onSharedPage?: (p: { page: number; pages: number; pdfUri: string } | null) => void;
   countryCode?: string | null;
+  /**
+   * Una sola fila de iconos, sin tarjeta ni explicación: en un gasto nuevo el
+   * teclado ocupa media pantalla y el formulario tiene que verse primero.
+   */
+  compact?: boolean;
+  /** Otras formas rápidas de rellenar el gasto, en la misma fila (p. ej. una plantilla). */
+  more?: { icon: IconName; title: string; onPress: () => void }[];
 }) {
   // un recibo compartido ya está elegido: se lee desde el principio (separar un PDF lleva un rato)
   const [status, setStatus] = useState<'idle' | 'reading' | 'done' | 'error'>(shared ? 'reading' : 'idle');
@@ -85,10 +113,18 @@ export function ReceiptCapture({
   const [stage, setStage] = useState<OcrStage | null>(null);
   const [photo, setPhoto] = useState<PhotoSpots | null>(null);
   const [picking, setPicking] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
+  /** Texto que sacó el lector, para revisarlo (y copiarlo si la lectura sale mal). */
+  const [readText, setReadText] = useState<string | null>(null);
+  const [showText, setShowText] = useState(false);
+  /** Escáner de la red que está escaneando ahora. */
+  const [scanningWith, setScanningWith] = useState<string | null>(null);
   const started = useRef(false);
 
   /** Lectura en el dispositivo: OCR o texto del PDF/correo, y reglas. */
-  const readOnDevice = async (picked: PickedReceipt): Promise<ReceiptReading | null> => {
+  const readOnDevice = async (picked: PickedReceipt): Promise<{ reading: ReceiptReading; file?: PendingReceipt; text: string } | null> => {
+    let file: PendingReceipt | undefined;
+    let ocrLines: OcrLine[] | undefined;
     let text: string;
     let from: string | null = null;
     let subject: string | null = null;
@@ -109,16 +145,36 @@ export function ReceiptCapture({
       }
       // el OCR nativo agrupa por bloques: se rehacen las filas (etiqueta e importe juntos)
       text = usesNativeOcr() && r.lines.length ? linesToRows(r.lines) : r.text;
-      const spots = amountSpots(r.lines);
-      if (r.lines.length) setPhoto({ uri: `data:image/jpeg;base64,${picked.base64}`, aspect: picked.ocr.height / picked.ocr.width, spots, lines: r.lines });
+      let lines = r.lines;
+      let base64 = picked.base64;
+      let aspect = picked.ocr.height / picked.ocr.width;
+      // página entera del escáner: se guarda solo el trozo con el recibo
+      const bounds = picked.fromScanner ? textBounds(r.lines) : null;
+      if (bounds && bounds.w * bounds.h < 0.8) {
+        try {
+          const cropped = await cropReceipt(picked, bounds);
+          ({ base64, aspect } = cropped);
+          lines = r.lines.map((l) => ({ ...l, box: inFrame(l.box, bounds) }));
+          file = { base64, mime: 'image/jpeg' };
+        } catch {
+          // se queda la página entera
+        }
+      }
+      ocrLines = lines;
+      const spots = amountSpots(lines);
+      if (lines.length) setPhoto({ uri: `data:image/jpeg;base64,${base64}`, aspect, spots, lines });
     } else text = await recognizeText({ kind: picked.kind, base64: picked.base64 }, setStage);
-    return parseReceiptText(text, {
+    setReadText(text);
+    const reading = parseReceiptText(text, {
+      knownMerchants: store.all('merchants').map((m) => ({ name: m.name, aliases: m.receipt_aliases })),
+      ocrLines,
       today: localDay(new Date()),
       baseCurrency: store.settings.baseCurrency,
       countryCode,
       from,
       subject,
     });
+    return { reading, file, text };
   };
 
   const handle = async (pick: () => Promise<PickedReceipt | null>) => {
@@ -136,19 +192,22 @@ export function ReceiptCapture({
       return;
     }
     if (onSharedPage) onSharedPage(picked.kind === 'image' ? (picked.page ?? null) : null);
-    const file = fileFor(picked);
+    let file = fileFor(picked);
     const source = picked.kind === 'email' ? 'email' : 'receipt';
     const note = picked.kind === 'email' ? picked.email.subject : null;
     setStatus('reading');
     setStage(null);
     setPhoto(null);
+    setReadText(null);
     onStart?.();
     try {
-      const reading = await readOnDevice(picked);
-      if (!reading) {
+      const read = await readOnDevice(picked);
+      if (!read) {
         setStatus('idle');
         return;
       }
+      const { reading } = read;
+      if (read.file) file = read.file;
       if (!reading.is_receipt) {
         onRead({ fields: null, file, source, note });
         setStatus('error');
@@ -162,7 +221,7 @@ export function ReceiptCapture({
         const spots = withTotalSpot(p.spots, p.lines, fields.amount);
         return spots.length ? { ...p, spots } : null;
       });
-      onRead({ fields, file, source, note });
+      onRead({ fields, file, source, note, text: read.text });
       setStatus('done');
       const doubts = (reading.doubts ?? []).filter((d) => d !== 'total' || fields.amount != null);
       setMessage(
@@ -178,6 +237,19 @@ export function ReceiptCapture({
       const msg = userError(e);
       setMessage(t('No se pudo leer el recibo ({e}). Quedó adjuntado; completa los datos a mano.', { e: msg }));
     }
+  };
+
+  /** Escanea en un escáner de la red y lo lee como una foto. */
+  const scanWith = (scanner: NetworkScanner) => {
+    setScannerOpen(false);
+    void handle(async () => {
+      setScanningWith(scanner.name);
+      try {
+        return await pickScannedPage(await scanFrom(scanner), !usesNativeOcr());
+      } finally {
+        setScanningWith(null);
+      }
+    });
   };
 
   // Desde el botón de cámara de la lista: abre la cámara directamente (en web hace falta un toque).
@@ -197,10 +269,26 @@ export function ReceiptCapture({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shared]);
 
+  /** Un archivo del dispositivo: foto, PDF o correo guardado (la app ve qué es). Varios pasan al lote. */
+  const pickFiles = () => void handle(() => (batch ? pickReceiptsOrBatch(!usesNativeOcr()) : pickReceiptDocument(!usesNativeOcr())));
+
+  const sources: { icon: IconName; title: string; onPress: () => void }[] = [
+    ...(canUseNetworkScanner() ? [{ icon: 'printer' as const, title: t('Escáner'), onPress: () => setScannerOpen(true) }] : []),
+    { icon: 'camera', title: t('Cámara'), onPress: () => void handle(() => pickReceiptImage('camera', !usesNativeOcr())) },
+    { icon: 'fileText', title: t('Archivo'), onPress: pickFiles },
+    ...(more ?? []),
+  ];
+  const Wrapper = compact ? View : Card;
+
   return (
-    <Card>
-      <Label>{t('Escanear recibo')}</Label>
-      {status === 'reading' ? (
+    <Wrapper style={compact ? { marginBottom: 8 } : undefined}>
+      {compact ? null : <Label>{t('Escanear recibo')}</Label>}
+      {scanningWith ? (
+        <Row>
+          <ActivityIndicator color={colors.primary} />
+          <Muted style={{ flexShrink: 1 }}>{t('Escaneando en {x}…', { x: scanningWith })}</Muted>
+        </Row>
+      ) : status === 'reading' ? (
         <Row>
           <ActivityIndicator color={colors.primary} />
           <Muted>
@@ -211,25 +299,39 @@ export function ReceiptCapture({
                 : t('Leyendo el recibo…')}
           </Muted>
         </Row>
+      ) : compact ? (
+        <Row style={{ flexWrap: 'wrap' }}>
+          <Muted>{more?.length ? t('Rellenar con:') : t('Leer un recibo:')}</Muted>
+          {sources.map((b) => (
+            <Button key={b.icon} small kind="secondary" icon={b.icon} title="" accessibilityLabel={b.title} onPress={b.onPress} />
+          ))}
+        </Row>
       ) : (
         <Row style={{ flexWrap: 'wrap' }}>
-          <Button small icon="camera" title={t('Cámara')} onPress={() => void handle(() => pickReceiptImage('camera', !usesNativeOcr()))} />
-          <Button small kind="secondary" icon="image" title={t('Galería')} onPress={() => void handle(() => pickReceiptImage('library', !usesNativeOcr()))} />
-          <Button small kind="secondary" icon="fileText" title={t('PDF o correo')} onPress={() => void handle(() => (batch ? pickReceiptsOrBatch(!usesNativeOcr()) : pickReceiptDocument(!usesNativeOcr())))} />
+          {sources.map((b) => (
+            <Button key={b.icon} small kind="secondary" icon={b.icon} title={b.title} onPress={b.onPress} />
+          ))}
         </Row>
       )}
       {message ? (
         <Text style={{ marginTop: 8, color: status === 'error' ? colors.danger : colors.text }}>{message}</Text>
-      ) : (
+      ) : compact ? null : (
         <Muted style={{ marginTop: 8 }}>
           {t('La app lee en tu dispositivo el importe, la fecha y el comercio. Después puedes revisarlos y corregirlos.')}
         </Muted>
       )}
-      {photo?.spots.length && onAmount && status !== 'reading' ? (
-        <View style={{ marginTop: 8, alignItems: 'flex-start' }}>
-          <Button small kind="secondary" icon="pointer" title={t('Elegir el total en la foto')} onPress={() => setPicking(true)} />
-        </View>
+      {(photo?.spots.length && onAmount) || readText ? (
+        status !== 'reading' ? (
+          <Row style={{ marginTop: 8, flexWrap: 'wrap' }}>
+            {photo?.spots.length && onAmount ? (
+              <Button small kind="secondary" icon="pointer" title={t('Elegir el total en la foto')} onPress={() => setPicking(true)} />
+            ) : null}
+            {readText ? <Button small kind="secondary" icon="fileText" title={t('Ver el texto leído')} onPress={() => setShowText(true)} /> : null}
+          </Row>
+        ) : null
       ) : null}
+      {readText && showText ? <ReadTextViewer text={readText} onClose={() => setShowText(false)} /> : null}
+      {scannerOpen ? <NetworkScannerSheet onScan={scanWith} onClose={() => setScannerOpen(false)} /> : null}
       {photo?.spots.length && picking ? (
         <AmountPicker
           photo={photo}
@@ -241,7 +343,33 @@ export function ReceiptCapture({
           }}
         />
       ) : null}
-    </Card>
+    </Wrapper>
+  );
+}
+
+/** El texto que sacó el lector, tal cual, para ver qué leyó y poder copiarlo. */
+export function ReadTextViewer({ text, onClose }: { text: string; onClose: () => void }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <Modal supportedOrientations={[...MODAL_ORIENTATIONS]} visible animationType="slide" onRequestClose={onClose}>
+      <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: Platform.OS === 'ios' ? 50 : 16 }}>
+        <Row style={{ justifyContent: 'flex-end', paddingHorizontal: 16, paddingBottom: 8 }}>
+          <Button
+            small
+            kind="secondary"
+            icon={copied ? 'check' : 'copy'}
+            title={copied ? t('Copiado') : t('Copiar')}
+            onPress={() => void Clipboard.setStringAsync(text).then(() => setCopied(true))}
+          />
+          <Button small kind="secondary" title={t('Cerrar')} onPress={onClose} />
+        </Row>
+        <ScrollView contentContainerStyle={{ padding: 16 }}>
+          <Text selectable style={{ color: colors.text, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' }}>
+            {text}
+          </Text>
+        </ScrollView>
+      </View>
+    </Modal>
   );
 }
 

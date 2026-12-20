@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, Switch, View } from 'react-native';
 import { DateField } from '../components/DateField';
 import { duplicateReasonText } from '../components/DuplicateReason';
 import { Icon, InlineIcon } from '../components/Icon';
-import { ReceiptViewer } from '../components/ReceiptCapture';
+import { ReadTextViewer, ReceiptViewer } from '../components/ReceiptCapture';
 import { SelectField } from '../components/SelectField';
 import { Text, TextInput } from '../components/Text';
 import { Button, Card, colors, Label, Muted, Row, Screen, SectionTitle, styles } from '../components/ui';
@@ -421,13 +421,27 @@ function ScanCard({
           onChange={(categoryId) => onDraft({ categoryId })}
         />
       </View>
-      {read.file && read.file.mime !== 'image/jpeg' ? (
-        <View style={{ alignItems: 'flex-start' }}>
-          <ReceiptViewer receiptId={null} mime={read.file.mime} ownerId={null} groupId={null} pending={read.file} />
-        </View>
+      {(read.file && read.file.mime !== 'image/jpeg') || read.text ? (
+        <Row style={{ marginTop: 8, flexWrap: 'wrap' }}>
+          {read.file && read.file.mime !== 'image/jpeg' ? (
+            <ReceiptViewer receiptId={null} mime={read.file.mime} ownerId={null} groupId={null} pending={read.file} />
+          ) : null}
+          {read.text ? <ReadTextButton text={read.text} /> : null}
+        </Row>
       ) : null}
       {it.saveError ? <Text style={{ color: colors.danger, marginTop: 6 }}>{it.saveError}</Text> : null}
     </Card>
+  );
+}
+
+/** Lo que leyó el lector en este recibo: para ver por qué salió mal un importe o un comercio. */
+function ReadTextButton({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button small kind="secondary" icon="fileText" title={t('Ver el texto leído')} onPress={() => setOpen(true)} />
+      {open ? <ReadTextViewer text={text} onClose={() => setOpen(false)} /> : null}
+    </>
   );
 }
 

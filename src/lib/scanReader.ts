@@ -29,6 +29,8 @@ export interface ScanRead {
   fields: ReceiptFields | null;
   note: string | null;
   error: string | null;
+  /** Lo que leyó el lector, para verlo en la revisión («Ver el texto leído»). */
+  text?: string;
 }
 
 export interface ScanOptions {
@@ -45,8 +47,15 @@ export const MAX_PAGES = 100;
 
 const utf8ToB64 = (s: string) => toB64(new TextEncoder().encode(s));
 
-function fieldsOf(text: string, opts: ScanOptions, hints: { from?: string | null; subject?: string | null } = {}): ReceiptFields | null {
+function fieldsOf(
+  text: string,
+  opts: ScanOptions,
+  hints: { from?: string | null; subject?: string | null; ocrLines?: OcrResult['lines'] } = {},
+): ReceiptFields | null {
   const reading = parseReceiptText(text, {
+    // igual que al leer un solo recibo: tus comercios y el tamaño de la letra
+    knownMerchants: store.all('merchants').map((m) => ({ name: m.name, aliases: m.receipt_aliases })),
+    ocrLines: hints.ocrLines,
     today: localDay(new Date()),
     baseCurrency: store.settings.baseCurrency,
     countryCode: opts.countryCode,
@@ -79,9 +88,17 @@ async function* imageReceipts(
       if (opts.stopped?.()) return;
       try {
         const crop = await cropImage(image.base64 && !image.uri ? `data:image/jpeg;base64,${image.base64}` : image.uri, columnBox(col, boxes), !usesNativeOcr());
-        const text = textOf(await recognizeImage(crop.ocr, opts.onStage));
+        const read = await recognizeImage(crop.ocr, opts.onStage);
+        const text = textOf(read);
         if (Platform.OS !== 'web') dropCached(crop.ocr.uri);
-        parts.push({ ...where, part: i + 1, file: { base64: crop.stored, mime: 'image/jpeg' }, fields: fieldsOf(text, opts), error: null });
+        parts.push({
+          ...where,
+          part: i + 1,
+          file: { base64: crop.stored, mime: 'image/jpeg' },
+          fields: fieldsOf(text, opts, { ocrLines: read.lines }),
+          error: null,
+          text,
+        });
       } catch {
         parts.length = 0;
         break;
@@ -95,7 +112,7 @@ async function* imageReceipts(
   const text = textOf(r);
   // página escaneada con algo de suciedad pero sin texto: el dorso de un recibo
   if (where.page != null && isBlankPage(text)) return;
-  yield { ...where, file: { base64: stored, mime: 'image/jpeg' }, fields: fieldsOf(text, opts), error: null };
+  yield { ...where, file: { base64: stored, mime: 'image/jpeg' }, fields: fieldsOf(text, opts, { ocrLines: r.lines }), error: null, text };
 }
 
 /** Recibos de un PDF, uno por página. */
@@ -108,7 +125,7 @@ async function* pdfPages(base64: string, fileName: string, opts: ScanOptions, no
     // escaneado, se lee como una foto, por si trae varios recibos uno al lado del otro
     if (count === 1 && !(await doc.page(1, false, opts.onStage).then((p) => p.blank || p.scanned))) {
       const text = await recognizeText({ kind: 'pdf', base64 }, opts.onStage);
-      yield { fileName, page: null, file: { base64, mime: 'application/pdf' }, fields: fieldsOf(text, opts), note, error: null };
+      yield { fileName, page: null, file: { base64, mime: 'application/pdf' }, fields: fieldsOf(text, opts), note, error: null, text };
       return;
     }
     for (let n = 1; n <= count; n++) {
@@ -118,7 +135,7 @@ async function* pdfPages(base64: string, fileName: string, opts: ScanOptions, no
         if (page.blank) continue;
         if (!page.scanned) {
           if (isBlankPage(page.text)) continue;
-          yield { fileName, page: n, file: { base64: page.stored, mime: 'image/jpeg' }, fields: fieldsOf(page.text, opts), note, error: null };
+          yield { fileName, page: n, file: { base64: page.stored, mime: 'image/jpeg' }, fields: fieldsOf(page.text, opts), note, error: null, text: page.text };
           continue;
         }
         // página escaneada: se lee como una foto (y se ve si trae varios recibos)
@@ -153,7 +170,7 @@ export async function* readScanFile(f: ReceiptFile, opts: ScanOptions): AsyncGen
     if (opts.splitPages) yield* pdfPages(picked.base64, f.name, opts, null);
     else {
       const text = await recognizeText({ kind: 'pdf', base64: picked.base64 }, opts.onStage);
-      yield { fileName: f.name, page: null, file: { base64: picked.base64, mime: 'application/pdf' }, fields: fieldsOf(text, opts), note: null, error: null };
+      yield { fileName: f.name, page: null, file: { base64: picked.base64, mime: 'application/pdf' }, fields: fieldsOf(text, opts), note: null, error: null, text };
     }
     return;
   }
