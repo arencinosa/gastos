@@ -23,11 +23,28 @@ function git(args) {
   }
 }
 
+/** Variables con el commit que ponen los servidores de compilación (APP_COMMIT, para ponerlo a mano). */
+const COMMIT_VARS = [
+  'APP_COMMIT',
+  'EAS_BUILD_GIT_COMMIT_HASH', // EAS Build
+  'CF_PAGES_COMMIT_SHA', // Cloudflare Pages
+  'WORKERS_CI_COMMIT_SHA', // Cloudflare Workers Builds
+  'VERCEL_GIT_COMMIT_SHA', // Vercel
+  'COMMIT_REF', // Netlify
+  'RENDER_GIT_COMMIT', // Render
+  'RAILWAY_GIT_COMMIT_SHA', // Railway
+  'SOURCE_COMMIT', // Coolify, Dokku
+  'SOURCE_VERSION', // Heroku, DigitalOcean App Platform
+  'CI_COMMIT_SHA', // GitLab CI
+  'GITHUB_SHA', // GitHub Actions
+  'GIT_COMMIT', // Jenkins y otros
+];
+
 /** Commit corto (7 caracteres), o null si no se sabe. */
 function commitCorto() {
-  // los servidores de EAS Build y de la web no siempre traen la carpeta .git, pero dicen el commit
-  const env = process.env.EAS_BUILD_GIT_COMMIT_HASH || process.env.CF_PAGES_COMMIT_SHA || process.env.GITHUB_SHA;
-  if (env) return env.slice(0, 7);
+  // los servidores de EAS Build y de la web no siempre traen la carpeta .git, pero dicen el commit en una variable
+  const env = COMMIT_VARS.map((k) => process.env[k]).find((v) => v && /^[0-9a-f]{7,40}$/i.test(v.trim()));
+  if (env) return env.trim().slice(0, 7).toLowerCase();
   const sha = git('rev-parse --short=7 HEAD');
   if (!sha) return null;
   return git('status --porcelain --untracked-files=no') ? `${sha}+` : sha;
