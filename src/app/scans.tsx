@@ -26,6 +26,7 @@ import {
   sortScanFiles,
   type ScanDraft,
 } from '../lib/receiptBatch';
+import { canUseNetworkScanner } from '../lib/networkScanner';
 import { canPickFolder, pickReceiptFiles, pickReceiptFolder, type ReceiptFile } from '../lib/receiptFiles';
 import { takeScanBatch } from '../lib/scanBatch';
 import { readScanFile, type ScanRead } from '../lib/scanReader';
@@ -294,8 +295,13 @@ export default function ScansScreen() {
         <Muted style={{ marginTop: 8 }}>{t('Solo se crean los marcados. Los que no tienen importe, o parecen repetidos, quedan sin marcar hasta que los revises.')}</Muted>
       ) : null}
 
-      <SectionTitle>{t('Preparar la impresora')}</SectionTitle>
-      <PrinterHelp />
+      {/* En el APK se escanea directamente con «Escáner» (eSCL) o desde la app de la impresora con Compartir */}
+      {canUseNetworkScanner() ? null : (
+        <>
+          <SectionTitle>{t('Preparar la impresora')}</SectionTitle>
+          <PrinterHelp />
+        </>
+      )}
     </Screen>
   );
 }
@@ -462,14 +468,8 @@ function PrinterHelp() {
         <Muted>{t('3. Aquí, toca Elegir archivos y elige los PDF de esa carpeta: en el móvil, Google Drive, Dropbox y OneDrive salen en el selector de archivos. Si usaste el correo, descarga antes el PDF adjunto.')}</Muted>
         <Muted>{t('Desde un ordenador con el programa de HP también puedes usar Escanear a ordenador, que guarda en una carpeta del ordenador.')}</Muted>
       </HelpCard>
-      <HelpCard title="HP OfficeJet 6500A Plus">
-        <Muted>{t('1. Abre la página de la impresora en el navegador (escribe su dirección IP, que sale en el panel en Red o Inalámbrico).')}</Muted>
-        <Muted>{t('2. En Escanear, configura Escanear a carpeta de red (una carpeta compartida del ordenador, con su usuario y contraseña) o Escanear a correo electrónico (el servidor de correo de salida y tu dirección).')}</Muted>
-        <Muted>{t('3. Elige PDF. Pon los recibos en el alimentador y, en el panel, toca Escanear y elige la carpeta o el correo.')}</Muted>
-        <Muted>{t('4. Aquí, toca Elegir carpeta (en el ordenador) o Elegir archivos y selecciona los nuevos.')}</Muted>
-      </HelpCard>
       <Muted>
-        {t('Pon un recibo por página. Los recibos pequeños o arrugados pueden atascarse en el alimentador: pégalos a una hoja o escanéalos en el cristal, de uno en uno.')}
+        {t('Puedes poner varios recibos en la misma página, separados para que no se toquen: la app los lee por separado. Los recibos pequeños o arrugados pueden atascarse en el alimentador: pégalos a una hoja o escanéalos en el cristal.')}
       </Muted>
     </>
   );
