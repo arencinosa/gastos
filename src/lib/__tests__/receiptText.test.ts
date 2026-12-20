@@ -315,6 +315,19 @@ Merci de votre visite`;
     expect(parseReceiptText(CANTINA, hints).merchant).toBe('La Cantina');
   });
 
+  it('una palabra del nombre partida por el lector se vuelve a unir', () => {
+    // texto que leyó el móvil en la página del escáner de la red
+    expect(parseReceiptText(CANTINA.replace('La Cantina', 'La Cant ina'), hints).merchant).toBe('La Cantina');
+    // partículas y nombres sin mayúsculas iniciales se dejan como están
+    expect(parseReceiptText('Café de la Paix\n12 Rue Bon\nMontreal QC H3A 1R6\nTotal 5,00', hints).merchant).toBe('Café de la Paix');
+    expect(parseReceiptText('Pho bac\n12 Rue Bon\nMontreal QC H3A 1R6\nTotal 5,00', hints).merchant).toBe('Pho bac');
+  });
+
+  it('un comercio guardado se reconoce aunque el lector parta una palabra', () => {
+    const known = { ...hints, knownMerchants: [{ name: 'La Cantina' }] };
+    expect(parseReceiptText('BONJOUR\nLA CANT INA\nTotal 5,00', known).merchant).toBe('La Cantina');
+  });
+
   it('sin cadena conocida: gana la línea que se repite en el pie, aunque no sea la primera', () => {
     const r = parseReceiptText(
       'BONJOUR\nFROMAGERIE ATWATER\n134 Avenue Atwater\nMontreal QC H4C 2H6\nBrie 12,50\nTOTAL 12,50\nMerci! A bientot chez Fromagerie Atwater',

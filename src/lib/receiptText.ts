@@ -520,7 +520,33 @@ function merchantLike(l: string): boolean {
   return !(NOT_MERCHANT.test(l) || LINK.test(l) || amountsIn(l).length || ADDRESS.test(l) || TOTAL_WORDS.test(l) || CA_POSTAL.test(l) || US_ZIP.test(l));
 }
 
-const tidyMerchant = (l: string) => l.replace(/[*=_~]+/g, ' ').replace(/\s+/g, ' ').trim();
+const tidyMerchant = (l: string) => joinSplitWords(l.replace(/[*=_~]+/g, ' ').replace(/\s+/g, ' ').trim());
+
+/** Palabras cortas que van en minúscula dentro de un nombre («Café de la Paix», «Pizza y Pasta»). */
+const LOWER_PARTICLES = new Set(
+  'a à al and au aux chez d da das de del della des di do dos du e el en et i la las le les lo los of on the to un una une van von y'.split(' '),
+);
+
+/**
+ * Une una palabra que el lector partió en dos con un espacio («La Cant ina» →
+ * «La Cantina»): en un nombre con mayúsculas iniciales, un trozo en minúscula
+ * que no es una partícula va pegado a la palabra anterior.
+ */
+function joinSplitWords(l: string): string {
+  const words = l.split(' ');
+  // solo en nombres escritos con mayúsculas iniciales («Tim hortons» o «Pho bac» se dejan como están)
+  if (words.filter((w) => /^\p{Lu}\p{Ll}/u.test(w)).length < 2) return l;
+  const out: string[] = [];
+  for (const w of words) {
+    const prev = out[out.length - 1];
+    // un trozo corto: las palabras de verdad en minúscula dentro de un nombre así son raras
+    const fragment = /^\p{Ll}{1,3}$/u.test(w) && !LOWER_PARTICLES.has(w);
+    // la anterior empieza en mayúscula y sigue en minúscula («Cant»), no es todo mayúsculas ni una sola letra
+    if (prev && fragment && /^\p{Lu}\p{Ll}+$/u.test(prev)) out[out.length - 1] = prev + w;
+    else out.push(w);
+  }
+  return out.join(' ');
+}
 
 /** Uno de los comercios del usuario escrito en las primeras líneas («COSTCO WHOLESALE #503» → «Costco»). */
 function knownMerchantIn(lines: string[], known: NonNullable<TextHints['knownMerchants']>): string | null {
@@ -530,7 +556,9 @@ function knownMerchantIn(lines: string[], known: NonNullable<TextHints['knownMer
     .sort((a, b) => b.norm.length - a.norm.length); // el más largo primero: «Metro Plus» antes que «Metro»
   for (const l of lines.slice(0, 15)) {
     const norm = ` ${normalizeMerchant(l)} `;
-    const hit = names.find((m) => norm.includes(` ${m.norm} `));
+    // también con una palabra partida por el lector («La Cant ina» es «La Cantina»)
+    const joined = norm.replace(/ /g, '');
+    const hit = names.find((m) => norm.includes(` ${m.norm} `) || (m.norm.length >= 6 && joined === m.norm.replace(/ /g, '')));
     if (hit) return hit.name;
   }
   return null;

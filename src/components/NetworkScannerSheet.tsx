@@ -91,7 +91,7 @@ export function NetworkScannerSheet({ onScan, onClose }: { onScan: (s: NetworkSc
                     <Muted>{chosen.base.replace(/^https?:\/\//, '')}</Muted>
                   </View>
                 </Row>
-                <Muted style={{ marginTop: 8 }}>{t('Pon el recibo boca abajo en el cristal y cierra la tapa.')}</Muted>
+                <Muted style={{ marginTop: 8 }}>{t('Pon los recibos boca abajo en el cristal, separados para que no se toquen, y cierra la tapa.')}</Muted>
                 <View style={{ marginTop: 8, alignItems: 'flex-start' }}>
                   <Button icon="printer" title={t('Escanear')} onPress={start} />
                 </View>

@@ -48,6 +48,9 @@ Todo se lee **en el dispositivo**, gratis y sin cuentas: el recibo no sale de tu
 - El comercio, por orden: el remitente (correos), el comercio cuya dirección ya conoces (de un recibo anterior), uno
   de tus comercios que salga en el recibo, la letra más grande de la cabecera (el nombre o el logo), la línea que
   coincide con la web impresa (www.…), una cadena conocida y, si no, la primera línea que parece un nombre.
+- Si el lector parte una palabra del nombre con un espacio («La Cant ina»), se vuelve a unir: en un nombre con
+  mayúsculas iniciales, un trozo de hasta tres letras en minúscula que no es una partícula (de, la, et, y…) va pegado
+  a la palabra anterior. Tus comercios también se reconocen así partidos.
 - Cuando se encuentran las coordenadas de la dirección, se pregunta a OpenStreetMap (Overpass) qué comercios hay a
   menos de 80 m. Si uno de ellos sale escrito en el recibo, se usa con su nombre bien escrito («CoSTCO» → «Costco»),
   salvo que ya hayas cambiado el comercio. Solo se envían las coordenadas.
@@ -118,8 +121,8 @@ Para pasar muchos recibos de una vez con la impresora, al crear un gasto se toca
 **escaneado** de varias páginas (sin texto propio, como los del alimentador automático); un PDF con texto de varias
 páginas, como una factura larga recibida por correo, se lee como un solo recibo.
 
-- Se escanean los recibos a una **carpeta** o al **correo** (mejor con el alimentador automático, un recibo por
-  página). En la pantalla del lote se pueden añadir más con **Elegir archivos** o **Elegir carpeta** (en la web de
+- Se escanean los recibos a una **carpeta** o al **correo** (con el alimentador automático o en el cristal; si van
+  varios en una página, separados). En la pantalla del lote se pueden añadir más con **Elegir archivos** o **Elegir carpeta** (en la web de
   un ordenador, toda la carpeta del escáner con sus subcarpetas).
 - Valen PDF, JPG y PNG, y correos guardados (`.eml`) con los escaneos adjuntos, que es lo que manda la impresora con
   «Escanear a correo».
@@ -138,14 +141,14 @@ páginas, como una factura larga recibida por correo, se lee como un solo recibo
 
 ### Preparar la impresora
 
-La pantalla tiene estas instrucciones por modelo (la de la 8022e, desplegada):
+En la web, donde no está el botón **Escáner**, la pantalla explica cómo dejar la impresora lista para escanear a una
+carpeta o al correo (en el APK no sale: ahí se escanea con **Escáner** o desde la app de la impresora con Compartir):
 
 - **HP OfficeJet Pro 8022e**: no tiene «Escanear a carpeta de red» ni «a correo» en el panel. Se crea un atajo
   (*Shortcut*) en la app HP Smart que guarde en Google Drive, Dropbox u OneDrive, o que mande un correo, en PDF, y se
   lanza desde el panel. Desde un ordenador con el programa de HP también sirve «Escanear a ordenador».
-- **HP OfficeJet 6500A Plus**: en su página web (la IP de la impresora en el navegador), **Escanear a carpeta de red**
-  (una carpeta compartida del ordenador) o **Escanear a correo electrónico** (servidor de salida y dirección).
-- Los recibos pequeños o arrugados pueden atascarse en el alimentador: pegados a una hoja o en el cristal.
+- Se pueden poner varios recibos en la misma página, separados: la app los lee por separado. Los pequeños o arrugados
+  pueden atascarse en el alimentador: pegados a una hoja o en el cristal.
 
 ## El recibo se guarda con el gasto
 
