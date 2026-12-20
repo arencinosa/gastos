@@ -130,12 +130,19 @@ export function prettyMerchant(raw: string): string {
     .replace(/[#*]\s*\d+/g, ' ')
     .replace(/\b(store|tienda|no\.?|suc\.?|sucursal)\s*\d+\b/gi, ' ')
     .replace(/\b\d{3,}\b/g, ' ')
+    .replace(/(\p{L})\d{3,}\b/gu, '$1') // número de tienda pegado al nombre: "COUCHE-TARD1265"
     .replace(/\s{2,}/g, ' ')
     .replace(/[\s,.\-*#]+$/g, '')
     .trim();
   s = s.replace(/!(?=\p{L})/gu, '! '); // "ALLO!MON" del OCR
   s = s.replace(BUSINESS_SUFFIX, '').replace(/[\s,.\-]+$/g, '').trim();
   if (!s) return raw.trim();
+  // letras sueltas en minúscula que mete el OCR en un rótulo en mayúsculas ("CoSTCO")
+  s = s.replace(/\S+/g, (w) => {
+    const upper = (w.match(/\p{Lu}/gu) ?? []).length;
+    const lower = (w.match(/\p{Ll}/gu) ?? []).length;
+    return lower > 0 && upper > lower && /\p{Ll}/u.test(w.slice(1)) ? w.toUpperCase() : w;
+  });
   const mixed = /[a-zß-ÿ]/.test(s) && /[A-ZÀ-Þ]/.test(s) && !ocrCase(s);
   if (mixed) return s;
   return s

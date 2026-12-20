@@ -101,9 +101,93 @@ function subtotalAndTaxes(lines: string[]): { sub: number; value: number; taxUnr
   return { sub, value: round2(sub + (taxTotal ?? taxSum)), taxUnread: taxUnread && !taxRead };
 }
 
+/**
+ * Letra de matriz de puntos: el 0 lleva un punto dentro y el OCR lo lee como 9
+ * («2926-12-19 98:15», «6.995L» por 6.095). Las formas de un número cambiando
+ * algunos 9 por 0 (como mucho 4 nueves: 16 formas).
+ */
+function zeroVariants(num: string): string[] {
+  const nines = [...num].flatMap((c, i) => (c === '9' ? [i] : [])).slice(0, 4);
+  const out: string[] = [];
+  for (let mask = 0; mask < 1 << nines.length; mask++) {
+    const chars = [...num];
+    nines.forEach((pos, k) => {
+      if (mask & (1 << k)) chars[pos] = '0';
+    });
+    out.push(chars.join(''));
+  }
+  return out;
+}
+
+/** b es a con algún 9 leído en lugar de un 0 («19.11» y «10.11»). */
+function nineForZero(read: number, real: number): boolean {
+  const a = read.toFixed(2);
+  const b = real.toFixed(2);
+  if (a.length !== b.length || a === b) return false;
+  return [...a].every((c, i) => c === b[i] || (c === '9' && b[i] === '0'));
+}
+
+/**
+ * Gasolina: lo que dan litros × precio por litro («6.095L AT $1.659/L»), con
+ * cada forma de esos números si el OCR leyó algún 0 como 9.
+ */
+function fuelAmounts(lines: string[]): number[] {
+  for (const l of lines) {
+    const m = l.match(/(\d+[.,]\d{2,3})\s*L\b.*?(?:@|\bAT\b|\b[àa]\b|x)\s*\$?\s*(\d+[.,]\d{2,3})\s*\$?\s*\/\s*L\b/i);
+    if (!m) continue;
+    const out: number[] = [];
+    for (const litres of zeroVariants(m[1].replace(',', '.')))
+      for (const price of zeroVariants(m[2].replace(',', '.'))) {
+        const n = round2(Number(litres) * Number(price));
+        if (n > 0) out.push(n);
+      }
+    return out;
+  }
+  return [];
+}
+
+const CHANGE_WORDS = words('change|monnaie|rendu|cambio|vuelto|cash|comptant|efectivo|esp[èe]ces');
+
+/**
+ * Subtotal + impuestos = total entre todos los importes del recibo, sin mirar en
+ * qué fila cayó cada uno: en una foto torcida el OCR pega a «TOTAL» el importe
+ * de los impuestos. Vale el mayor importe si es la suma de otros dos y lo que se
+ * leyó como total es una de las partes. Con pago en efectivo no (lo entregado
+ * es el total más el cambio).
+ */
+function totalFromSum(lines: string[], read: number): number | null {
+  if (!lines.some((l) => SUBTOTAL_WORDS.test(l)) || lines.some((l) => CHANGE_WORDS.test(l))) return null;
+  const all = lines.flatMap(amountsIn).map(Math.abs).filter((n) => n > 0 && n < 100000);
+  if (!all.length) return null;
+  const max = Math.max(...all);
+  if (near(read, max)) return null;
+  const rest = [...all];
+  rest.splice(rest.indexOf(max), 1);
+  const i = rest.findIndex((n) => near(n, read));
+  if (i < 0) return null;
+  const others = rest.filter((_, j) => j !== i);
+  return others.some((n) => near(n + read, max)) ? max : null;
+}
+
 /** Total del recibo, y si se puede dar por bueno (cuadra con el subtotal y los impuestos, o con lo cobrado). */
 function findTotal(lines: string[]): { value: number; sure: boolean } | null {
+  const found = totalFromLabels(lines);
+  if (!found) return found;
+  // gasolina: si litros × precio da casi lo mismo (una cifra distinta), el OCR leyó mal el importe
+  // gasolina: si el total, cambiando algún 9 por 0, es lo que dan litros × precio, el OCR confundió el 0 punteado
+  const fuel = fuelAmounts(lines);
+  const real = fuel.find((n) => nineForZero(found.value, n));
+  if (real != null && !fuel.some((n) => near(n, found.value))) return { value: real, sure: true };
+  return found;
+}
+
+function totalFromLabels(lines: string[]): { value: number; sure: boolean } | null {
   const total = largest(lines, TOTAL_WORDS, NOT_TOTAL);
+  // foto torcida: lo que quedó junto a «TOTAL» es una parte de la suma (los impuestos)
+  if (total) {
+    const sum = totalFromSum(lines, total.value);
+    if (sum != null) return { value: sum, sure: true };
+  }
   const card = largest(lines, CARD_WORDS, NOT_TOTAL);
   const tip = largest(lines, TIP_WORDS, null);
   const parts = subtotalAndTaxes(lines);
@@ -373,6 +457,11 @@ export function findDate(text: string, today: string, preferDayFirst: boolean): 
     if (mo) add(ymd(+m[3], mo, +m[2]));
   }
   if (found.length) return found[0];
+  // letra de matriz de puntos: «2926-12-19» es 2026 con el 0 leído como 9 (el día puede tener el mismo error: se marca para revisar)
+  for (const m of text.matchAll(new RegExp(`(?<!\\d)(29\\d{2})${sep}(\\d{1,2})${sep}(\\d{1,2})(?!\\d)`, 'g'))) {
+    const d = ymd(+('20' + m[1].slice(2)), +m[2], +m[3]);
+    if (d && plausible(d, today)) return d;
+  }
   // sin año: "13 DEC" o "Dec 13" (este año, o el pasado si aún no ha llegado)
   for (const m of text.matchAll(new RegExp(`(?<![\\d/.])(?:(\\d{1,2})[\\s-]*${word}|\\b${word}[\\s-]*(\\d{1,2}))(?![\\d/.:])`, 'g'))) {
     const mo = monthOf(m[2] ?? m[3]);
@@ -399,9 +488,10 @@ export function findTime(text: string): string | null {
 /* -------------------------------- comercio -------------------------------- */
 
 const NOT_MERCHANT = words(
-  'relev[ée]|releue|statement|welcome|bienvenue?|bienvenid[oa]s?|receipt|re[çc]u|recibo|factura|facture|invoice|ticket|merci|thank|gracias|copie|copy|client|customer|caisse|cashier|cajer[oa]|tel|t[ée]l[ée]phone|phone|transaction|order|commande|pedido|table|serveur|server|date|heure|hora',
+  'relev[ée]|releue|statement|record|duplicata|duplicate|welcome|bienvenue?|bienvenid[oa]s?|receipt|re[çc]u|recibo|factura|facture|invoice|ticket|merci|thank|gracias|copie|copy|client|customer|caisse|cashier|cajer[oa]|tel|t[ée]l[ée]phone|phone|transaction|order|commande|pedido|table|serveur|server|date|heure|hora',
 );
 const LINK = /www\.|https?:|@/i;
+const DANGLING = /(?<![\p{L}\d])(?:de|du|des|of|for|del|la|le|the|pour|para)\s*$/iu;
 const ADDRESS = /^\d+[A-Za-z]?[\s,]+\S+|\b(st|street|rue|ave|av|avenue|blvd|boul|road|rd|calle|c\/|chemin|ch\.)\b\.?/i;
 
 const BRANDS = new RegExp(
@@ -425,6 +515,8 @@ function merchantAtAddress(street: string | null, postal: string | null, known: 
 function merchantLike(l: string): boolean {
   const letters = (l.match(/\p{L}/gu) ?? []).length;
   if (letters < 3 || letters < l.replace(/\s/g, '').length * 0.5) return false;
+  // título partido en dos líneas ("RELEVÉ DE" / "TRANSACTION"): la primera acaba en preposición
+  if (DANGLING.test(l)) return false;
   return !(NOT_MERCHANT.test(l) || LINK.test(l) || amountsIn(l).length || ADDRESS.test(l) || TOTAL_WORDS.test(l) || CA_POSTAL.test(l) || US_ZIP.test(l));
 }
 
@@ -632,7 +724,9 @@ export function parseReceiptText(raw: string, hints: TextHints): ReceiptReading 
   const date = findDate(all, hints.today, preferDayFirst);
   const doubts: ReadingDoubt[] = [];
   if (!total?.sure) doubts.push('total');
-  if (!date) doubts.push('date');
+  // fecha con el año arreglado («2926» → 2026): el día puede traer el mismo error
+  const yearRepaired = !!date && new RegExp(`(?<!\\d)29${date.slice(2, 4)}\\s?[-/.]`).test(all);
+  if (!date || yearRepaired) doubts.push('date');
   if (!merchant) doubts.push('merchant');
   return {
     is_receipt: total != null,

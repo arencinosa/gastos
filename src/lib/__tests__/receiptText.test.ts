@@ -365,6 +365,72 @@ describe('total ilegible', () => {
   });
 });
 
+// Gasolinera con letra de matriz de puntos: el 0 punteado sale como 9 y la V como U.
+const ESSO = `RELEUE DE
+TRANSACTION
+TRANSACTION RECORD
+ESSO COUCHE-TARD1265
+****************
+8425, RUE NOTRE-DAME EST
+MONTREAL QC H1L 3L3
+ESSO EXPRESS PAY
+2026-12-10 08:15:32
+TRANS #: 559686
+PUMP 1
+REG-E $ 19.11
+6.095L AT $1.659/L
+GST INCLUDED $ 0.44
+PST INCLUDED $ 0.88
+TOTAL : CAD$ 19.11
+Type: PURCHASE
+VISA
+01/027 APPROVED`;
+
+// Costco arrugado y algo torcido: cada importe cae en la fila de debajo.
+const COSTCO_TORCIDO = `CoSTCO
+WHOLESALE
+Anjou #1446
+9401 Blvd des sciences
+1391546 CHIPS BAGEL 6,99
+0000401247 / 1391546 11,49
+SOUS-TOTAL 3,50-
+TAXE 363,52
+**** TOTAL 4,64
+368,16
+XXXXXXXXXXXX0424
+ACCT: MASTERCARD
+2026/12/10 20:42:10`;
+
+describe('recibos de la prueba con el escáner', () => {
+  it('gasolina: litros × precio corrige un 0 leído como 9', () => {
+    const r = parseReceiptText(ESSO, hints);
+    expect(r.total).toBe(10.11);
+    expect(r.doubts ?? []).not.toContain('total');
+  });
+
+  it('gasolina: el comercio no es el título «Relevé de transaction»', () => {
+    const r = parseReceiptText(ESSO, hints);
+    expect(r.merchant).toMatch(/^ESSO\b/);
+    expect(prettyMerchant(r.merchant!)).toMatch(/^Esso\b/);
+    expect(prettyMerchant('ESSO COUCHE-TARD1265')).toBe('Esso Couche-Tard');
+  });
+
+  it('foto torcida: el total es la suma de subtotal e impuestos, no los impuestos', () => {
+    const r = parseReceiptText(COSTCO_TORCIDO, hints);
+    expect(r.total).toBe(368.16);
+  });
+
+  it('con pago en efectivo no se toma lo entregado por el total', () => {
+    const r = parseReceiptText('CAFE\nSOUS-TOTAL 13,05\nTAXES 1,95\nTOTAL 15,00\nCASH 20,00\nCHANGE 5,00', hints);
+    expect(r.total).toBe(15);
+  });
+
+  it('el rótulo «CoSTCO» queda como «Costco»', () => {
+    expect(prettyMerchant('CoSTCO')).toBe('Costco');
+    expect(prettyMerchant('McDonald’s')).toBe('McDonald’s');
+  });
+});
+
 describe('país y código postal de Canadá', () => {
   const costco = (cityLine: string) => `COSTCO\nWHOLESALE\nAnjou #1446\n9401 Blvd des sciences\n${cityLine}\nSOUS-TOTAL 363,52\n**** TOTAL 368,16`;
 
@@ -383,5 +449,45 @@ describe('país y código postal de Canadá', () => {
 
   it('no toma por provincia un «ON» cualquiera', () => {
     expect(parseReceiptText('SALMON ON SALE\nTOTAL 12,00', { today: '2026-12-13', baseCurrency: 'EUR' }).country_code).toBeNull();
+  });
+});
+
+
+// Texto real que leyó el móvil (ML Kit) en la hoja de tres recibos escaneada con la 8022e.
+const COSTCO_REAL = `CoSTCO\nEWHOLESALE\nAnjou #1446\n9401 Blvd des sciences\nAnjou, QC H1J OA6\nDT Membrre 111865292182\n********* Bas du panier **%********\n77053 TOMATES  8,99\n1973050 PANE ROMA  6,99\n35521 PETIT MELON  7.99\n30669 BANANES  1,99\n2043259 DAVID BISCUI  19,99\n289731 KS BASMATI  19,99\n***** Compte bas du panier 6 ******%\n822550 FROOT LOOPS  9,99\n2158349 MADEGOOD B  14.99 F\n1845733 SAES HYTREND  13.99 FP\n367154 THON RIOMARE  14,99\n367154 THON RIOMARE  14,99\n1219086 ORIGL TORTIL  5,99\n129572 OEUFS 2.5-DZ  9,19\n129572 OEUFS 2.5 DZ  9,19\n129$72 0EUFS 2.5 DZ  9,19\n2534 CERISES  19,99\n692731 KS HOEV ORG  17,99\n309240 CAFE ILLY  9,49\n1636160 AIL  9,99\n31097 LONGE PORC  20,73\n0000405296 / 31097  6,00-\n3084 OIGNONS 10L  7.99\n88426 CONCOMBRES  3,99\n0000405748 / 88426  1,00-\n311860 THINADDÍCTIV  12,99\n1459115 HONEYCRISP  14.99\n47825 RAISINS VERT  12,99\n8863898 VILLAGGIO RU  9,49\n57554 BLĘUETS  12,99\n5720 FRAISESERRE  13.99\n1540490 GOYAVE  7,49\n112404 BỊOSAK  11.99 FP\n1342746 ORANGES  6.99\n1391546 CHIPS BAGEL  11,49\n0000401247 / 1391546  3,50-\nSOUS-TOTAL  363,52\nTAXE  4,64\n**** TOTAL  K68,16\nXXXXXXXXXXXX0424\nACCT: MASTERCARD\nREFERENCE #: 0010015490 H\nAUTH #: 6333Z  2026/12/10 20:42:10\nInvoice Number: 008549\nPurchase - Mastercard\nA0000000041010`;
+const ESSO_REAL = `RELEUE DE\nTRANSACTION\nTRANSACTION RECORD\nESSO CoUCHE-TARD1265\n***%**** * ** ** *\n8425, RUE NOTRE-DAME E\nMONTREAL QC H1L 3L3\nESSO EXPRESS PAY\n2926-12-19 98:15:32\nTRANS #:  559686\nStation#  98329982\nGST #:  R199853829\nPST #:  1992873075\nPUNP 1\nREG-E  $ 10.11\n6.995L AT $1.659/L\nGST INCLUDED $ 9.44\nPST INCLUDED $ 9.88\nTOTAL :CAD$ 19.11\nType: PURCHASE\nUISA\n************6789\nREFERENCE #:\n****3175 001 991402 9H\nINUOICE NO: 251525\nAUTH: 997249\nUisa CREDIT\nAB900909931 919\nFF / DT 23\n91/927 APPROUED\nTHANK YOU\nLoyalty: NO\nWhat if buy.ng gas\nfuelled your points?\nOnlų Esso and Mobil\ngas earns you PC\nOptinum points.\nPC Optinun\nInquiries:\n1-866-727-6468\nImperial Inquiries:\n1-890-567-3776\nReconciliation ID:\n9963641`;
+const CANTINA_REAL = `La Cantina\n2022 Stanley St\nMontreal, Quebec H3A 1R6\n(514) 357-2173\n2026-11-13 13:23:11\n#158990-4\nTable #5\n1x Table d.hotes  $25.99  FP\n1x .- SOupe Aztec  $3.00  FP\n1x .- tacos dores  $0.00 FP\npoulet\n1x .- ChurrOS choCO L  $0.00 FP\n1x .- took dessert  $0.00  FP\n1x Table d.hotes  $25.99 FP\n1x .- Soupe Aztec  $0.00 FP\n1x - tacos dores  $0.00 FP\npoulet\n1x .- Churros choco L  $O.00 FP\nlx .- took dessert  $0.00 FP\n1x Jarrito Mango  $5.00  FP\nSOUS-TOTAL  $56.98\nTPS  $2.85\nTVQ  $5.68\nTOTAL  $65.51\nTPS 731795084RTO001\nTVQ 1225870591TQ0001\nMerci de votre visite\net au plaisir de vous servir\nTABLE #5CLIENT #2\n2026-11-13 13:21:555ofia\nBONNE JOURNEE\nTPS  $2.85\nTVQ  $5.68\nTOTAL  $65.51\nFACTURE RÉVISÉE\nRemp lace 1 facture`;
+
+describe('texto real de la hoja de tres recibos', () => {
+  it('ESSO: el 0 punteado leído como 9; litros × precio da el total de verdad', () => {
+    const r = parseReceiptText(ESSO_REAL, hints);
+    expect(r.total).toBe(10.11);
+    expect(r.doubts ?? []).not.toContain('total');
+  });
+
+  it('ESSO: el año «2926» se arregla, pero la fecha queda para revisar', () => {
+    const r = parseReceiptText(ESSO_REAL, { ...hints, today: '2026-12-19' });
+    expect(r.date?.slice(0, 4)).toBe('2026');
+    expect(r.doubts).toContain('date');
+  });
+
+  it('ESSO: comercio', () => {
+    expect(prettyMerchant(parseReceiptText(ESSO_REAL, hints).merchant!)).toBe('Esso Couche-Tard');
+  });
+
+  it('Costco: total 368,16 aunque el negativo lea «K68,16», y comercio Costco', () => {
+    const r = parseReceiptText(COSTCO_REAL, hints);
+    expect(r.total).toBe(368.16);
+    expect(prettyMerchant(r.merchant!)).toBe('Costco');
+  });
+
+  it('La Cantina: total y comercio', () => {
+    const r = parseReceiptText(CANTINA_REAL, hints);
+    expect(r.total).toBe(65.51);
+    expect(r.merchant).toBe('La Cantina');
+  });
+
+  it('un 9 de verdad no se cambia si no hay litros × precio que lo confirme', () => {
+    expect(parseReceiptText('GAS BAR\n123 rue X\nPUMP 1\n40.00L AT $1.659/L\nTOTAL $19.11', hints).total).toBe(19.11);
   });
 });
