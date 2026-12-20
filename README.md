@@ -190,7 +190,8 @@ con versiones repetidas o anteriores a la última de `main`.
    [Informe mensual](docs/features/informe-mensual.md#puesta-en-marcha-del-envío-automático)).
 3. Comprueba que la confirmación por correo esté activada y que la URL de la web esté en **Authentication → URL
    Configuration**.
-4. Sube `version` en `app.json` si quieres distinguir la versión.
+4. No hace falta tocar la versión: `app.config.js` la pone con la fecha y hora de cada compilación, actualización o
+   exportación web y el commit (`2026.12.19.2354.f64a938`, en UTC; `APP_VERSION` la fija a mano y `APP_COMMIT` da el commit si el servidor no trae `.git` ni lo dice en una variable conocida) y se ve en Ajustes → Acerca de.
 5. Pasa las comprobaciones: `npm run typecheck && npm run lint && npm test`.
 
 ### Web
