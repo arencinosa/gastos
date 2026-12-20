@@ -48,6 +48,18 @@ describe('informe mensual', () => {
     expect(r.biggest?.expense.id).toBe('b');
   });
 
+  it('el gasto más grande de un gasto repartido en varios días cuenta solo la parte del mes', () => {
+    // alquiler de 3000 repartido en 30 días desde el 20 de marzo: 12 días en marzo (1200), 18 en abril (1800)
+    const rent = exp('rent', { category_id: 'food', amount: 3000, amount_base: 3000, spent_at: at('2026-03-20'), spread_days: 30 });
+    const other = exp('o', { category_id: 'food', amount: 1500, amount_base: 1500, spent_at: at('2026-03-05') });
+    const march = buildMonthlyReport([rent, other], lookups(), '2026-03', me, 'CAD', '2026-05-01');
+    expect(march.total).toBe(2700);
+    expect(march.biggest).toMatchObject({ expense: { id: 'o' }, value: 1500 });
+    const april = buildMonthlyReport([rent, other], lookups(), '2026-04', me, 'CAD', '2026-05-01');
+    expect(april.total).toBe(1800);
+    expect(april.biggest).toMatchObject({ expense: { id: 'rent', amount: 3000 }, value: 1800 });
+  });
+
   it('mes en curso: el promedio cuenta los días transcurridos', () => {
     const r = buildMonthlyReport([exp('a', { amount_base: 70, spent_at: at('2026-12-02') })], lookups(), '2026-12', me, 'CAD', '2026-12-07');
     expect(r.days).toBe(7);

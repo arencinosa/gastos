@@ -12,6 +12,8 @@ import BriefcaseIcon from 'lucide-react-native/icons/briefcase';
 import Building2Icon from 'lucide-react-native/icons/building-2';
 import BusIcon from 'lucide-react-native/icons/bus';
 import CalendarIcon from 'lucide-react-native/icons/calendar';
+import FolderOpenIcon from 'lucide-react-native/icons/folder-open';
+import FilesIcon from 'lucide-react-native/icons/files';
 import TrendingDownIcon from 'lucide-react-native/icons/trending-down';
 import SearchIcon from 'lucide-react-native/icons/search';
 import SquareIcon from 'lucide-react-native/icons/square';
@@ -151,6 +153,8 @@ const ICONS = {
   noAverage: CircleSlashIcon,
   pending: HourglassIcon,
   upload: ArrowUpFromLineIcon,
+  folder: FolderOpenIcon,
+  files: FilesIcon,
   handshake: HandshakeIcon,
   banknote: BanknoteIcon,
   partyPopper: PartyPopperIcon,

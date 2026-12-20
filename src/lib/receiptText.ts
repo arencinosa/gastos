@@ -47,6 +47,10 @@ export function amountsIn(line: string): number[] {
 
 const TOTAL_WORDS = words('grand[ -]?total|total|montant|importe|amount\\s+(due|paid|charged)|balance\\s+due|[àa]\\s+payer|a\\s+pagar|net\\s+[àa]\\s+payer|pay[ée]|cobrado|charged');
 const NOT_TOTAL = words('sub[ -]?total|sous[ -]?total|tps|tvq|gst|hst|pst|qst|tax(es)?|taxe?s?|iva|tip|propina|pourboire|saving|savings|[ée]conomi|discount|rabais|descuento|change|monnaie|rendu|cambio|points?|items?|articles?|art[íi]culos');
+/** Línea con la palabra del total («TOTAL», «Montant»…), sin ser subtotal, impuesto, propina… */
+export function isTotalLabel(line: string): boolean {
+  return TOTAL_WORDS.test(line) && (!NOT_TOTAL.test(line) || TAX_INCLUDED.test(line));
+}
 const TAX_INCLUDED = words('incl\\.?|inclus(es)?|included|incluid[oa]s?|ttc');
 const PAYMENT_WORDS = words('visa|master\\s*card|mastercard|amex|american express|d[ée]bit|interac|cr[ée]dit|credit|card|tarjeta|carte|cash|efectivo|comptant|apple\\s*pay|google\\s*pay');
 
@@ -74,21 +78,27 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 const near = (a: number, b: number) => Math.abs(a - b) <= 0.02;
 
 /** Subtotal más impuestos, si el recibo los trae: lo que debería dar el total. */
-function expectedTotal(lines: string[]): number | null {
+function subtotalAndTaxes(lines: string[]): { sub: number; value: number; taxUnread: boolean } | null {
   const subLine = lines.find((l) => SUBTOTAL_WORDS.test(l) && amountsIn(l).length);
   if (!subLine) return null;
   const sub = Math.abs(amountsIn(subLine).pop()!);
   let taxTotal: number | null = null;
   let taxSum = 0;
+  let taxRead = false;
+  let taxUnread = false;
   for (const l of lines) {
     if (SUBTOTAL_WORDS.test(l) || TAX_INCLUDED.test(l) || !TAX_WORDS.test(l)) continue;
     const n = amountsIn(l).pop();
-    if (n == null) continue;
+    if (n == null) {
+      taxUnread = true;
+      continue;
+    }
+    taxRead = true;
     // "Total Taxes 10,69" ya es la suma de las de encima
     if (TOTAL_WORDS.test(l)) taxTotal = Math.abs(n);
     else taxSum += Math.abs(n);
   }
-  return round2(sub + (taxTotal ?? taxSum));
+  return { sub, value: round2(sub + (taxTotal ?? taxSum)), taxUnread: taxUnread && !taxRead };
 }
 
 /** Total del recibo, y si se puede dar por bueno (cuadra con el subtotal y los impuestos, o con lo cobrado). */
@@ -96,8 +106,20 @@ function findTotal(lines: string[]): { value: number; sure: boolean } | null {
   const total = largest(lines, TOTAL_WORDS, NOT_TOTAL);
   const card = largest(lines, CARD_WORDS, NOT_TOTAL);
   const tip = largest(lines, TIP_WORDS, null);
+  const parts = subtotalAndTaxes(lines);
+  const expected = parts?.value ?? null;
+  // Total ilegible (p. ej. impreso en blanco sobre negro, como en Costco): el OCR
+  // no lo lee o le pega el importe de otra fila (los impuestos). Un total menor
+  // que el subtotal no puede ser: vale el subtotal más los impuestos.
+  if (parts && (!total || total.value < parts.sub - 0.02)) {
+    // la línea de impuestos se quedó sin importe y el del total es el suyo
+    const value = total && parts.taxUnread ? round2(parts.sub + total.value) : parts.value;
+    const paid = card ?? largest(lines, PAYMENT_WORDS, NOT_TOTAL);
+    // el total sí se leyó en alguna parte (en otra fila, por la foto torcida): cuadra
+    const seen = lines.some((l) => amountsIn(l).some((n) => near(Math.abs(n), value)));
+    return { value, sure: seen || (paid != null && near(paid.value, value)) };
+  }
   if (total && total.value > 0) {
-    const expected = expectedTotal(lines);
     let base = total.value;
     // otra línea de total sí cuadra con el subtotal y los impuestos: es esa
     if (expected != null && !near(base, expected)) {
@@ -173,10 +195,23 @@ export function repairAmounts(lines: string[]): string[] {
 
 const CA_PROVINCES = 'QC|ON|BC|AB|MB|SK|NS|NB|NL|PE|YT|NT|NU|QU[ÉE]BEC|ONTARIO';
 const CA_POSTAL = /\b[ABCEGHJ-NPRSTVXY]\d[ABCEGHJ-NPRSTV-Z]\s?\d[ABCEGHJ-NPRSTV-Z]\d\b/;
+/** Código postal canadiense como lo lee a veces el OCR: «O» por «0», «I» o «l» por «1» en las cifras. */
+const CA_POSTAL_OCR = /\b([ABCEGHJ-NPRSTVXY])([\dOIl])([ABCEGHJ-NPRSTV-Z])\s?([\dOIl])([ABCEGHJ-NPRSTV-Z])([\dOIl])\b/g;
+const ocrDigit = (c: string) => (c === 'O' ? '0' : c === 'I' || c === 'l' ? '1' : c);
+/** Primer código postal canadiense, con al menos una cifra bien leída (para no tomar palabras por códigos). */
+function caPostal(text: string): string | null {
+  for (const m of text.matchAll(CA_POSTAL_OCR)) {
+    if (/\d/.test(m[0])) return `${m[1]}${ocrDigit(m[2])}${m[3]} ${ocrDigit(m[4])}${m[5]}${ocrDigit(m[6])}`;
+  }
+  return null;
+}
+/** «Anjou, QC» al final de la línea o ante un código postal (aunque el OCR lo haya leído mal). */
+const CA_CITY_PROVINCE = new RegExp(`\\p{L}{3},\\s*(${CA_PROVINCES})(?=\\s*$|\\s+[A-Za-z0-9]{3}\\s?[A-Za-z0-9]{3}\\b)`, 'mu');
 const US_ZIP = /\b([A-Z][A-Za-z .'-]+?),?\s+(A[KLRZ]|C[AOT]|D[CE]|FL|GA|HI|I[ADLN]|K[SY]|LA|M[ADEINOST]|N[CDEHJMVY]|O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[AT]|W[AIVY])\s+\d{5}(?:-\d{4})?\b/;
 
 function findCountry(text: string): string | null {
-  if (CA_POSTAL.test(text) || /\b(TPS|TVQ|GST\/HST|HST|QST)\b/.test(text) || /\bcanada\b/i.test(text)) return 'CA';
+  if (caPostal(text) || /\b(TPS|TVQ|GST\/HST|HST|QST)\b/.test(text) || /\bcanada\b/i.test(text)) return 'CA';
+  if (CA_CITY_PROVINCE.test(text)) return 'CA';
   if (US_ZIP.test(text) || /\b(USA|United States)\b/.test(text)) return 'US';
   if (/\b(España|Espa[ñn]a|NIF|CIF)\b/.test(text)) return 'ES';
   if (/\b(M[ée]xico|RFC)\b/.test(text)) return 'MX';
@@ -215,7 +250,9 @@ export function findStreet(lines: string[]): string | null {
       .trim()
       .replace(/^[^\p{L}\p{N}]+/u, '')
       .replace(/^\p{L}\s+(?=\d)/u, '') // letra suelta del OCR delante: "o 5685 CHEMIN…"
-      .replace(/[^\p{L}\p{N}.)]+$/u, '');
+      .replace(/[^\p{L}\p{N}.)]+$/u, '')
+      // el OCR lee «St» como «Si» o «5t» al final de la calle ("2022 Stanley Si")
+      .replace(/^(\d.*?\s)(?:S[il1|]|5t)\.?(?=,|$)/, '$1St');
     if (LINK.test(l) || amountsIn(l).length || /\d{3}[\s.-]\d{3}[\s.-]\d{4}/.test(l)) continue;
     if ((l.match(/\d/g) ?? []).length > 6) continue;
     // la línea de la ciudad ("4 MONTREAL, QC H3T 1Y8"), sin palabra de calle, no es la calle
@@ -239,8 +276,8 @@ export function findStreet(lines: string[]): string | null {
 
 /** Código postal del recibo: Canadá ("H3T 1Y8"), EE. UU. (ZIP) o de 5 cifras delante de la ciudad (España, Francia, México). */
 export function findPostalCode(text: string, country: string | null): string | null {
-  const ca = CA_POSTAL.exec(text);
-  if (ca) return ca[0].replace(/\s/g, '').replace(/^(.{3})/, '$1 ');
+  const ca = caPostal(text);
+  if (ca) return ca;
   const us = /\b[A-Z]{2}\s+(\d{5}(?:-\d{4})?)\b/.exec(text);
   if (us && US_ZIP.test(text)) return us[1];
   if (country && ['ES', 'FR', 'MX', 'IT', 'DE'].includes(country)) {
@@ -468,6 +505,13 @@ function findMerchant(lines: string[], hints: TextHints): string | null {
   for (const l of lines.slice(0, 15)) {
     const brand = BRANDS.exec(l);
     if (brand) return brand[0];
+  }
+  // El OCR de una foto lee a veces el logo o una mancha como palabras sueltas cortas («Vof LT»). Se prefiere una
+  // línea con una palabra de verdad (4 letras o más, con vocal); si no hay, la de la cabecera (p. ej. «IGA»).
+  const realWord = (l: string) => (l.match(/\p{L}{4,}/gu) ?? []).some((w) => /[aeiouyàâäéèêëíïîóôöúùûü]/i.test(w));
+  if (head && !realWord(head.line)) {
+    const real = lines.slice(0, 8).find((l) => merchantLike(l) && realWord(l));
+    if (real) return tidyMerchant(real);
   }
   if (head) return tidyMerchant(head.line);
   return domain;

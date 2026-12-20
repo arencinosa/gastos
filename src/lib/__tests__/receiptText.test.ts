@@ -241,6 +241,16 @@ describe('moneda, fecha y dirección del recibo', () => {
     expect([es.address, es.postal_code, es.city]).toEqual(['Calle Mayor 12', '28013', 'Madrid']);
   });
 
+  it('foto con ruido del OCR antes del nombre y «St» mal leído', () => {
+    const r = parseReceiptText('Vof LT\nLa Cantina\n2022 Stanley Si\nMontreal QC H3A 1R6\n13/11/2026 13:23\nTotal 65,51', ca);
+    expect(r.merchant).toBe('La Cantina');
+    expect(r.address).toBe('2022 Stanley St');
+    // un nombre corto de verdad sigue valiendo si no hay otro
+    expect(parseReceiptText('IGA\nTotal 12,00', ca).merchant).toBe('IGA');
+    // «Si» en medio de un nombre no se toca
+    expect(parseReceiptText('X\n12 Rue Si Bon\nMontreal QC H3A 1R6\nTotal 1,00', ca).address).toBe('12 Rue Si Bon');
+  });
+
   it('no toma un teléfono ni un número de transacción por la calle', () => {
     const r = parseReceiptText('CAFE\n514 508 4111\nTransaction 1413018\nTotal 5,00', ca);
     expect(r.address).toBeNull();
@@ -316,5 +326,62 @@ Merci de votre visite`;
   it('el nombre de la sucursal («Anjou #1446») no pasa por el comercio', () => {
     const r = parseReceiptText('SUPER MARCHE TRAN\nAnjou #1446\n9401 Blvd des sciences\nAnjou, QC H1J 0A6\nTOTAL 20,00', hints);
     expect(r.merchant).toBe('SUPER MARCHE TRAN');
+  });
+});
+
+// Costco: el total va en blanco sobre negro y el OCR no lo lee. En la foto
+// torcida, el importe de los impuestos queda en la fila del total.
+const COSTCO_TAIL = `COSTCO
+WHOLESALE
+Anjou #1446
+9401 Blvd des sciences
+Anjou, QC H1J 0A6
+1391546 CHIPS BAGEL 11,49
+0000401247 / 1391546 3,50-
+SOUS-TOTAL 363,52
+TAXE
+**** TOTAL 4,64
+XXXXXXXXXXXX0424
+ACCT: MASTERCARD
+AUTH #: 6333Z 2026/12/10 20:42:10`;
+
+describe('total ilegible', () => {
+  it('si el total sale menor que el subtotal, usa subtotal + impuestos (Costco)', () => {
+    const r = parseReceiptText(COSTCO_TAIL.replace('TAXE\n**** TOTAL 4,64', 'TAXE 4,64\n**** TOTAL'), hints);
+    expect(r.total).toBe(368.16);
+    expect(r.doubts).toContain('total');
+  });
+
+  it('también cuando el importe de los impuestos acaba en la fila del total', () => {
+    const r = parseReceiptText(COSTCO_TAIL, hints);
+    expect(r.total).toBe(368.16);
+    expect(r.doubts).toContain('total');
+  });
+
+  it('si el total se leyó en otra fila, cuadra y no se marca para revisar', () => {
+    const r = parseReceiptText(COSTCO_TAIL.replace('XXXXXXXXXXXX0424', '368,16\nXXXXXXXXXXXX0424'), hints);
+    expect(r.total).toBe(368.16);
+    expect(r.doubts ?? []).not.toContain('total');
+  });
+});
+
+describe('país y código postal de Canadá', () => {
+  const costco = (cityLine: string) => `COSTCO\nWHOLESALE\nAnjou #1446\n9401 Blvd des sciences\n${cityLine}\nSOUS-TOTAL 363,52\n**** TOTAL 368,16`;
+
+  it('lee el código postal aunque el OCR cambie el 0 por una O', () => {
+    const r = parseReceiptText(costco('Anjou, QC H1J OA6'), { today: '2026-12-13', baseCurrency: 'EUR' });
+    expect(r.postal_code).toBe('H1J 0A6');
+    expect(r.country_code).toBe('CA');
+    expect(r.city).toBe('Anjou');
+  });
+
+  it('con «Ciudad, QC» sabe que es Canadá aunque el código postal no se lea', () => {
+    const r = parseReceiptText(costco('Anjou, QC HiJ 0Ab'), { today: '2026-12-13', baseCurrency: 'EUR' });
+    expect(r.country_code).toBe('CA');
+    expect(parseReceiptText(costco('Anjou, QC'), { today: '2026-12-13', baseCurrency: 'EUR' }).country_code).toBe('CA');
+  });
+
+  it('no toma por provincia un «ON» cualquiera', () => {
+    expect(parseReceiptText('SALMON ON SALE\nTOTAL 12,00', { today: '2026-12-13', baseCurrency: 'EUR' }).country_code).toBeNull();
   });
 });

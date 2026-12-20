@@ -9,11 +9,12 @@ import { normalizeMerchant } from './merchants';
 
 /**
  * Por qué se parecen dos gastos:
+ * - `exact`: mismo comercio, importe y moneda, y la misma hora (±2 minutos): casi seguro el mismo recibo.
  * - `same`: mismo importe y moneda, fechas cercanas (±2 días) y el mismo comercio (o sin comercio).
  * - `time`: el mismo comercio con pocos minutos de diferencia y un importe parecido (dos recibos de Uber).
  * - `route`: el mismo trayecto (YUL → CDG, Montreal → París) el mismo día, sea cual sea el importe.
  */
-export type DuplicateReason = 'same' | 'time' | 'route';
+export type DuplicateReason = 'exact' | 'same' | 'time' | 'route';
 
 export interface DupItem {
   id?: string;
@@ -84,6 +85,8 @@ export function duplicateReason(a: DupItem, b: DupItem): DuplicateReason | null 
   // dos movimientos del banco (sin hora): el mismo día; si no, ±2 días (el cargo llega después)
   const near = a.timeKnown === false && b.timeKnown === false ? localDay(a.spent_at) === localDay(b.spent_at) : Math.abs(ta - tb) <= 2 * DAY;
   if (sameCurrency && Math.abs(a.amount - b.amount) <= 0.005 && near) {
+    const sameTime = a.timeKnown !== false && b.timeKnown !== false && Math.abs(ta - tb) <= 2 * 60000;
+    if (ma && mb && sameMerchant(ma, mb) && sameTime) return 'exact';
     if (!ma || !mb || sameMerchant(ma, mb)) return 'same';
   }
 

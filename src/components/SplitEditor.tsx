@@ -1,7 +1,7 @@
 import { Switch, View } from 'react-native';
 import { SelectField } from './SelectField';
 import { Text, TextInput } from './Text';
-import { amountInput, formatMoney, parseAmount } from '../lib/money';
+import { amountInput, formatMoney, parseAmount, round2 } from '../lib/money';
 import { shareAmounts } from '../lib/splits';
 import type { GroupInfo, Split, SplitMode } from '../lib/types';
 import { colors, Muted, Row, styles } from './ui';
@@ -36,7 +36,7 @@ export function splitFromDraft(d: SplitDraft, group: GroupInfo): Split {
   return {
     mode: d.mode,
     shares: [...ids]
-      .map((user_id) => ({ user_id, value: parseAmount(d.values[user_id] ?? '') ?? 0 }))
+      .map((user_id) => ({ user_id, value: parseAmount(d.values[user_id] ?? '', { grouping: d.mode !== 'percent' }) ?? 0 }))
       .filter((s) => s.value > 0),
   };
 }
@@ -68,11 +68,16 @@ export function SplitEditor({
   currency: string;
 }) {
   const split = splitFromDraft(draft, group);
-  const preview = amount ? shareAmounts(Math.abs(amount), split) : new Map<string, number>();
+  const sum = split.shares.reduce((s, x) => s + x.value, 0);
+  // si los porcentajes no suman 100 se muestra lo que dice cada uno (no reescalado a 100 %), para que se note
+  const preview = !amount
+    ? new Map<string, number>()
+    : split.mode === 'percent' && Math.abs(sum - 100) > 0.01
+      ? new Map(split.shares.map((s) => [s.user_id, round2((Math.abs(amount) * s.value) / 100)]))
+      : shareAmounts(Math.abs(amount), split);
   const name = (id: string) => (id === me ? t('Tú') : (group.members.find((m) => m.user_id === id)?.display_name ?? 'Alguien'));
   // miembros actuales y, si el gasto es antiguo, quien ya no está en el grupo
   const ids = [...new Set([...group.members.map((m) => m.user_id), ...Object.keys(draft.on)])];
-  const sum = split.shares.reduce((s, x) => s + x.value, 0);
 
   return (
     <View>
@@ -90,7 +95,7 @@ export function SplitEditor({
           if (!key || key === draft.mode) return;
           // al cambiar de modo se propone el reparto actual en el nuevo formato
           const values: Record<string, string> = {};
-          const active = ids.filter((id) => (draft.mode === 'equal' ? draft.on[id] : (parseAmount(draft.values[id] ?? '') ?? 0) > 0));
+          const active = ids.filter((id) => (draft.mode === 'equal' ? draft.on[id] : (parseAmount(draft.values[id] ?? '', { grouping: draft.mode !== 'percent' }) ?? 0) > 0));
           const base = active.length ? active : ids;
           if (key === 'percent') {
             const pct = shareAmounts(100, { mode: 'equal', shares: base.map((user_id) => ({ user_id, value: 1 })) });

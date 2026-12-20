@@ -142,22 +142,31 @@ export const OCR_ENGINE_HTML = `<!doctype html>
       input = map.canvas;
     } catch (e) { input = src; map = null; }
     var r = await w.recognize(input, {}, { text: true, blocks: true });
-    var lines = [];
+    var lines = [], words = [];
+    function toBox(bb) {
+      return {
+        x: (map.x0 + bb.x0 * map.k) / W, y: (map.y0 + bb.y0 * map.k) / H,
+        w: ((bb.x1 - bb.x0) * map.k) / W, h: ((bb.y1 - bb.y0) * map.k) / H,
+      };
+    }
     if (map && W && H) {
       (r.data.blocks || []).forEach(function (b) {
         (b.paragraphs || []).forEach(function (p) {
           (p.lines || []).forEach(function (l) {
             var t = (l.text || '').trim(), bb = l.bbox;
             if (!t || !bb) return;
-            lines.push({ text: t, box: {
-              x: (map.x0 + bb.x0 * map.k) / W, y: (map.y0 + bb.y0 * map.k) / H,
-              w: ((bb.x1 - bb.x0) * map.k) / W, h: ((bb.y1 - bb.y0) * map.k) / H,
-            } });
+            lines.push({ text: t, box: toBox(bb) });
+            // las palabras sueltas: Tesseract junta en una línea los textos de
+            // recibos puestos uno al lado del otro, y por ellas se ven los huecos
+            (l.words || []).forEach(function (wd) {
+              var wt = (wd.text || '').trim();
+              if (wt && wd.bbox && wd.confidence > 30) words.push(toBox(wd.bbox));
+            });
           });
         });
       });
     }
-    return { text: r.data.text || '', lines: lines };
+    return { text: r.data.text || '', lines: lines, words: words };
   }
   var pdfjsP = null;
   function getPdfjs() {
@@ -170,6 +179,24 @@ export const OCR_ENGINE_HTML = `<!doctype html>
     })().catch(function (e) { pdfjsP = null; throw e; });
     return pdfjsP;
   }
+  // texto de una página
+  async function pageText(page) {
+    return textOf(await page.getTextContent());
+  }
+  // una línea por cada altura distinta en la página
+  function textOf(tc) {
+    var text = '', lastY = null;
+    tc.items.forEach(function (it) {
+      if (!('str' in it)) return;
+      var y = it.transform ? it.transform[5] : lastY;
+      if (lastY !== null && y !== null && Math.abs(y - lastY) > 2 && !/\\n$/.test(text)) text += '\\n';
+      else if (text && !/[\\s]$/.test(text)) text += ' ';
+      text += it.str || '';
+      if (it.hasEOL) text += '\\n';
+      lastY = y;
+    });
+    return text;
+  }
   async function pdfText(id, b64) {
     progress(id, 'pdf');
     var lib = await getPdfjs();
@@ -177,18 +204,7 @@ export const OCR_ENGINE_HTML = `<!doctype html>
     var pages = [];
     for (var n = 1; n <= Math.min(doc.numPages, 4); n++) {
       var page = await doc.getPage(n);
-      var tc = await page.getTextContent();
-      // una línea por cada altura distinta en la página
-      var text = '', lastY = null;
-      tc.items.forEach(function (it) {
-        if (!('str' in it)) return;
-        var y = it.transform ? it.transform[5] : lastY;
-        if (lastY !== null && y !== null && Math.abs(y - lastY) > 2 && !/\\n$/.test(text)) text += '\\n';
-        else if (text && !/[\\s]$/.test(text)) text += ' ';
-        text += it.str || '';
-        if (it.hasEOL) text += '\\n';
-        lastY = y;
-      });
+      var text = await pageText(page);
       if (text.replace(/\\s+/g, '').length < 20) {
         // PDF escaneado: se dibuja la página y se le pasa el OCR
         var vp = page.getViewport({ scale: 2 });
@@ -201,13 +217,117 @@ export const OCR_ENGINE_HTML = `<!doctype html>
     }
     return pages.join('\\n\\n');
   }
+  // PDF de un escáner con varios recibos, uno por página (lotes con el
+  // alimentador automático): se abre una vez y se pide página a página.
+  var docs = {};
+  async function pdfOpen(id, b64) {
+    progress(id, 'pdf');
+    var lib = await getPdfjs();
+    var doc = await lib.getDocument({ data: bytesOf(b64) }).promise;
+    var key = 'doc' + id;
+    docs[key] = doc;
+    return { doc: key, count: doc.numPages };
+  }
+  // Recuadro con tinta de la página (en una copia pequeña): un recibo
+  // escaneado en el cristal ocupa solo una parte de la hoja. null si está en blanco.
+  function inkBox(canvas) {
+    var a = Math.min(1, 600 / Math.max(canvas.width, canvas.height));
+    var sw = Math.max(1, Math.round(canvas.width * a)), sh = Math.max(1, Math.round(canvas.height * a));
+    var small = document.createElement('canvas');
+    small.width = sw; small.height = sh;
+    var sctx = small.getContext('2d', { willReadFrequently: true });
+    sctx.drawImage(canvas, 0, 0, sw, sh);
+    var px = sctx.getImageData(0, 0, sw, sh).data;
+    var rows = new Uint32Array(sh), cols = new Uint32Array(sw), x, y, i;
+    for (y = 0, i = 0; y < sh; y++) for (x = 0; x < sw; x++, i += 4) {
+      if ((px[i] * 299 + px[i + 1] * 587 + px[i + 2] * 114) / 1000 < 160) { rows[y]++; cols[x]++; }
+    }
+    // se ignoran las motas sueltas y el borde oscuro que dejan algunos escáneres
+    function span(arr, len) {
+      var lo = 0, hi = len - 1, min = 2;
+      while (lo < len && arr[lo] < min) lo++;
+      while (hi > lo && arr[hi] < min) hi--;
+      return lo >= hi ? null : [lo, hi];
+    }
+    var ry = span(rows, sh), rx = span(cols, sw);
+    if (!ry || !rx) return null;
+    var m = Math.round(Math.max(sw, sh) * 0.02);
+    var x0 = Math.max(0, rx[0] - m), y0 = Math.max(0, ry[0] - m);
+    var x1 = Math.min(sw, rx[1] + m), y1 = Math.min(sh, ry[1] + m);
+    return { x: x0 / a, y: y0 / a, w: (x1 - x0) / a, h: (y1 - y0) / a };
+  }
+  function jpeg(canvas, box, maxSide, quality) {
+    var k = Math.min(1, maxSide / Math.max(box.w, box.h));
+    var out = document.createElement('canvas');
+    out.width = Math.max(1, Math.round(box.w * k)); out.height = Math.max(1, Math.round(box.h * k));
+    var ctx = out.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, out.width, out.height);
+    ctx.drawImage(canvas, box.x, box.y, box.w, box.h, 0, 0, out.width, out.height);
+    return { canvas: out, base64: out.toDataURL('image/jpeg', quality).split(',')[1] };
+  }
+  // Una página: su texto (el del PDF o, si es escaneado y msg.ocr, el del OCR),
+  // la imagen recortada para leerla (hasta 2400 px) y una copia para guardarla.
+  async function pdfPage(id, key, n, withOcr) {
+    var doc = docs[key];
+    if (!doc) throw new Error('pdf');
+    progress(id, 'pdf');
+    var page = await doc.getPage(n);
+    var text = textOf(await page.getTextContent());
+    var base = page.getViewport({ scale: 1 });
+    var vp = page.getViewport({ scale: Math.min(4, 3000 / Math.max(base.width, base.height)) });
+    var canvas = document.createElement('canvas');
+    canvas.width = vp.width; canvas.height = vp.height;
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvasContext: ctx, viewport: vp, canvas: canvas }).promise;
+    var box = inkBox(canvas);
+    if (!box) return { blank: true, text: '' };
+    var read = jpeg(canvas, box, 2400, 0.85), stored = jpeg(canvas, box, 1600, 0.75);
+    var res = { text: text, image: read.base64, width: read.canvas.width, height: read.canvas.height, stored: stored.base64, scanned: false };
+    if (text.replace(/\\s+/g, '').length < 20) {
+      res.scanned = true;
+      res.text = withOcr ? (await ocr(id, read.canvas)).text : '';
+    }
+    if (withOcr) res.image = null; // ya leída: no hace falta mandarla
+    return res;
+  }
+  // Cada página por separado (varios recibos escaneados en un PDF): su texto,
+  // si el PDF lo trae, y la página dibujada en JPEG para leerla y guardarla.
+  async function pdfPages(id, b64, max) {
+    progress(id, 'pdf');
+    var lib = await getPdfjs();
+    var doc = await lib.getDocument({ data: bytesOf(b64) }).promise;
+    var out = [];
+    for (var n = 1; n <= Math.min(doc.numPages, max || 20); n++) {
+      var page = await doc.getPage(n);
+      var text = await pageText(page);
+      var base = page.getViewport({ scale: 1 });
+      // unos 2000 px de lado mayor: letra legible sin pasarse de memoria
+      var vp = page.getViewport({ scale: Math.min(3, 2000 / Math.max(base.width, base.height)) });
+      var canvas = document.createElement('canvas');
+      canvas.width = Math.round(vp.width); canvas.height = Math.round(vp.height);
+      var ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: ctx, viewport: vp, canvas: canvas }).promise;
+      var jpeg = canvas.toDataURL('image/jpeg', 0.85);
+      out.push({ text: text.replace(/\\s+/g, '').length < 20 ? null : text, jpeg: jpeg.slice(jpeg.indexOf(',') + 1), width: canvas.width, height: canvas.height });
+    }
+    return { pages: out, total: doc.numPages };
+  }
   async function handle(msg) {
     if (!msg || !msg.id) return;
     try {
-      if (msg.kind === 'pdf') send({ id: msg.id, text: await pdfText(msg.id, msg.base64) });
+      if (msg.kind === 'pdfPages') send(Object.assign({ id: msg.id }, await pdfPages(msg.id, msg.base64, msg.max)));
+      else if (msg.kind === 'pdfOpen') send(Object.assign({ id: msg.id }, await pdfOpen(msg.id, msg.base64)));
+      else if (msg.kind === 'pdfPage') send(Object.assign({ id: msg.id }, await pdfPage(msg.id, msg.doc, msg.page, msg.ocr)));
+      else if (msg.kind === 'pdfClose') {
+        if (docs[msg.doc]) { docs[msg.doc].destroy(); delete docs[msg.doc]; }
+        send({ id: msg.id, text: '' });
+      }
+      else if (msg.kind === 'pdf') send({ id: msg.id, text: await pdfText(msg.id, msg.base64) });
       else {
         var res = await ocr(msg.id, 'data:image/jpeg;base64,' + msg.base64);
-        send({ id: msg.id, text: res.text, lines: res.lines });
+        send({ id: msg.id, text: res.text, lines: res.lines, words: res.words });
       }
     } catch (e) {
       send({ id: msg.id, error: String((e && e.message) || e) });

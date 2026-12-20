@@ -1,12 +1,13 @@
 import '../lib/polyfills';
 import { Stack } from 'expo-router/stack';
 import { StatusBar } from 'expo-status-bar';
-import { useLayoutEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import { ActivityIndicator, Appearance, Platform, useColorScheme, View } from 'react-native';
 import { setBackgroundColorAsync } from 'expo-system-ui';
 import { DarkTheme, DefaultTheme, ThemeProvider, type Theme } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { OcrHost } from '../components/OcrHost';
+import { SharedReceiptOpener, ShareReceiver } from '../components/ShareReceiver';
 import { KdfHost } from '../components/KdfHost';
 import { colors } from '../components/ui';
 import { HintHost } from '../components/Hint';
@@ -31,6 +32,7 @@ import { Inter_600SemiBold_Italic } from '@expo-google-fonts/inter/600SemiBold_I
 import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
 import { Inter_700Bold_Italic } from '@expo-google-fonts/inter/700Bold_Italic';
 import { Inter_800ExtraBold } from '@expo-google-fonts/inter/800ExtraBold';
+import { clearOpenedReceipts } from '../lib/receiptFiles';
 
 setDeviceLanguage(getLocales()[0]?.languageCode);
 
@@ -84,6 +86,7 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
       <Stack.Screen name="reports" options={{ title: t('Informes mensuales') }} />
       <Stack.Screen name="group/[id]" options={{ title: t('Grupo') }} />
       <Stack.Screen name="join" options={{ title: t('Unirme a un grupo') }} />
+      <Stack.Screen name="scans" options={{ title: t('Recibos escaneados') }} />
       <Stack.Screen name="bank/index" options={{ title: t('Bancos y tarjetas') }} />
       <Stack.Screen name="bank/review" options={{ title: t('Revisar importación') }} />
       <Stack.Screen name="bank/rules" options={{ title: t('Reglas de categorización') }} />
@@ -93,6 +96,7 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
     </Stack>
     </ThemeProvider>
     <OcrHost />
+    <SharedReceiptOpener />
     </>
   );
 }
@@ -172,6 +176,8 @@ const FONTS = {
 
 export default function RootLayout() {
   const scheme = useAppTheme();
+  // copias descifradas de recibos en PDF que quedaron de la última vez
+  useEffect(() => clearOpenedReceipts(), []);
   const [fontsLoaded, fontsError] = useFonts(FONTS);
   return (
     <SafeAreaProvider>
@@ -179,6 +185,7 @@ export default function RootLayout() {
         <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
         {/* si la fuente no carga, se sigue con la del sistema */}
         <Gate fontsReady={fontsLoaded || !!fontsError} />
+        <ShareReceiver />
         <KdfHost />
         <HintHost />
         <AlertHost />
