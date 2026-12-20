@@ -96,26 +96,49 @@ function subtotalAndTaxes(lines: string[]): { sub: number; value: number; taxUnr
   return { sub, value: round2(sub + (taxTotal ?? taxSum)), taxUnread: taxUnread && !taxRead };
 }
 
-/** Gasolina: litros × precio por litro ("6.095L AT $1.659/L", "40,2 L @ 1,799 $/L"). */
-function fuelAmount(lines: string[]): number | null {
+/**
+ * Letra de matriz de puntos: el 0 lleva un punto dentro y el OCR lo lee como 9
+ * («2926-12-19 98:15», «6.995L» por 6.095). Las formas de un número cambiando
+ * algunos 9 por 0 (como mucho 4 nueves: 16 formas).
+ */
+function zeroVariants(num: string): string[] {
+  const nines = [...num].flatMap((c, i) => (c === '9' ? [i] : [])).slice(0, 4);
+  const out: string[] = [];
+  for (let mask = 0; mask < 1 << nines.length; mask++) {
+    const chars = [...num];
+    nines.forEach((pos, k) => {
+      if (mask & (1 << k)) chars[pos] = '0';
+    });
+    out.push(chars.join(''));
+  }
+  return out;
+}
+
+/** b es a con algún 9 leído en lugar de un 0 («19.11» y «10.11»). */
+function nineForZero(read: number, real: number): boolean {
+  const a = read.toFixed(2);
+  const b = real.toFixed(2);
+  if (a.length !== b.length || a === b) return false;
+  return [...a].every((c, i) => c === b[i] || (c === '9' && b[i] === '0'));
+}
+
+/**
+ * Gasolina: lo que dan litros × precio por litro («6.095L AT $1.659/L»), con
+ * cada forma de esos números si el OCR leyó algún 0 como 9.
+ */
+function fuelAmounts(lines: string[]): number[] {
   for (const l of lines) {
     const m = l.match(/(\d+[.,]\d{2,3})\s*L\b.*?(?:@|\bAT\b|\b[àa]\b|x)\s*\$?\s*(\d+[.,]\d{2,3})\s*\$?\s*\/\s*L\b/i);
     if (!m) continue;
-    const litres = Number(m[1].replace(',', '.'));
-    const price = Number(m[2].replace(',', '.'));
-    if (litres > 0 && price > 0) return round2(litres * price);
+    const out: number[] = [];
+    for (const litres of zeroVariants(m[1].replace(',', '.')))
+      for (const price of zeroVariants(m[2].replace(',', '.'))) {
+        const n = round2(Number(litres) * Number(price));
+        if (n > 0) out.push(n);
+      }
+    return out;
   }
-  return null;
-}
-
-/** Dos importes que solo se diferencian en una cifra ("19.11" y "10.11"): el OCR confundió un 0 punteado. */
-function oneDigitApart(a: number, b: number): boolean {
-  const x = a.toFixed(2);
-  const y = b.toFixed(2);
-  if (x.length !== y.length) return false;
-  let diff = 0;
-  for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) diff++;
-  return diff === 1;
+  return [];
 }
 
 const CHANGE_WORDS = words('change|monnaie|rendu|cambio|vuelto|cash|comptant|efectivo|esp[èe]ces');
@@ -146,8 +169,10 @@ function findTotal(lines: string[]): { value: number; sure: boolean } | null {
   const found = totalFromLabels(lines);
   if (!found) return found;
   // gasolina: si litros × precio da casi lo mismo (una cifra distinta), el OCR leyó mal el importe
-  const fuel = fuelAmount(lines);
-  if (fuel != null && !near(found.value, fuel) && oneDigitApart(found.value, fuel)) return { value: fuel, sure: true };
+  // gasolina: si el total, cambiando algún 9 por 0, es lo que dan litros × precio, el OCR confundió el 0 punteado
+  const fuel = fuelAmounts(lines);
+  const real = fuel.find((n) => nineForZero(found.value, n));
+  if (real != null && !fuel.some((n) => near(n, found.value))) return { value: real, sure: true };
   return found;
 }
 
@@ -423,6 +448,11 @@ export function findDate(text: string, today: string, preferDayFirst: boolean): 
     if (mo) add(ymd(+m[3], mo, +m[2]));
   }
   if (found.length) return found[0];
+  // letra de matriz de puntos: «2926-12-19» es 2026 con el 0 leído como 9 (el día puede tener el mismo error: se marca para revisar)
+  for (const m of text.matchAll(new RegExp(`(?<!\\d)(29\\d{2})${sep}(\\d{1,2})${sep}(\\d{1,2})(?!\\d)`, 'g'))) {
+    const d = ymd(+('20' + m[1].slice(2)), +m[2], +m[3]);
+    if (d && plausible(d, today)) return d;
+  }
   // sin año: "13 DEC" o "Dec 13" (este año, o el pasado si aún no ha llegado)
   for (const m of text.matchAll(new RegExp(`(?<![\\d/.])(?:(\\d{1,2})[\\s-]*${word}|\\b${word}[\\s-]*(\\d{1,2}))(?![\\d/.:])`, 'g'))) {
     const mo = monthOf(m[2] ?? m[3]);
@@ -545,7 +575,9 @@ export function parseReceiptText(raw: string, hints: TextHints): ReceiptReading 
   const date = findDate(all, hints.today, preferDayFirst);
   const doubts: ReadingDoubt[] = [];
   if (!total?.sure) doubts.push('total');
-  if (!date) doubts.push('date');
+  // fecha con el año arreglado («2926» → 2026): el día puede traer el mismo error
+  const yearRepaired = !!date && new RegExp(`(?<!\\d)29${date.slice(2, 4)}\\s?[-/.]`).test(all);
+  if (!date || yearRepaired) doubts.push('date');
   if (!merchant) doubts.push('merchant');
   return {
     is_receipt: total != null,
