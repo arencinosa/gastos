@@ -38,10 +38,13 @@ function version() {
   return commit ? `${versionPorFecha()}.${commit}` : versionPorFecha();
 }
 
-module.exports = ({ config }) => ({
-  ...config,
+module.exports = ({ config }) => {
   // APP_VERSION permite fijarla a mano (p. ej. para repetir una compilación)
-  version: process.env.APP_VERSION || version(),
-});
+  const v = process.env.APP_VERSION || version();
+  // en la web, Metro guarda en su caché la configuración que mete en el código y una exportación nueva podía mostrar
+  // la versión de la anterior; las variables EXPO_PUBLIC_ sí se leen en cada exportación
+  process.env.EXPO_PUBLIC_APP_VERSION = v;
+  return { ...config, version: v };
+};
 
 module.exports.versionPorFecha = versionPorFecha;

@@ -270,13 +270,23 @@ export default function SettingsScreen() {
         <Row style={{ justifyContent: 'space-between' }}>
           <Text style={{ color: colors.text }}>{t('Versión')}</Text>
           <Text selectable style={{ color: colors.text, fontVariant: ['tabular-nums'] }}>
-            {Constants.expoConfig?.version ?? '—'}
+            {appVersion()}
           </Text>
         </Row>
         <Muted style={{ marginTop: 4 }}>{t('Fecha y hora (UTC) en que se publicó esta versión de la app y commit del que sale.')}</Muted>
       </Card>
     </Screen>
   );
+}
+
+/**
+ * Versión de la app (`2026.12.19.2354.f64a938`, de app.config.js). En Android e iOS sale del manifiesto del APK o de
+ * la actualización que corre; en la web, de la variable que se mete al exportar, porque la configuración que Metro
+ * mete en el código puede venir de su caché.
+ */
+function appVersion(): string {
+  const v = Platform.OS === 'web' ? process.env.EXPO_PUBLIC_APP_VERSION : Constants.expoConfig?.version;
+  return v || Constants.expoConfig?.version || '—';
 }
 
 /** Botón de la papelera, con cuántos gastos hay en ella. */
