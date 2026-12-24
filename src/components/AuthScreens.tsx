@@ -88,14 +88,16 @@ const PRIVACY = () =>
   t('Tus gastos se cifran en tu dispositivo antes de subirse. Nadie más puede leerlos, ni siquiera quien administra el servidor.');
 
 export function LoginScreen() {
-  const { signIn, signInWithBiometrics, requestPasswordReset } = useSession();
+  const { signIn, signInWithBiometrics, requestPasswordReset, resendConfirmation } = useSession();
   const { bio, refreshBio } = useBioLogin();
   const [remember, setRemember] = useState(false);
   // con acceso con huella guardado, se muestra solo el botón; el formulario, si se pide
   const [usePassword, setUsePassword] = useState(false);
   // la huella falló aquí: al entrar con la contraseña se vuelve a guardar
   const [bioBroken, setBioBroken] = useState(false);
-  const [mode, setMode] = useState<'signin' | 'signup' | 'forgot'>('signin');
+  const [mode, setMode] = useState<'signin' | 'signup' | 'forgot' | 'resend'>('signin');
+  // solo piden el correo, para enviar un enlace
+  const emailOnly = mode === 'forgot' || mode === 'resend';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [password2, setPassword2] = useState('');
@@ -128,6 +130,18 @@ export function LoginScreen() {
       const err = await requestPasswordReset(email);
       setBusy(false);
       setMsg(err ? { text: err, error: true } : { text: t('Te enviamos un enlace para crear una contraseña nueva.'), error: false });
+      return;
+    }
+    if (mode === 'resend') {
+      setBusy(true);
+      const err = await resendConfirmation(email);
+      setBusy(false);
+      // el servidor no dice si la cuenta existe o ya estaba confirmada
+      setMsg(
+        err
+          ? { text: err, error: true }
+          : { text: t('Si la cuenta está sin confirmar, te llegará un enlace nuevo. Ábrelo pronto y después inicia sesión.'), error: false },
+      );
       return;
     }
     if (mode === 'signup' && password !== password2) return setMsg({ text: t('Las contraseñas no coinciden.'), error: true });
@@ -190,7 +204,7 @@ export function LoginScreen() {
             keyboardType="email-address"
             inputMode="email"
           />
-          {mode !== 'forgot' ? (
+          {!emailOnly ? (
             <Field
               label={t('Contraseña')}
               value={password}
@@ -215,17 +229,20 @@ export function LoginScreen() {
           {mode === 'forgot' ? (
             <Muted style={{ marginBottom: 12 }}>{t('Te enviaremos un enlace. Para conservar tus datos necesitarás tu código de recuperación.')}</Muted>
           ) : null}
+          {mode === 'resend' ? (
+            <Muted style={{ marginBottom: 12 }}>{t('Si el enlace para confirmar tu cuenta caducó o no te llegó, te enviaremos otro. Solo sirve el más reciente.')}</Muted>
+          ) : null}
           <Message msg={msg} />
-          {busy && mode !== 'forgot' ? <Muted style={{ marginBottom: 8 }}>{t('Protegiendo tu clave…')}</Muted> : null}
+          {busy && !emailOnly ? <Muted style={{ marginBottom: 8 }}>{t('Protegiendo tu clave…')}</Muted> : null}
           <Button
-            title={mode === 'signin' ? t('Entrar') : mode === 'signup' ? t('Crear cuenta') : t('Enviar enlace')}
+            title={emailOnly ? (busy ? t('Enviando…') : t('Enviar enlace')) : mode === 'signin' ? t('Entrar') : t('Crear cuenta')}
             onPress={submit}
-            disabled={busy || !email || (mode !== 'forgot' && password.length < minLen)}
+            disabled={busy || !email || (!emailOnly && password.length < minLen)}
           />
           <View style={{ height: 8 }} />
           <Button
             kind="secondary"
-            title={mode === 'signin' ? t('¿No tienes cuenta? Crear una') : mode === 'forgot' ? t('Volver') : t('Ya tengo cuenta')}
+            title={mode === 'signin' ? t('¿No tienes cuenta? Crear una') : emailOnly ? t('Volver') : t('Ya tengo cuenta')}
             onPress={() => {
               switchMode(mode === 'signin' ? 'signup' : 'signin');
             }}
@@ -234,6 +251,8 @@ export function LoginScreen() {
             <>
               <View style={{ height: 8 }} />
               <Button kind="secondary" title={t('Olvidé mi contraseña')} onPress={() => switchMode('forgot')} />
+              <View style={{ height: 8 }} />
+              <Button kind="secondary" title={t('Reenviar correo de confirmación')} onPress={() => switchMode('resend')} />
             </>
           ) : null}
           {mode === 'signin' && bio?.email && usePassword ? (
