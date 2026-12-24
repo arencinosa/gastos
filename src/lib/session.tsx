@@ -68,6 +68,8 @@ interface SessionCtx {
   /** Activa el acceso con huella comprobando antes la contraseña. */
   enableBioLogin: (password: string) => Promise<string | null>;
   requestPasswordReset: (email: string) => Promise<string | null>;
+  /** Pide otro correo para confirmar una cuenta recién creada (el enlace caduca). */
+  resendConfirmation: (email: string) => Promise<string | null>;
   completeRecovery: (code: string, newPassword: string) => Promise<string | null>;
   syncNow: () => Promise<void>;
   /**
@@ -99,7 +101,8 @@ function translateAuthError(m: string): string {
   if (/invalid login/i.test(m)) return t('Correo o contraseña incorrectos.');
   if (/already registered/i.test(m)) return t('Ese correo ya tiene cuenta.');
   if (/email not confirmed/i.test(m)) return t('Confirma tu correo antes de entrar.');
-  if (/rate limit/i.test(m)) return t('Demasiados intentos. Espera unos minutos.');
+  // «For security purposes…»: espera mínima entre dos correos a la misma dirección
+  if (/rate limit|for security purposes/i.test(m)) return t('Demasiados intentos. Espera unos minutos.');
   return userError(m);
 }
 
@@ -446,6 +449,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return error ? translateAuthError(error.message) : null;
   }, []);
 
+  const resendConfirmation = useCallback(async (email: string) => {
+    if (!supabase) return null;
+    const emailRedirectTo = Platform.OS === 'web' ? window.location.origin : undefined;
+    const { error } = await supabase.auth.resend({ type: 'signup', email: email.trim(), options: { emailRedirectTo } });
+    return error ? translateAuthError(error.message) : null;
+  }, []);
+
   /** Nueva contraseña con el código de recuperación (tras el enlace del correo). */
   const completeRecovery = useCallback(
     async (code: string, newPassword: string) => {
@@ -564,6 +574,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         unlockWithBiometrics,
         enableBioLogin,
         requestPasswordReset,
+        resendConfirmation,
         completeRecovery,
         syncNow,
         signOut,
