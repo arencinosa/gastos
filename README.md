@@ -123,8 +123,11 @@ Para desarrollar o probar sin tocar los datos reales, usa un proyecto propio (el
 
    Sin la CLI, ejecuta los archivos en orden de nombre en **SQL Editor**. Ojo: `20261212010000_e2ee.sql` borra los
    datos sin cifrar que hubiera en las tablas de gastos.
-4. En **Authentication → URL Configuration**, añade la URL de desarrollo (`http://localhost:8081`) y la de la web
-   publicada, para que funcionen los enlaces de correo.
+4. En **Authentication → URL Configuration**, para que funcionen los enlaces de correo:
+   - **Redirect URLs**: añade `gastos://**` (abre la app en el móvil), `http://localhost:8081/**` (desarrollo) y la de la
+     web publicada, si la hay.
+   - **Site URL**: la web publicada o, si no hay, `gastos://`. Supabase la usa cuando la dirección de vuelta no está
+     permitida; el valor inicial, `http://localhost:3000`, no abre nada en el móvil.
 5. Para pruebas, desactiva la confirmación por correo en **Authentication → Sign In / Providers → Email →
    Confirm email**: así puedes crear cuentas de prueba con cualquier dirección y entrar al momento. Vuelve a
    activarla en un proyecto con usuarios reales.
