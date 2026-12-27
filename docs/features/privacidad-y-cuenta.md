@@ -56,6 +56,11 @@ Al crear la cuenta llega un correo con un enlace para confirmarla. Si caduca o n
 confirmación**, en la pantalla de entrada, envía otro; solo sirve el más reciente. Por seguridad, la app no dice si ese
 correo tiene cuenta o si ya estaba confirmada, y entre dos envíos hay que esperar un poco.
 
+En el móvil, el enlace vuelve a la app, que avisa de que la cuenta está confirmada (en Supabase tiene que estar permitida
+la dirección `gastos://**`, ver README). Cada enlace sirve una sola vez, y a veces lo abre antes el propio correo al
+revisarlo o al mostrar una vista previa: la cuenta queda confirmada, pero al tocarlo sale como usado. Por eso el aviso
+propone probar a entrar antes de pedir otro.
+
 ## Recuperar la cuenta
 
 Si se olvida la contraseña, el enlace de restablecimiento pide el código de recuperación. **Sin contraseña ni

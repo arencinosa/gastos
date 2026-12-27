@@ -1,3 +1,4 @@
+import * as Linking from 'expo-linking';
 import NetInfo from '@react-native-community/netinfo';
 import type { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -21,7 +22,8 @@ import { seedCategoriesIfEmpty as seed, upgradeCategories } from './categories';
 import { refreshGroups } from './groups';
 import { activeKey, groupKey, setActiveKey } from './keyring';
 import { deleteAccountKey, loadAccountKey, saveAccountKey } from './keystore';
-import { recoveryFromUrl, supabase } from './supabase';
+import { parseAuthLink, type LinkNotice } from './authLink';
+import { linkErrorFromUrl, recoveryFromUrl, supabase } from './supabase';
 import { clearLocalPhotos, deletePhoto, flushPendingUploads, localPhotos } from './photos';
 import { expireTrash } from './trash';
 import { syncPrefs } from './prefs';
@@ -39,6 +41,9 @@ import { userError } from './userError';
 /** scrypt de la contraseña, en la WebView en el móvil (ver kdf.ts). */
 const deriveMaster = (email: string, password: string) => deriveMasterWith(email, password, KDF_PARAMS, fastScrypt);
 
+/** Dónde vuelve el enlace de un correo: a esta web o, en el móvil, a la app. Tiene que estar permitida en Supabase (README). */
+const emailRedirect = () => (Platform.OS === 'web' ? window.location.origin : Linking.createURL('/'));
+
 export type SyncState = 'idle' | 'syncing' | 'error' | 'offline' | 'local';
 /** Estado de la clave de cifrado de la cuenta en este dispositivo. */
 export type KeyState = 'none' | 'loading' | 'locked' | 'ready';
@@ -54,6 +59,9 @@ interface SessionCtx {
   dismissRecoveryCode: () => void;
   /** El usuario llegó desde el enlace de "olvidé mi contraseña". */
   passwordRecovery: boolean;
+  /** Resultado del último enlace del correo, para la pantalla de entrada. */
+  linkNotice: LinkNotice | null;
+  dismissLinkNotice: () => void;
   syncState: SyncState;
   lastSyncAt: Date | null;
   syncError: string | null;
@@ -119,6 +127,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [keyInfo, setKeyInfo] = useState<{ userId: string; state: KeyState; key: Uint8Array | null } | null>(null);
   const [recoveryCode, setRecoveryCode] = useState<string | null>(null);
   const [passwordRecovery, setPasswordRecovery] = useState(recoveryFromUrl);
+  // con sesión no se ve: si se llega a la pantalla de entrada desde un enlace, el enlace no sirvió
+  const [linkNotice, setLinkNotice] = useState<LinkNotice | null>(linkErrorFromUrl || recoveryFromUrl ? 'invalid' : null);
   const [syncState, setSyncState] = useState<SyncState>(supabase ? 'idle' : 'local');
   const [lastSyncAt, setLastSyncAt] = useState<Date | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -222,6 +232,35 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       sub?.data.subscription.unsubscribe();
     };
   }, [syncNow]);
+
+  // En el móvil, los enlaces del correo abren la app (en la web los lee Supabase al crear el cliente).
+  useEffect(() => {
+    if (Platform.OS === 'web' || !supabase) return;
+    const auth = supabase.auth;
+    const open = async (url: string | null) => {
+      const link = parseAuthLink(url);
+      if (!link) return;
+      if (link.error) return setLinkNotice('invalid');
+      // la cuenta ya quedó confirmada en el servidor: basta con entrar (la contraseña hace falta para la clave)
+      if (link.type !== 'recovery') return setLinkNotice('confirmed');
+      setLinkNotice('opening');
+      try {
+        const [{ data: current }, { data: linked, error }] = await Promise.all([auth.getSession(), auth.getUser(link.accessToken!)]);
+        if (error) throw error;
+        // con otra cuenta abierta no se cambia de cuenta por abrir un enlace
+        if (current.session && current.session.user.id !== linked.user.id) return setLinkNotice(null);
+        const { error: failed } = await auth.setSession({ access_token: link.accessToken!, refresh_token: link.refreshToken ?? '' });
+        if (failed) throw failed;
+        setPasswordRecovery(true);
+        setLinkNotice(null);
+      } catch {
+        setLinkNotice('invalid');
+      }
+    };
+    void Linking.getInitialURL().then(open);
+    const sub = Linking.addEventListener('url', (e) => void open(e.url));
+    return () => sub.remove();
+  }, []);
 
   const activateKey = useCallback(async (uid: string, mk: Uint8Array) => {
     await saveAccountKey(uid, mk);
@@ -354,7 +393,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     pendingKek.current = kekFrom(master);
     const creds = { email: email.trim(), password: authPasswordFrom(master) };
     const { data, error } =
-      mode === 'signin' ? await supabase.auth.signInWithPassword(creds) : await supabase.auth.signUp(creds);
+      mode === 'signin' ? await supabase.auth.signInWithPassword(creds) : await supabase.auth.signUp({ ...creds, options: { emailRedirectTo: emailRedirect() } });
     if (error) {
       pendingKek.current = null;
       return { error: translateAuthError(error.message), rejected: /invalid login credentials/i.test(error.message) };
@@ -444,15 +483,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const requestPasswordReset = useCallback(async (email: string) => {
     if (!supabase) return null;
-    const redirectTo = Platform.OS === 'web' ? window.location.origin : undefined;
-    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo });
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: emailRedirect() });
     return error ? translateAuthError(error.message) : null;
   }, []);
 
   const resendConfirmation = useCallback(async (email: string) => {
     if (!supabase) return null;
-    const emailRedirectTo = Platform.OS === 'web' ? window.location.origin : undefined;
-    const { error } = await supabase.auth.resend({ type: 'signup', email: email.trim(), options: { emailRedirectTo } });
+    const { error } = await supabase.auth.resend({ type: 'signup', email: email.trim(), options: { emailRedirectTo: emailRedirect() } });
     return error ? translateAuthError(error.message) : null;
   }, []);
 
@@ -565,6 +602,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         recoveryCode,
         dismissRecoveryCode: () => setRecoveryCode(null),
         passwordRecovery,
+        linkNotice,
+        dismissLinkNotice: () => setLinkNotice(null),
         syncState,
         lastSyncAt,
         syncError,

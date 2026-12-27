@@ -7,7 +7,6 @@ import { Button, Card, Chip, Field, Muted, Row, colors } from './ui';
 import { Icon } from './Icon';
 import { LANGUAGES, lang, t } from '../lib/i18n';
 import { store } from '../lib/db';
-import { linkErrorFromUrl, recoveryFromUrl } from '../lib/supabase';
 import { bioLoginAvailable, bioLoginEmail } from '../lib/bioLogin';
 import { bioAfterPassword } from '../lib/bioChoice';
 import { biometricName, biometricSupport, type BiometricKind } from '../lib/biometric';
@@ -88,7 +87,7 @@ const PRIVACY = () =>
   t('Tus gastos se cifran en tu dispositivo antes de subirse. Nadie más puede leerlos, ni siquiera quien administra el servidor.');
 
 export function LoginScreen() {
-  const { signIn, signInWithBiometrics, requestPasswordReset, resendConfirmation } = useSession();
+  const { signIn, signInWithBiometrics, requestPasswordReset, resendConfirmation, linkNotice, dismissLinkNotice } = useSession();
   const { bio, refreshBio } = useBioLogin();
   const [remember, setRemember] = useState(false);
   // con acceso con huella guardado, se muestra solo el botón; el formulario, si se pide
@@ -102,29 +101,40 @@ export function LoginScreen() {
   const [password, setPassword] = useState('');
   const [password2, setPassword2] = useState('');
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ text: string; error: boolean } | null>(() =>
-    // si se llega aquí desde un enlace del correo, el enlace no sirvió
-    linkErrorFromUrl || recoveryFromUrl
-      ? {
-          text: [t('El enlace del correo no es válido o caducó. Pide uno nuevo.'), linkErrorFromUrl ? `(${linkErrorFromUrl})` : '']
-            .join(' ')
-            .trim(),
-          error: true,
-        }
-      : null,
-  );
+  const [msg, setMsg] = useState<{ text: string; error: boolean } | null>(null);
+  // al abrir un enlace del correo se vuelve a «Entrar», con lo que ya estuviera escrito
+  const [seenNotice, setSeenNotice] = useState(linkNotice);
+  if (linkNotice !== seenNotice) {
+    setSeenNotice(linkNotice);
+    if (linkNotice) {
+      setMsg(null);
+      setMode('signin');
+    }
+  }
+  const shown =
+    linkNotice === 'invalid'
+      ? { text: t('Este enlace ya se usó o caducó. Prueba a entrar: puede que tu cuenta ya esté confirmada. Si no, pide otro enlace.'), error: true }
+      : linkNotice === 'confirmed'
+        ? { text: t('Cuenta confirmada. Entra con tu correo y tu contraseña.'), error: false }
+        : linkNotice === 'opening'
+          ? { text: t('Abriendo el enlace…'), error: false }
+          : msg;
+  const clearMsg = () => {
+    setMsg(null);
+    dismissLinkNotice();
+  };
   // un aviso solo vale para el intento que lo produjo
   const switchMode = (m: typeof mode) => {
-    setMsg(null);
+    clearMsg();
     setMode(m);
   };
   const edit = (set: (v: string) => void) => (v: string) => {
     set(v);
-    if (msg?.error) setMsg(null);
+    if (shown?.error) clearMsg();
   };
 
   const submit = async () => {
-    setMsg(null);
+    clearMsg();
     if (mode === 'forgot') {
       setBusy(true);
       const err = await requestPasswordReset(email);
@@ -157,7 +167,7 @@ export function LoginScreen() {
   };
 
   const switchToPassword = () => {
-    setMsg(null);
+    clearMsg();
     setEmail(bio?.email ?? '');
     // entrar con la contraseña no quita la huella: el interruptor sale ya activado
     setRemember(true);
@@ -165,12 +175,12 @@ export function LoginScreen() {
   };
 
   const backToBio = () => {
-    setMsg(null);
+    clearMsg();
     setUsePassword(false);
   };
 
   const bioSignIn = async () => {
-    setMsg(null);
+    clearMsg();
     setBusy(true);
     const r = await signInWithBiometrics();
     setBusy(false);
@@ -188,7 +198,7 @@ export function LoginScreen() {
       {mode === 'signin' && bio?.email && !usePassword ? (
         <>
           <Muted style={{ marginBottom: 12 }}>{t('Cuenta: {email}', { email: bio.email })}</Muted>
-          <Message msg={msg} />
+          <Message msg={shown} />
           <Button title={busy ? t('Entrando…') : t('Entrar con {x}', { x: bioName })} onPress={() => void bioSignIn()} disabled={busy} />
           <View style={{ height: 8 }} />
           <Button kind="secondary" title={t('Usar contraseña u otra cuenta')} onPress={() => switchToPassword()} />
@@ -232,7 +242,7 @@ export function LoginScreen() {
           {mode === 'resend' ? (
             <Muted style={{ marginBottom: 12 }}>{t('Si el enlace para confirmar tu cuenta caducó o no te llegó, te enviaremos otro. Solo sirve el más reciente.')}</Muted>
           ) : null}
-          <Message msg={msg} />
+          <Message msg={shown} />
           {busy && !emailOnly ? <Muted style={{ marginBottom: 8 }}>{t('Protegiendo tu clave…')}</Muted> : null}
           <Button
             title={emailOnly ? (busy ? t('Enviando…') : t('Enviar enlace')) : mode === 'signin' ? t('Entrar') : t('Crear cuenta')}

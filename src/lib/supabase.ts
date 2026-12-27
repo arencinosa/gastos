@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
+import { parseAuthLink } from './authLink';
 import { fetchWithTimeout } from './fetchTimeout';
 
 // Proyecto de Supabase por defecto. La clave "publishable" es pública por diseño
@@ -16,13 +17,11 @@ const key = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || DEFAULT_KEY;
 // Enlaces del correo (web): Supabase los lee y borra de la URL al crear el
 // cliente y avisa de la recuperación con un evento que puede llegar antes de
 // que la app escuche. Por eso se miran aquí, antes de crear el cliente.
-const hashParams = new URLSearchParams(
-  Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.hash.replace(/^#/, '') : '',
-);
+const webLink = parseAuthLink(Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.href : null);
 /** La app se abrió desde el enlace de «Olvidé mi contraseña». */
-export const recoveryFromUrl = hashParams.get('type') === 'recovery' && hashParams.has('access_token');
-/** Error que trae el enlace del correo (p. ej. caducado), en texto de Supabase. */
-export const linkErrorFromUrl = hashParams.get('error_description') || hashParams.get('error') || null;
+export const recoveryFromUrl = webLink?.type === 'recovery' && !!webLink.accessToken;
+/** La app se abrió desde un enlace del correo que no sirvió (caducado o ya usado). */
+export const linkErrorFromUrl = !!webLink?.error;
 
 /** null cuando la app se usa sin backend (modo local). */
 export const supabase: SupabaseClient | null =
