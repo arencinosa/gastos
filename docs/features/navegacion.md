@@ -10,6 +10,8 @@
   nombre aparece al pasar el ratón.
 - En el **móvil** el menú va abajo; la pestaña activa lleva una píldora de color detrás del ícono. La flecha pequeña del final (hacia abajo o hacia arriba) alterna igualmente entre nombres e íconos.
   En Android y iOS la barra se esconde mientras el teclado está abierto.
+- Las **hojas que suben desde abajo** (crear un grupo, elegir una moneda, poner un límite…) se colocan por encima del
+  teclado; si no caben enteras, su contenido se desplaza.
 - La preferencia (nombres o solo íconos) se guarda en cada dispositivo, porque depende del tamaño de la pantalla.
 - La **flecha de volver** aparece siempre en las pantallas anidadas. Si no hay historial (al **recargar la página**
   en la web o al abrir un enlace directo), lleva a la vista padre: un evento vuelve a Eventos, un grupo a Grupos, un
@@ -21,4 +23,6 @@
 - `src/components/AppNav.tsx` (`NavShell`: barra lateral o de abajo; `backFallback`: flecha sin historial)
 - `src/lib/nav.ts` (pestañas, vista padre de cada pantalla, `goBack`)
 - `src/app/_layout.tsx` (el menú envuelve la pila con `layout`), `src/app/(tabs)/_layout.tsx` (sin barra propia)
-- Pruebas: `src/lib/__tests__/nav.test.ts`
+- `src/components/KeyboardArea.tsx` y `src/lib/keyboard.ts` (sitio que deja el teclado en un `Modal`; todo `Modal` con un
+  campo de texto debe usar `KeyboardArea`, o `Sheet`, que ya lo lleva)
+- Pruebas: `src/lib/__tests__/nav.test.ts`, `src/lib/__tests__/keyboard.test.ts`
