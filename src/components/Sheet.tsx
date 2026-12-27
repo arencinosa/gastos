@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { KeyboardArea } from './KeyboardArea';
 import { Text } from './Text';
 import { colors, MODAL_ORIENTATIONS } from './ui';
 import { t } from '../lib/i18n';
 import { fs } from '../lib/theme';
 
-/** Hoja modal con título y botón de cerrar. Con `header` (un buscador) ocupa siempre el mismo alto. */
+/** Hoja modal con título y botón de cerrar, siempre por encima del teclado. Con `header` (un buscador) ocupa siempre el mismo alto. */
 export function Sheet({
   visible,
   title,
@@ -21,7 +22,7 @@ export function Sheet({
 }) {
   return (
     <Modal supportedOrientations={[...MODAL_ORIENTATIONS]} visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: colors.backdrop, justifyContent: 'flex-end', alignItems: 'center' }}>
+      <KeyboardArea style={{ backgroundColor: colors.backdrop, justifyContent: 'flex-end', alignItems: 'center' }}>
         <View
           style={{
             backgroundColor: colors.bg,
@@ -46,7 +47,7 @@ export function Sheet({
             {children}
           </ScrollView>
         </View>
-      </View>
+      </KeyboardArea>
     </Modal>
   );
 }
