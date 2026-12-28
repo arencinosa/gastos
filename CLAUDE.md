@@ -35,6 +35,9 @@ cuelga la Lenovo (Gradle se come 6–8 GB). Por eso:
    `android/` o `app.plugin.js`), `modules/`, `plugins`, permisos u opciones de `android` en `app.json`,
    `expo-build-properties`, el icono o la pantalla de arranque, y subir de versión el SDK de Expo.
    Cambiar `version` (la pone `app.config.js`) **no** cuenta.
+   Ojo: **`.gitignore` sí cuenta para la huella**, aunque no sea nativo. Tocarlo deja a los APK ya instalados sin
+   recibir actualizaciones: no lo cambies salvo que vaya junto con un APK nuevo (para ignorar algo mientras tanto,
+   un `.gitignore` dentro de su carpeta).
 3. **La huella nativa decide.** Antes de cualquier `eas build` (en la nube o `--local`):
    ```bash
    H=$(npx expo-updates fingerprint:generate --platform android | jq -r .hash)
