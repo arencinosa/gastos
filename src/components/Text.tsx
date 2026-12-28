@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useRef, type ComponentRef } from 'react';
 import {
   StyleSheet,
   Text as RNText,
@@ -7,6 +7,7 @@ import {
   type TextProps,
   type TextStyle,
 } from 'react-native';
+import { useSheetAutoFocus } from './sheetFocus';
 import { interFamily, weightOf, type FontWeight } from '../lib/theme';
 
 /**
@@ -43,5 +44,7 @@ export function Text(props: TextProps) {
 
 export function TextInput(props: TextInputProps) {
   const { font } = resolve(props.style, null);
-  return <RNTextInput {...props} style={font ? [props.style, font] : props.style} />;
+  const ref = useRef<ComponentRef<typeof RNTextInput>>(null);
+  const autoFocus = useSheetAutoFocus(ref, props.autoFocus);
+  return <RNTextInput {...props} ref={ref} autoFocus={autoFocus} style={font ? [props.style, font] : props.style} />;
 }
