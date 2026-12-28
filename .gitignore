@@ -12,7 +12,6 @@ modules/*/android/build/
 modules/*/android/.gradle/
 coverage/
 
-# APK generados con eas build --local (CLAUDE.md → APK: compilar solo cuando hace falta)
-builds/
+# APK generados con eas build --local
 *.apk
 *.aab
